@@ -102,7 +102,7 @@ app.use((req, res, next) => {
   const match = /(?:^|;\s*)srca_cookie_consent=([^;]+)/.exec(req.headers.cookie || '');
   res.locals.cookieConsent = match ? decodeURIComponent(match[1]) : null;
   res.locals.siteName = 'Solomon Rise & Care Association';
-  res.locals.shortName = 'SRCA';
+  res.locals.shortName = 'SR&C';
   res.locals.currentPath = req.path;
   res.locals.year = new Date().getFullYear();
   next();
@@ -132,7 +132,7 @@ app.use((err, req, res, next) => {
 
 // Only listen when run directly, so tests can import the app without a port.
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`SRCA site running at http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`SR&C site running at http://localhost:${PORT}`));
 }
 
 module.exports = app;

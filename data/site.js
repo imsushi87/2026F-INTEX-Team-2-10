@@ -11,7 +11,7 @@
  */
 module.exports = {
   name: 'Solomon Rise & Care Association',
-  shortName: 'SRCA',
+  shortName: 'SR&C',
   founded: 2025,
   base: 'Honiara, Solomon Islands',
 
@@ -34,7 +34,7 @@ module.exports = {
     headline: [
       { value: '977', label: 'children and youth kept in school this year', pillar: 'education' },
       { value: '105', label: 'WASH stations built, serving 450+ people', pillar: 'basic-needs' },
-      { value: '110', label: 'local employees on SRCA crews and teams', pillar: 'jobs' },
+      { value: '110', label: 'local employees on SR&C crews and teams', pillar: 'jobs' },
     ],
     more: [
       { value: '65', label: 'widows and single mothers receiving food support' },
@@ -59,9 +59,9 @@ module.exports = {
 
   // TODO(SRCA): BOARDMEMBER rows (MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder).
   boardMembers: [
-    { memberFirst: 'Founder', memberLast: '(to be confirmed)', title: 'Founding couple', bio: 'SRCA was founded in 2025 by a couple serving a mission in the Solomon Islands.', photo: null, displayOrder: 1 },
-    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SRCA.', photo: null, displayOrder: 2 },
-    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SRCA.', photo: null, displayOrder: 3 },
+    { memberFirst: 'Founder', memberLast: '(to be confirmed)', title: 'Founding couple', bio: 'SR&C was founded in 2025 by a couple serving a mission in the Solomon Islands.', photo: null, displayOrder: 1 },
+    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 2 },
+    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 3 },
   ],
 
   // DOCUMENT rows (DocumentTitle, Year, DocumentType, File). `file: null` shows "Coming soon".
@@ -76,7 +76,7 @@ module.exports = {
   fundingUse: [
     { area: 'Education', detail: 'School fees (nursery to Form 7), uniforms, books and mentoring' },
     { area: 'Clean water & shelter', detail: 'WASH stations, home repairs, cyclone reinforcing and food support' },
-    { area: 'Job creation', detail: 'Wages and start-up costs for SRCA-owned pilot businesses' },
+    { area: 'Job creation', detail: 'Wages and start-up costs for SR&C-owned pilot businesses' },
     { area: 'Operations', detail: 'Local Honiara team, transport and reporting' },
   ],
 };

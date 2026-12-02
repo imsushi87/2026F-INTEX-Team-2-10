@@ -184,9 +184,9 @@ function addPageVersion(page, section, text, status, staff, date = new Date()) {
 [
   ['Home', 'Hero', 'Rise & care for the Solomon Islands'],
   ['Home', 'Mission', 'Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.'],
-  ['About', 'Our story', 'SRCA was founded in 2025 by a couple serving a mission in the Solomon Islands.'],
+  ['About', 'Our story', 'SR&C was founded in 2025 by a couple serving a mission in the Solomon Islands.'],
   ['Our work', 'Introduction', 'Three pillars: Education, Clean water & shelter, and Job creation.'],
-  ['Get involved', 'Introduction', 'Choose a path, tell us a little about yourself, and a real person from SRCA will reply within 5 business days.'],
+  ['Get involved', 'Introduction', 'Choose a path, tell us a little about yourself, and a real person from SR&C will reply within 5 business days.'],
 ].forEach(([p, s, t], n) => addPageVersion(p, s, t, 'Published', 'Emily Carter', daysAgo(20 - n)));
 
 const pageSections = () => {

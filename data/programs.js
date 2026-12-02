@@ -34,8 +34,8 @@ const projects = [
 
 const businesses = [
   { id: 1, name: 'Rise Café & Shave Ice', locationId: 2, stage: 'Pilot', startDate: '2026-10-01', endDate: '2027-03-31',
-    description: 'SRCA-owned café and shave ice shop run by the women’s team',
-    photo: { src: '/img/photos/cafe.webp', alt: 'SRCA team members meeting around a long table in a café', width: 675, height: 1071 } },
+    description: 'SR&C-owned café and shave ice shop run by the women’s team',
+    photo: { src: '/img/photos/cafe.webp', alt: 'SR&C team members meeting around a long table in a café', width: 675, height: 1071 } },
   { id: 2, name: 'Rise Farms', locationId: 4, stage: 'Pilot', startDate: '2026-10-15', endDate: '2027-04-15',
     description: 'Chickens, pigs and crops sold at local markets',
     photo: null },

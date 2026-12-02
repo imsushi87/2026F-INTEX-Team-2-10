@@ -55,8 +55,8 @@ router.get('/sw.js', (req, res) => {
 
 router.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').json({
-    name: 'SRCA Field',
-    short_name: 'SRCA Field',
+    name: 'SR&C Field',
+    short_name: 'SR&C Field',
     start_url: '/field',
     scope: '/field',
     display: 'standalone',
