@@ -39,9 +39,10 @@
     return new Date(ts).toLocaleDateString();
   }
   function kb(bytes) { return Math.round(bytes / 1024) + ' KB'; }
-  function projectName(id) {
-    var p = boot.projects.filter(function (x) { return x.id === id; })[0];
-    return p ? p.name : id;
+  function targetName(e) {
+    var list = e.projectId ? boot.projects : boot.businesses, id = e.projectId || e.businessId;
+    var x = list.filter(function (t) { return t.id === id; })[0];
+    return x ? x.name : (e.targetName || '');
   }
   var toastTimer;
   function toast(msg) {
@@ -105,7 +106,7 @@
     $('user-name').textContent = u ? u.name.split(' ')[0] : 'there';
     Outbox.all().then(function (list) {
       var waiting = list.filter(function (e) { return e.status !== 'sent'; }).length;
-      var todayCount = list.filter(function (e) { return e.date === today(); }).length;
+      var todayCount = list.filter(function (e) { return e.entryDate === today(); }).length;
       $('pending-count').textContent = waiting;
       $('tab-count').textContent = waiting;
       $('home-summary').textContent = todayCount ? todayCount + ' recorded today. Nice work.' : 'Nothing recorded today yet.';
@@ -125,18 +126,18 @@
   function itemRow(e, withActions) {
     var li = el('li', 'item');
     var top = el('div', 'item-title');
-    top.appendChild(el('span', null, e.type + ' · ' + projectName(e.projectId)));
+    top.appendChild(el('span', null, e.entryType + ' · ' + targetName(e)));
     var b = BADGES[e.status] || BADGES.waiting;
     top.appendChild(el('span', 'badge ' + b[0], b[1]));
     li.appendChild(top);
-    var meta = e.date + (e.photo ? ' · photo ' + kb(e.photo.size) : '') + (e.locationText ? ' · ' + e.locationText : '');
+    var meta = e.entryDate + (e.metrics && e.metrics.length ? ' · ' + e.metrics.length + ' number' + (e.metrics.length > 1 ? 's' : '') : '') + (e.photo ? ' · photo ' + kb(e.photo.size) : '');
     li.appendChild(el('div', 'item-meta', meta));
     if (withActions && e.status === 'failed' && e.error) li.appendChild(el('div', 'item-meta', 'Reason: ' + e.error));
     if (e.conflict) li.appendChild(el('p', 'conflict', 'This entry was changed in the office too. Staff will pick which version to keep.'));
     if (withActions && e.status !== 'sent' && e.status !== 'sending') {
       var edit = el('button', 'btn btn-outline btn-small', 'Edit');
       edit.type = 'button';
-      edit.setAttribute('aria-label', 'Edit ' + e.type + ' entry from ' + e.date);
+      edit.setAttribute('aria-label', 'Edit ' + e.entryType + ' entry from ' + e.entryDate);
       edit.addEventListener('click', function () { startEntry(null, e); });
       li.appendChild(edit);
     }
@@ -182,43 +183,123 @@
   var step = 1, editing = null, photoBlob = null, coords = null;
   var form = $('entry-form');
 
-  // Fill the dropdowns once from the data embedded in the page (works offline).
-  boot.projects.forEach(function (p) {
-    var o = el('option', null, p.name); o.value = p.id; $('f-project').appendChild(o);
-  });
-  boot.entryTypes.forEach(function (t) {
-    var o = el('option', null, t); o.value = t; $('f-type').appendChild(o);
-  });
-  $('f-project').insertBefore(Object.assign(el('option', null, 'Choose…'), { value: '' }), $('f-project').firstChild);
+  // Project or business picker: one dropdown, two groups. The value says which
+  // FIELDENTRY column it fills ("project:1" -> ProjectID 1, "business:2" -> BusinessID 2).
+  (function fillPicker() {
+    var sel = $('f-project');
+    sel.appendChild(Object.assign(el('option', null, 'Choose…'), { value: '' }));
+    [['Projects', 'project', boot.projects], ['Businesses', 'business', boot.businesses]].forEach(function (g) {
+      var og = document.createElement('optgroup'); og.label = g[0];
+      g[2].forEach(function (x) { var o = el('option', null, x.name); o.value = g[1] + ':' + x.id; og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    boot.entryTypes.forEach(function (t) { var o = el('option', null, t); o.value = t; $('f-type').appendChild(o); });
+    boot.consentMethods.forEach(function (m) { var o = el('option', null, m); o.value = m; $('c-method').appendChild(o); });
+  })();
+
+  // Number boxes come from the METRICTYPE list, each labelled with its Unit.
+  // Metrics suggested for the entry type show first; the rest sit under "Add another number".
+  function metricBox(mt) {
+    var wrap = el('div', 'metric');
+    var id = 'm-' + mt.id;
+    var label = el('label', null, mt.name + ' ');
+    label.htmlFor = id;
+    label.appendChild(el('span', 'muted', '(' + mt.unit + ')'));
+    var input = document.createElement('input');
+    input.id = id; input.type = 'number'; input.inputMode = 'decimal'; input.min = '0'; input.step = 'any';
+    input.dataset.metric = mt.id;
+    wrap.appendChild(label); wrap.appendChild(input);
+    return wrap;
+  }
+  function buildMetrics(type, values) {
+    var main = $('metric-boxes'), more = $('metric-more');
+    main.textContent = ''; more.textContent = '';
+    var extra = 0;
+    boot.metricTypes.forEach(function (mt) {
+      var box = metricBox(mt);
+      var v = values && values[mt.id];
+      if (v != null) box.querySelector('input').value = v;
+      if (mt.showFor.indexOf(type) > -1) main.appendChild(box);
+      else { more.appendChild(box); extra++; if (v != null) $('more-metrics').open = true; }
+    });
+    $('more-metrics').hidden = !extra;
+  }
+
+  // Consent: one row per person pictured (PHOTOCONSENT).
+  var personCount = 0;
+  function addPerson(p) {
+    p = p || {};
+    var n = ++personCount;
+    var box = el('fieldset', 'person');
+    box.appendChild(el('legend', null, 'Person ' + n));
+    function field(key, text, val) {
+      var id = 'p' + n + '-' + key;
+      var l = el('label', null, text); l.htmlFor = id;
+      var i = document.createElement('input'); i.id = id; i.maxLength = 50; i.dataset.key = key; i.value = val || '';
+      box.appendChild(l); box.appendChild(i);
+    }
+    field('consentFirst', 'First name', p.consentFirst);
+    field('consentLast', 'Last name', p.consentLast);
+    var minor = el('label', 'check');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.key = 'isMinor'; cb.checked = !!p.isMinor;
+    minor.appendChild(cb); minor.appendChild(document.createTextNode(' This person is a child (under 18)'));
+    box.appendChild(minor);
+    var g = el('div', 'guardian'); g.hidden = !p.isMinor;
+    var before = box.children.length;
+    field('guardianFirst', 'Parent or guardian first name', p.guardianFirst);
+    field('guardianLast', 'Parent or guardian last name', p.guardianLast);
+    while (box.children.length > before) g.appendChild(box.children[before]);
+    box.appendChild(g);
+    cb.addEventListener('change', function () { g.hidden = !cb.checked; });
+    if (n > 1) {
+      var rm = el('button', 'btn btn-outline btn-small', 'Remove person ' + n);
+      rm.type = 'button';
+      rm.addEventListener('click', function () { box.remove(); });
+      box.appendChild(rm);
+    }
+    $('people').appendChild(box);
+  }
+  $('add-person').addEventListener('click', function () { addPerson(); $('people').lastChild.querySelector('input').focus(); });
+  function readPeople() {
+    return Array.prototype.map.call($('people').querySelectorAll('.person'), function (box) {
+      var p = {};
+      box.querySelectorAll('[data-key]').forEach(function (i) { p[i.dataset.key] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+      if (!p.isMinor) { p.guardianFirst = null; p.guardianLast = null; }
+      return p;
+    });
+  }
 
   function startEntry(type, existing) {
     form.reset();
     editing = existing || null; photoBlob = null; coords = null;
-    $('f-project').value = existing ? existing.projectId : (store('srca-last-project') || '');
-    $('f-type').value = existing ? existing.type : (type || 'Visit');
-    $('f-date').value = existing ? existing.date : today();
+    var target = existing ? (existing.projectId ? 'project:' + existing.projectId : 'business:' + existing.businessId) : (store('srca-last-target') || '');
+    $('f-project').value = target;
+    $('f-type').value = existing ? existing.entryType : (type || 'Visit');
+    $('f-date').value = existing ? existing.entryDate : today();
     $('f-date').max = today();
     $('loc-text').textContent = 'Not captured yet';
-    $('loc-manual').hidden = true;
+    var values = {};
     if (existing) {
-      var m = existing.metrics || {};
-      $('m-people').value = m.peopleServed != null ? m.peopleServed : '';
-      $('m-employees').value = m.employees != null ? m.employees : '';
-      $('m-hours').value = m.hours != null ? m.hours : '';
-      $('m-revenue').value = m.revenue != null ? m.revenue : '';
+      (existing.metrics || []).forEach(function (m) { values[m.metricTypeId] = m.value; });
       $('f-note').value = existing.note || '';
-      coords = existing.location || null;
-      if (existing.locationText) $('loc-text').textContent = existing.locationText;
-      if (!coords && existing.locationText) { $('loc-manual').hidden = false; $('f-place').value = existing.locationText; }
+      if (existing.latitude != null) { coords = { lat: existing.latitude, lng: existing.longitude }; $('loc-text').textContent = coords.lat + ', ' + coords.lng; }
       photoBlob = existing.photo || null;
-      var c = existing.consent || {};
-      $('c-recorded').checked = !!c.recorded; $('c-by').value = c.by || '';
-      $('c-child').checked = !!c.guardian; $('c-guardian').value = c.guardian || '';
+      $('f-caption').value = existing.photoCaption || '';
+      $('c-method').value = (existing.consents && existing.consents[0] && existing.consents[0].consentMethod) || boot.consentMethods[0];
+      $('c-recorded').checked = !!(existing.consents && existing.consents.length);
     }
+    buildMetrics($('f-type').value, values);
+    $('people').textContent = ''; personCount = 0;
+    ((existing && existing.consents && existing.consents.length) ? existing.consents : [null]).forEach(addPerson);
     showPhoto();
     goStep(1);
     show('new');
   }
+  $('f-type').addEventListener('change', function () {
+    var values = {};
+    form.querySelectorAll('[data-metric]').forEach(function (i) { if (i.value !== '') values[i.dataset.metric] = i.value; });
+    buildMetrics(this.value, values);
+  });
 
   function goStep(n) {
     step = n;
@@ -228,22 +309,13 @@
     $('back-btn').textContent = n === 1 ? 'Cancel' : 'Back';
     $('next-btn').textContent = n === 3 ? (editing ? 'Save changes' : 'Save entry') : 'Next';
     $('form-error').hidden = true;
-    if (n === 2) applyType();
+    if (n === 2) $('note-label').textContent = $('f-type').value === 'Story' ? 'The story (required)' : 'Short note (optional)';
     if (n === 3) updateConsent();
   }
 
-  // Show only the number boxes that fit the entry type.
-  function applyType() {
-    var t = $('f-type').value;
-    form.querySelectorAll('[data-for]').forEach(function (d) {
-      d.hidden = d.dataset.for.split(',').indexOf(t) === -1;
-    });
-    $('note-label').textContent = t === 'Story' ? 'The story (required)' : 'Short note (optional)';
-  }
-
-  function fail(msg, focusId) {
+  function fail(msg, focusEl) {
     $('form-error').textContent = msg; $('form-error').hidden = false;
-    if (focusId) $(focusId).focus();
+    if (focusEl) (typeof focusEl === 'string' ? $(focusEl) : focusEl).focus();
     return false;
   }
   function validStep(n) {
@@ -253,25 +325,28 @@
       if ($('f-date').value > today()) return fail('The date can’t be in the future.', 'f-date');
     }
     if (n === 2) {
-      var bad = ['m-people', 'm-employees', 'm-hours', 'm-revenue'].filter(function (id) {
-        var v = $(id).value; return !$(id).parentNode.hidden && v !== '' && !(Number(v) >= 0);
-      })[0];
+      var bad = Array.prototype.filter.call(form.querySelectorAll('[data-metric]'), function (i) { return i.value !== '' && !(Number(i.value) >= 0); })[0];
       if (bad) return fail('Numbers must be 0 or more.', bad);
       if ($('f-type').value === 'Story' && $('f-note').value.trim().length < 10) return fail('Write a few words about the story.', 'f-note');
     }
-    if (n === 3 && needsConsent()) {
-      if (!$('c-recorded').checked) return fail('Confirm that consent was given, or remove the photo.', 'c-recorded');
-      if (!$('c-by').value.trim()) return fail('Write the name of the person who gave consent.', 'c-by');
-      if ($('c-child').checked && !$('c-guardian').value.trim()) return fail('A parent or guardian must give consent for a child.', 'c-guardian');
+    if (n === 3 && photoBlob) {
+      if (!$('f-caption').value.trim()) return fail('Describe the photo in a few words.', 'f-caption');
+      var people = readPeople();
+      var boxes = $('people').querySelectorAll('.person');
+      for (var i = 0; i < people.length; i++) {
+        var p = people[i], box = boxes[i];
+        if (!p.consentFirst) return fail('Enter the first name of person ' + (i + 1) + '.', box.querySelector('[data-key="consentFirst"]'));
+        if (!p.consentLast) return fail('Enter the last name of person ' + (i + 1) + '.', box.querySelector('[data-key="consentLast"]'));
+        if (p.isMinor && (!p.guardianFirst || !p.guardianLast)) return fail('A parent or guardian must give consent for a child. Enter their name.', box.querySelector('[data-key="guardianFirst"]'));
+      }
+      if (!$('c-recorded').checked) return fail('Confirm that everyone agreed, or remove the photo.', 'c-recorded');
     }
     return true;
   }
-  function needsConsent() { return !!photoBlob || $('f-type').value === 'Story'; }
   function updateConsent() {
-    $('consent-box').hidden = !needsConsent();
-    $('guardian-box').hidden = !$('c-child').checked;
+    $('consent-box').hidden = !photoBlob;
+    $('photo-extra').hidden = !photoBlob;
   }
-  $('c-child').addEventListener('change', updateConsent);
 
   $('back-btn').addEventListener('click', function () {
     if (step === 1) show('home'); else goStep(step - 1);
@@ -283,21 +358,18 @@
     saveEntry();
   });
 
-  // GPS: optional. If it's refused or slow, let the worker type a place name.
+  // GPS: optional (FIELDENTRY.Latitude / Longitude). Without it, the project's location is used.
   $('loc-btn').addEventListener('click', function () {
-    if (!navigator.geolocation) return manualLoc('GPS not available');
+    if (!navigator.geolocation) return noGps('GPS not available on this phone');
     $('loc-text').textContent = 'Finding you…';
     navigator.geolocation.getCurrentPosition(function (pos) {
-      coords = { lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5) };
+      coords = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
       $('loc-text').textContent = coords.lat + ', ' + coords.lng + ' (±' + Math.round(pos.coords.accuracy) + ' m)';
-      $('loc-manual').hidden = true;
-    }, function () { manualLoc('Couldn’t get GPS'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
+    }, function () { noGps('Couldn’t get GPS'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
   });
-  function manualLoc(why) {
+  function noGps(why) {
     coords = null;
-    $('loc-text').textContent = why + '. Type the place instead.';
-    $('loc-manual').hidden = false;
-    $('f-place').focus();
+    $('loc-text').textContent = why + '. That’s OK: we’ll use the project’s location.';
   }
 
   // Photo: shrink on the phone so it's cheap to send on slow, costly data.
@@ -316,6 +388,7 @@
     if (img.src && img.src.indexOf('blob:') === 0) URL.revokeObjectURL(img.src);
     if (photoBlob) { img.src = URL.createObjectURL(photoBlob); img.hidden = false; $('photo-label').textContent = 'Change photo'; }
     else { img.removeAttribute('src'); img.hidden = true; $('photo-label').textContent = '＋ Add a photo (optional)'; $('photo-size').textContent = ''; }
+    updateConsent();
   }
   function shrink(file) {
     var MAX = 1024, TARGET = 180 * 1024;
@@ -340,38 +413,39 @@
     });
   }
 
-  function numberOrNull(id) {
-    var box = $(id);
-    if (box.parentNode.hidden || box.value === '') return null;
-    return Number(box.value);
-  }
   function saveEntry() {
     var u = user() || {};
-    var type = $('f-type').value;
-    var metrics = {};
-    [['peopleServed', 'm-people'], ['employees', 'm-employees'], ['hours', 'm-hours'], ['revenue', 'm-revenue']].forEach(function (p) {
-      var v = numberOrNull(p[1]); if (v !== null) metrics[p[0]] = v;
+    var target = $('f-project').value.split(':');
+    // ENTRYMETRIC rows: one per number filled in.
+    var metrics = [];
+    form.querySelectorAll('[data-metric]').forEach(function (i) {
+      if (i.value !== '') metrics.push({ metricTypeId: Number(i.dataset.metric), value: Number(i.value) });
     });
-    var place = $('f-place').value.trim();
-    var consent = needsConsent()
-      ? { recorded: true, by: $('c-by').value.trim(), guardian: $('c-child').checked ? $('c-guardian').value.trim() : null, at: new Date().toISOString() }
-      : { recorded: false };
-    var base = editing || { clientId: Outbox.newId(), version: 0, createdAt: Date.now() };
+    var method = $('c-method').value;
+    var consents = photoBlob ? readPeople().map(function (p) {
+      return Object.assign(p, { consentDate: today(), consentMethod: method });
+    }) : [];
+    var base = editing || { deviceEntryId: Outbox.newId(), version: 0, createdAt: Date.now() };
     var photoChanged = !editing || editing.photo !== photoBlob;
     var entry = Object.assign({}, base, {
-      // An edit bumps the version. If the server already has this entry, it
-      // checks baseVersion to spot changes made in the office meanwhile.
+      // An edit bumps Version. If the server already has this entry, it compares
+      // baseVersion with its own Version to spot changes made in the office meanwhile.
       version: base.version + 1,
-      baseVersion: editing && editing.serverStatus === 'saved' ? editing.version : base.version + 1,
+      baseVersion: editing && editing.serverStatus === 'saved' ? editing.version : 1,
       serverStatus: null,
-      date: $('f-date').value, worker: u.name || 'Field worker', projectId: $('f-project').value, type: type,
+      createdOnDevice: base.createdOnDevice || new Date(base.createdAt).toISOString(),
+      entryDate: $('f-date').value, recordedBy: u.name || 'Field staff',
+      projectId: target[0] === 'project' ? Number(target[1]) : null,
+      businessId: target[0] === 'business' ? Number(target[1]) : null,
+      targetName: $('f-project').selectedOptions[0].textContent,
+      entryType: $('f-type').value,
       metrics: metrics, note: $('f-note').value.trim(),
-      location: coords, locationText: coords ? $('loc-text').textContent : place,
-      photo: photoBlob, photoSent: photoChanged ? false : !!(editing && editing.photoSent),
-      consent: consent, status: 'waiting', error: null, conflict: false,
+      latitude: coords ? coords.lat : null, longitude: coords ? coords.lng : null,
+      photo: photoBlob, photoCaption: photoBlob ? $('f-caption').value.trim() : '',
+      photoSent: photoChanged ? false : !!(editing && editing.photoSent),
+      consents: consents, status: 'waiting', error: null, conflict: false,
     });
-    if (!editing) entry.baseVersion = 1;
-    store('srca-last-project', entry.projectId);
+    store('srca-last-target', $('f-project').value);
     Outbox.put(entry).then(function () {
       toast(editing ? 'Changes saved on phone' : 'Saved on phone ✓');
       editing = null;

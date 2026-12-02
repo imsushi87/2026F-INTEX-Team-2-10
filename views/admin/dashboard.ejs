@@ -18,7 +18,7 @@
     <p class="muted">waiting more than 5 business days</p>
     <% if (overdue.length) { %>
       <ul class="reply-list">
-        <% overdue.forEach((o) => { %><li><a href="/admin/inquiries/<%= o.id %>"><span><%= o.name %></span><span><%= businessDays(o.createdAt) %> days</span></a></li><% }) %>
+        <% overdue.forEach((o) => { %><li><a href="/admin/inquiries/<%= o.id %>"><span><%= o.name %></span><span><%= businessDays(o.submittedAt) %> days</span></a></li><% }) %>
       </ul>
     <% } else { %><p>Every new inquiry has had a reply. Nice work.</p><% } %>
   </section>

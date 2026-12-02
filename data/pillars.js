@@ -24,7 +24,7 @@ module.exports = [
   },
   {
     slug: 'basic-needs',
-    name: 'Clean Water & Shelter',
+    name: 'Clean water & shelter',
     shortName: 'clean water & shelter',
     color: 'green',
     icon: 'basic-needs.svg',
@@ -41,7 +41,7 @@ module.exports = [
   },
   {
     slug: 'jobs',
-    name: 'Job Creation',
+    name: 'Job creation',
     shortName: 'job creation',
     color: 'gold',
     icon: 'jobs.svg',

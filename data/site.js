@@ -49,26 +49,26 @@ module.exports = {
   howItsRun:
     'A local team based in Honiara. Funded mainly by Orchard Charities to date, with plans to grow the donor base and generate revenue.',
 
-  // Partners named in SRCA's presentation. Logos can be added once SRCA has permission to use them.
+  // ORGANIZATION rows with ShowOnPartnerList = true (OrgName, OrgType, OrgWebsite, PartnerSince).
   partners: [
-    { name: 'Orchard Charities', role: 'Primary funder' },
-    { name: 'BYU Pathway', role: 'Education partner: equipping and mentoring students' },
-    { name: 'The Church of Jesus Christ of Latter-day Saints', role: 'SRCA is an authorized provider of Church P-13 education funds' },
-    { name: 'World Vision', role: 'Proposed partner: HER Project pilot in Makira Province' },
+    { orgName: 'Orchard Charities', orgType: 'Foundation', orgWebsite: null, partnerSince: '2025' },
+    { orgName: 'BYU Pathway', orgType: 'University', orgWebsite: 'https://www.byupathway.edu', partnerSince: '2025' },
+    { orgName: 'The Church of Jesus Christ of Latter-day Saints', orgType: 'Church', orgWebsite: 'https://www.churchofjesuschrist.org', partnerSince: '2025' },
+    { orgName: 'World Vision', orgType: 'NGO', orgWebsite: 'https://www.worldvision.org', partnerSince: null }, // proposed HER Project partner
   ],
 
-  // TODO(SRCA): board and leadership names, photos and short bios.
-  leaders: [
-    { name: 'Founder', role: 'Founding couple', bio: 'SRCA was founded in 2025 by a couple serving a mission in the Solomon Islands.' },
-    { name: 'Board member', role: 'Board of directors', bio: 'Profile to be supplied by SRCA.' },
-    { name: 'Honiara team lead', role: 'Local operations', bio: 'Profile to be supplied by SRCA.' },
+  // TODO(SRCA): BOARDMEMBER rows (MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder).
+  boardMembers: [
+    { memberFirst: 'Founder', memberLast: '(to be confirmed)', title: 'Founding couple', bio: 'SRCA was founded in 2025 by a couple serving a mission in the Solomon Islands.', photo: null, displayOrder: 1 },
+    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SRCA.', photo: null, displayOrder: 2 },
+    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SRCA.', photo: null, displayOrder: 3 },
   ],
 
-  // Accountability documents. `href: null` shows "coming soon" instead of a broken link.
+  // DOCUMENT rows (DocumentTitle, Year, DocumentType, File). `file: null` shows "Coming soon".
   documents: [
-    { title: 'Registration and legal status', detail: 'Non-profit charitable association, Solomon Islands', href: null },
-    { title: 'Governance and board policies', detail: 'How decisions are made and reviewed', href: null },
-    { title: 'Annual report 2026', detail: 'Programs, results and finances for our first full year', href: null },
+    { title: 'Registration and legal status', year: 2025, type: 'Legal', file: null },
+    { title: 'Governance and board policies', year: 2026, type: 'Governance', file: null },
+    { title: 'Annual report', year: 2026, type: 'Annual report', file: null },
   ],
 
   // Where the money goes: shown as program areas until audited figures exist.

@@ -19,10 +19,16 @@
         <% options.inquiryTypes.forEach((t) => { %><option value="<%= t.value %>"<%= filters.type === t.value ? ' selected' : '' %>><%= t.label %></option><% }) %></select>
     </div>
     <div class="field">
+      <label for="f-pillar">Pillar</label>
+      <select id="f-pillar" name="pillar"><option value="">All</option>
+        <% pillars.forEach((p) => { %><option value="<%= p.slug %>"<%= filters.pillar === p.slug ? ' selected' : '' %>><%= p.name %></option><% }) %></select>
+    </div>
+    <div class="field">
       <label for="f-owner">Owner</label>
       <select id="f-owner" name="owner"><option value="">Anyone</option>
         <% options.staff.forEach((s) => { %><option<%= filters.owner === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
     </div>
+    <label class="check filter-check"><input type="checkbox" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>> Include spam</label>
     <div class="filter-actions">
       <button class="btn btn-dark btn-sm" type="submit">Apply</button>
       <a class="btn btn-outline btn-sm" href="/admin/inquiries">Clear</a>

@@ -13,11 +13,13 @@ var Outbox = (function () {
 
   function open() {
     return new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, 1);
+      // v2: entries are keyed by deviceEntryId (FIELDENTRY.DeviceEntryID).
+      var req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = function () {
         var db = req.result;
-        db.createObjectStore(STORE, { keyPath: 'clientId' });
-        db.createObjectStore(META);
+        if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE); // preview data from v1
+        db.createObjectStore(STORE, { keyPath: 'deviceEntryId' });
+        if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
@@ -79,10 +81,14 @@ var Outbox = (function () {
       return fetch('/api/field/entries', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        // Named after the FIELDENTRY / ENTRYMETRIC / PHOTO / PHOTOCONSENT columns.
         body: JSON.stringify({
-          clientId: e.clientId, version: e.version, baseVersion: e.baseVersion, date: e.date, worker: e.worker,
-          projectId: e.projectId, type: e.type, metrics: e.metrics, note: e.note,
-          location: e.location, locationText: e.locationText, hasPhoto: !!e.photo, consent: e.consent,
+          deviceEntryId: e.deviceEntryId, version: e.version, baseVersion: e.baseVersion,
+          entryDate: e.entryDate, createdOnDevice: e.createdOnDevice, recordedBy: e.recordedBy,
+          projectId: e.projectId, businessId: e.businessId, entryType: e.entryType,
+          metrics: e.metrics, note: e.note, latitude: e.latitude, longitude: e.longitude,
+          photo: e.photo ? { caption: e.photoCaption, altText: e.photoCaption } : null,
+          consents: e.photo ? e.consents : [],
         }),
       }).then(function (r) {
         if (!r.ok) throw new Error('Server said ' + r.status);
@@ -93,7 +99,7 @@ var Outbox = (function () {
       });
     }).then(function () {
       if (!e.photo || e.photoSent) return;
-      return fetch('/api/field/entries/' + encodeURIComponent(e.clientId) + '/photo', {
+      return fetch('/api/field/entries/' + encodeURIComponent(e.deviceEntryId) + '/photo', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg' }, body: e.photo,
       }).then(function (r) { if (!r.ok) throw new Error('Photo upload failed (' + r.status + ')'); e.photoSent = true; });
     }).then(function () {

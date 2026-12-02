@@ -10,10 +10,10 @@
       <% rows.forEach((i) => { %>
         <tr>
           <td><a href="/admin/inquiries/<%= i.id %>"><%= i.name %></a><% if (i.sample) { %> <span class="badge">Sample</span><% } %></td>
-          <% if (full) { %><td><%= i.email %></td><td><%= i.organization || '—' %></td><% } %>
+          <% if (full) { %><td><%= i.email %></td><td><%= i.orgName || "—" %></td><% } %>
           <td><%= typeLabel(i.type) %></td>
           <td><span class="badge badge-<%= i.status.toLowerCase().replace(/[^a-z]+/g, '-') %>"><%= i.status %></span></td>
-          <td><%= fmtDate(i.createdAt) %></td>
+          <td><%= fmtDate(i.submittedAt) %></td>
           <td><%= i.owner %></td>
         </tr>
       <% }) %>

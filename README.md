@@ -43,8 +43,6 @@ services/store.js           TEMPORARY in-memory data (inquiries, field entries, 
 services/validate-inquiry.js Server-side form validation
 data/site.js                Mission, stats (with source + as-of date), contact, partners, leaders, documents
 data/pillars.js             The three pillars (one source of truth)
-data/businesses.js          SRCA-owned business pilots
-data/map-sites.js           Impact Map points (SAMPLE locations)
 data/options.js             Dropdown values (inquiry types, statuses, staff…)
 views/                      Public EJS pages + partials (head/header/footer)
 views/admin/                Admin EJS pages + partials (sidebar layout, tables)
@@ -52,12 +50,22 @@ public/css/styles.css       All styles, mobile first. Brand colours/fonts are va
 public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
 public/js/map.js            Impact Map
 routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
-data/field-projects.js      Projects/businesses a field worker can pick (SAMPLE)
+data/programs.js            Provinces, locations, projects, businesses, metric types, exchange rate (SAMPLE)
+data/staff.js               Sample staff logins and roles
 views/field/app.ejs         Field app: all 4 screens in one small page
 views/field/sw.js           Service worker (offline copy of the app + background sync)
 public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
 public/img/                 Logo mark, pillar icons, map teaser, photos/ (compressed WebP)
 ```
+
+## Matches the team's database design
+
+The app follows the approved PostgreSQL design (58 tables; spec in the team's `SRCA-Database-Context-for-AI.md`).
+Dropdowns use the lookup-table seed values (`data/options.js`), sample projects, businesses, locations, metric types and the
+exchange rate are shaped like PROJECT / BUSINESS / LOCATION / PROVINCE / METRICTYPE / EXCHANGERATE (`data/programs.js`),
+sample staff come from STAFFUSER (`data/staff.js`), and `services/store.js` is organised by table
+(CONTACT + INQUIRY + STATUSHISTORY + NOTE, FIELDENTRY + ENTRYMETRIC + PHOTO + PHOTOCONSENT, PAGECONTENT, STORY, AUDITLOG).
+Form fields and the field app's sync payload are named after the columns they fill.
 
 ## Hooking up the database later
 
