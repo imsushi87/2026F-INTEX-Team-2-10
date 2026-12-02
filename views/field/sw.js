@@ -12,7 +12,7 @@
 importScripts('/field/outbox.js');
 
 var CACHE = 'srca-__VERSION__';
-var SHELL = ['/field', '/field/field.css', '/field/field.js', '/field/outbox.js', '/field/manifest.webmanifest', '/field/icon-192.png', '/img/brand/logo-mark-on-dark.webp', '/img/brand/logo-full-on-light.webp', '/img/brand/logo-full-on-dark.webp', '/fonts/dejavu-sans-bold-latin.woff2', '/fonts/lora-latin-400-normal.woff2', '/fonts/lora-latin-700-normal.woff2'];
+var SHELL = ['/field', '/field/field.css', '/field/field.js', '/field/outbox.js', '/field/manifest.webmanifest', '/field/icon-192.png', '/img/brand/logo-mark-dark.webp', '/img/brand/logo-full-light.webp', '/img/brand/logo-full-dark.webp', '/fonts/dejavu-sans-bold-latin.woff2', '/fonts/lora-latin-400-normal.woff2', '/fonts/lora-latin-700-normal.woff2'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
