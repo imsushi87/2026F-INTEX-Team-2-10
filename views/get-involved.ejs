@@ -44,7 +44,10 @@
       <h2 id="form-title">Send us an inquiry</h2>
       <p class="muted">Fields marked <span class="req" aria-hidden="true">*</span><span class="visually-hidden">with an asterisk</span> are required.</p>
 
-      <% if (errorCount) { %>
+      <% if (errors.form) { %>
+        <%# Save failed on our side (database down): say so plainly; the answers below are kept. %>
+        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary"><p><strong><%= errors.form %></strong></p></div>
+      <% } else if (errorCount) { %>
         <%# Error summary at the top, focused by site.js so screen readers announce it (WCAG 3.3.1). %>
         <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary">
           <p><strong>Please fix <%= errorCount %> <%= errorCount === 1 ? 'thing' : 'things' %> below:</strong></p>
