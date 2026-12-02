@@ -4,9 +4,10 @@
  *   npm test
  *
  * Runs the real app against your LOCAL database (needs `npm run seed:staff` first,
- * with DEMO_STAFF_PASSWORD in .env). It signs in as the sample staff, sets up MFA
- * for them, adds a test note and audit rows, then switches MFA back off so you can
- * still sign in by hand. Never point this at the AWS database.
+ * with DEMO_STAFF_PASSWORD in .env). It signs in as the five sample staff and adds
+ * audit rows, then restores their sign-in settings exactly as they were (your own
+ * authenticator codes keep working). Real access requests are never touched.
+ * Never point this at the AWS database.
  */
 require('dotenv').config();
 const test = require('node:test');
@@ -74,16 +75,24 @@ async function removeTestAccounts() {
   await db('staffuser').whereIn('staffid', ids).del();
 }
 
+// The tests only touch the five sample accounts (plus accounts they create themselves).
+// Their sign-in settings are saved first and put back afterwards, so an authenticator
+// app you set up by hand keeps working after `npm test`.
+const SAMPLE = [ADMIN, EDITOR, 'dfiu@srca.org', VIEWER, 'psade@srca.org'];
+const SAVED_COLUMNS = ['staffid', 'mfaenabled', 'mfasecret', 'active', 'roleid', 'passwordhash', 'cansubmitfieldentries', 'lastlogin'];
+let saved = [];
+
 test.before(async () => {
   assert.ok(PASSWORD, 'Set DEMO_STAFF_PASSWORD in .env and run `npm run seed:staff` first.');
   await removeTestAccounts();
-  await db('staffuser').update({ mfaenabled: false, mfasecret: null, active: true });
+  saved = await db('staffuser').whereIn('email', SAMPLE).select(SAVED_COLUMNS);
+  await db('staffuser').whereIn('email', SAMPLE).update({ mfaenabled: false, mfasecret: null, active: true });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(async () => {
   await removeTestAccounts();
-  await db('staffuser').update({ mfaenabled: false, mfasecret: null, active: true }); // leave accounts ready for manual sign-in
+  for (const { staffid, ...row } of saved) await db('staffuser').where({ staffid }).update(row); // exactly as before the tests
   await new Promise((resolve) => server.close(resolve));
   await db.destroy();
   // The session store keeps its own connection pool open; exit once results are printed.
