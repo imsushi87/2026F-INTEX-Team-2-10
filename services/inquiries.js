@@ -28,18 +28,6 @@ const pillarName = (slug) => (pillars.find((p) => p.slug === slug) || {}).name;
 /** Staff label used in owner dropdowns and lists, e.g. "Grace T." */
 const STAFF_LABEL = "st.stafffirst || ' ' || LEFT(st.stafflast, 1) || '.'";
 
-// ---- Who is acting -----------------------------------------------------------
-/**
- * Staff member recorded on notes and status changes.
- * TODO(APP-05): use the signed-in user's StaffID from the session instead.
- * Until login exists, actions are credited to the first active Admin.
- */
-async function actingStaffId(trx = db) {
-  const row = await trx('staffuser as s').join('staffrole as r', 'r.roleid', 's.roleid')
-    .where({ 's.active': true, 'r.role': 'Admin' }).orderBy('s.staffid').first('s.staffid');
-  return row ? row.staffid : null;
-}
-
 /** Owner dropdown values: "Unassigned" plus every active staff member. */
 async function staffOptions() {
   const rows = await db('staffuser as st').where('st.active', true)
@@ -240,16 +228,17 @@ async function addInquiry(v) {
 
 /**
  * Staff update from the Inquiry Details form: status, owner and/or a note.
- * Returns { id } or null when the inquiry doesn't exist.
+ * `staffId` is the signed-in staff member (from the session), credited on
+ * STATUSHISTORY and NOTE rows. Returns { id } or null when the inquiry doesn't exist.
  */
-async function updateInquiry(id, { status, owner, note, spamFlag, replied }) {
+async function updateInquiry(id, { status, owner, note, spamFlag, replied }, staffId) {
   const inquiryId = Number(id);
   if (!Number.isInteger(inquiryId)) return null;
+  if (!staffId) throw new Error('updateInquiry needs the signed-in StaffID');
   return db.transaction(async (trx) => {
     const current = await trx('inquiry as i').join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
       .where('i.inquiryid', inquiryId).first('i.inquiryid', 's.inquirystatus', 'i.ownerstaffid', 'i.spamflag').forUpdate();
     if (!current) return null;
-    const staffId = await actingStaffId(trx);
 
     if (status && status !== current.inquirystatus) {
       const { inquirystatusid } = await trx('inquirystatus').where('inquirystatus', status).first('inquirystatusid');
@@ -273,7 +262,6 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }) {
     if (typeof spamFlag === 'boolean' && spamFlag !== current.spamflag) await trx('inquiry').where('inquiryid', inquiryId).update({ spamflag: spamFlag });
 
     if (note && note.trim()) {
-      if (!staffId) throw new Error('No active Admin staff member to record the note under.');
       await trx('note').insert({ inquiryid: inquiryId, authorstaffid: staffId, notetext: note.trim() });
     }
     return { id: inquiryId };

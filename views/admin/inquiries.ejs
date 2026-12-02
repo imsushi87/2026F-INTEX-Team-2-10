@@ -1,6 +1,6 @@
 <%# admin/inquiries.ejs: Inquiries / lite CRM (wireframe screen 9). Search + filters (GET form), table, CSV export. %>
 <%- include('partials/top', { title: 'Inquiries', subtitle: 'Everyone who has contacted SR&C through the website.',
-  actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries.csv">Export CSV</a>' }) %>
+  actions: can('exportCsv') ? '<a class="btn btn-outline btn-sm" href="/admin/inquiries.csv">Export CSV</a>' : undefined }) %>
 
 <section class="panel">
   <form class="filter-bar" method="get" action="/admin/inquiries" role="search">

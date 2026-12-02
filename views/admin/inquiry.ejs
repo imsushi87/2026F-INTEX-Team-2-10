@@ -39,6 +39,7 @@
 
   <section class="panel" aria-labelledby="manage-title">
     <h2 id="manage-title" class="panel-head">Manage</h2>
+    <% if (can('editCrm')) { %>
     <form method="post" action="/admin/inquiries/<%= inquiry.id %>" class="stack-form">
       <div class="field">
         <label for="status">Status</label>
@@ -62,6 +63,7 @@
       <label class="check"><input type="checkbox" name="spamFlag" value="yes"<%= inquiry.spamFlag ? ' checked' : '' %>> This is spam</label>
       <button class="btn btn-dark" type="submit">Save changes</button>
     </form>
+    <% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
   </section>
 </div>
 

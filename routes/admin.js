@@ -1,12 +1,14 @@
 /**
- * routes/admin.js — staff portal screens (front end, PREVIEW MODE).
+ * routes/admin.js — staff portal screens.
  *
- * Sign-in, MFA and roles are NOT enforced yet: APP-05/06/07 will add
- * session cookies, password hashing, MFA and a `requireRole()` middleware
- * that gets mounted right here, before every route below except /login
- * (Admin: everything + CSV export; Editor: content, review, CRM; Viewer: read-only).
- * Until then each admin page shows a "Preview" banner and acts as the sample
- * admin Grace Tuhaika.
+ * Every route here needs a signed-in staff member (requireAuth, APP-07); sign-in
+ * itself lives in routes/auth.js. Roles (services/auth.js PERMISSIONS):
+ *   Admin  — everything, plus CSV export and the Staff page (reset MFA)
+ *   Editor — update inquiries, review field entries, edit and publish content
+ *   Viewer — read-only
+ * Pages hide buttons a role can't use, and each POST route checks again on the
+ * server (requirePermission), so hiding a button is never the only protection.
+ * Notes, status changes, reviews and exports are credited to the signed-in person.
  *
  * Inquiries (CRM) are stored in PostgreSQL (services/inquiries.js). Field
  * entries and site content are still in memory (services/store.js).
@@ -17,13 +19,17 @@ const inquiries = require('../services/inquiries');
 const options = require('../data/options');
 const pillars = require('../data/pillars');
 const programs = require('../data/programs');
+const auth = require('../services/auth');
+const { requireAuth, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
-const PREVIEW_USER = { name: 'Grace Tuhaika', role: 'Admin' }; // replaced by the signed-in STAFFUSER (APP-05)
 
 // Express 4 doesn't catch errors from async handlers by itself; this passes
 // them to the error page instead of leaving the request hanging.
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Sign-in required for everything below (sets req.staff, res.locals.staffUser and res.locals.can).
+router.use(requireAuth);
 
 router.use(wrap(async (req, res, next) => {
   Object.assign(res.locals, {
@@ -36,18 +42,10 @@ router.use(wrap(async (req, res, next) => {
     supportLabel: (v) => v,
     fmtDate: (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'),
     businessDays: inquiries.businessDaysSince,
-    staffUser: PREVIEW_USER,
     adminPath: req.path,
   });
   next();
 }));
-
-// 7. Staff login (layout only for now).
-router.get('/login', (req, res) => res.render('admin/login', { title: 'Staff sign in', error: null }));
-router.post('/login', (req, res) => {
-  // TODO(APP-05): verify STAFFUSER.PasswordHash + TOTP (MFASecret), set LastLogin, then create the session.
-  res.redirect(303, '/admin');
-});
 
 // 8. Dashboard: four key numbers, the no-response metric, recent inquiries.
 router.get('/', wrap(async (req, res) => {
@@ -80,9 +78,9 @@ router.get('/inquiries', wrap(async (req, res) => {
   res.render('admin/inquiries', { title: 'Inquiries', filters, rows: await inquiries.listInquiries(filters) });
 }));
 
-// CSV export (Admin only once roles exist; writes an AUDITLOG row). Quotes every
+// CSV export (Admin only; writes an AUDITLOG 'Export' row with who and how many). Quotes every
 // cell and neutralises leading = + - @ so the file can't run formulas in Excel.
-router.get('/inquiries.csv', wrap(async (req, res) => {
+router.get('/inquiries.csv', requirePermission('exportCsv'), wrap(async (req, res) => {
   const cols = [
     ['InquiryID', (i) => i.id], ['SubmittedDateTime', (i) => i.submittedAt], ['ContactFirst', (i) => i.contact.contactFirst],
     ['ContactLast', (i) => i.contact.contactLast], ['Email', (i) => i.email], ['Phone', (i) => i.phone], ['InquiryType', (i) => i.type],
@@ -99,7 +97,7 @@ router.get('/inquiries.csv', wrap(async (req, res) => {
   };
   const rows = await inquiries.allInquiries({ spam: true });
   const csv = [cols.map((c) => c[0]).join(','), ...rows.map((i) => cols.map((c) => cell(c[1](i))).join(','))].join('\r\n');
-  store.audit(PREVIEW_USER.name, 'export', 'INQUIRY', `${rows.length} rows`); // TODO: AUDITLOG table once login gives a StaffID
+  await auth.audit(req.staff.id, 'Export', 'INQUIRY', `${rows.length} rows`);
   res.attachment('srca-inquiries.csv').type('text/csv').send(csv);
 }));
 
@@ -110,14 +108,14 @@ router.get('/inquiries/:id', wrap(async (req, res, next) => {
   const others = await inquiries.otherInquiries(inquiry);
   res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1' });
 }));
-router.post('/inquiries/:id', wrap(async (req, res, next) => {
+router.post('/inquiries/:id', requirePermission('editCrm'), wrap(async (req, res, next) => {
   const inquiry = await inquiries.updateInquiry(req.params.id, {
     status: options.statuses.includes(req.body.status) ? req.body.status : null,
     owner: res.locals.options.staff.includes(req.body.owner) ? req.body.owner : null,
     note: String(req.body.note || '').slice(0, 2000),
     spamFlag: req.body.spamFlag === 'yes',
     replied: req.body.replied === 'yes',
-  });
+  }, req.staff.id);
   if (!inquiry) return next();
   res.redirect(303, `/admin/inquiries/${inquiry.id}?saved=1`);
 }));
@@ -130,13 +128,13 @@ router.get('/field-entries', (req, res) => {
   const counts = Object.fromEntries(options.reviewStatuses.map((s) => [s, store.listFieldEntries(s).length]));
   res.render('admin/field-entries', { title: 'Field entry review', tab, rows, selected, counts });
 });
-router.post('/field-entries/:id', (req, res, next) => {
-  const entry = store.reviewFieldEntry(req.params.id, req.body.decision, String(req.body.reason || '').slice(0, 300), PREVIEW_USER.name);
+router.post('/field-entries/:id', requirePermission('reviewEntries'), (req, res, next) => {
+  const entry = store.reviewFieldEntry(req.params.id, req.body.decision, String(req.body.reason || '').slice(0, 300), req.staff.name);
   if (!entry) return next();
   res.redirect(303, `/admin/field-entries?tab=pending`);
 });
-router.post('/field-entries/:id/conflict', (req, res, next) => {
-  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', PREVIEW_USER.name);
+router.post('/field-entries/:id/conflict', requirePermission('reviewEntries'), (req, res, next) => {
+  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', req.staff.name);
   if (!entry) return next();
   res.redirect(303, `/admin/field-entries?tab=${entry.reviewStatus}&id=${entry.id}`);
 });
@@ -154,27 +152,39 @@ router.get('/content', (req, res) => {
   if (tab === 'Businesses') { items = programs.businesses; editing = programs.getBusiness(edit); }
   res.render('admin/content', { title: 'Site management', tabs: CONTENT_TABS, tab, items, editing, edit, saved: req.query.saved });
 });
-router.post('/content/:tab/:id', (req, res, next) => {
+router.post('/content/:tab/:id', requirePermission('editContent'), (req, res, next) => {
   const { tab, id } = req.params;
   const b = req.body;
   const s = (v, n) => String(v || '').trim().slice(0, n);
   let ok = null;
   let saved = 'saved';
   if (tab === 'Pages') {
-    ok = store.savePageSection(id, s(b.content, 5000), b.action, PREVIEW_USER.name);
+    ok = store.savePageSection(id, s(b.content, 5000), b.action, req.staff.name);
     saved = b.action === 'publish' ? 'published' : 'draft';
   } else if (tab === 'Stories') {
     const status = options.storyStatuses.includes(b.status) ? b.status : null;
-    ok = store.saveStory(id, { title: s(b.title, 100), body: s(b.body, 8000), target: b.target, status }, PREVIEW_USER.name);
+    ok = store.saveStory(id, { title: s(b.title, 100), body: s(b.body, 8000), target: b.target, status }, req.staff.name);
   } else if (tab === 'Projects') {
     const st = options.projectStatuses.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('project', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, PREVIEW_USER.name);
+    ok = store.saveProgram('project', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
   } else if (tab === 'Businesses') {
     const st = options.businessStages.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, PREVIEW_USER.name);
+    ok = store.saveProgram('business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
   }
   if (!ok) return next();
   res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}&saved=${saved}`);
 });
+
+// 13. Staff (Admin only): who has access, their role, MFA status, last sign-in.
+//     "Reset MFA" is for a lost or replaced phone: the person sets up a new code at
+//     their next sign-in, so SR&C never needs a developer for it.
+router.get('/staff', requirePermission('manageStaff'), wrap(async (req, res) => {
+  res.render('admin/staff', { title: 'Staff', staff: await auth.listStaff(), reset: req.query.reset || null });
+}));
+router.post('/staff/:id/reset-mfa', requirePermission('manageStaff'), wrap(async (req, res, next) => {
+  const ok = await auth.resetMfa(req.params.id, req.staff.id);
+  if (!ok) return next();
+  res.redirect(303, `/admin/staff?reset=${encodeURIComponent(req.params.id)}`);
+}));
 
 module.exports = router;

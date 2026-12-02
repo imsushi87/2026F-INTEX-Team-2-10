@@ -18,12 +18,19 @@ const express = require('express');
 const compression = require('compression');
 const helmet = require('helmet');
 
+const staffSession = require('./services/session');
 const publicRoutes = require('./routes/public');
+const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const fieldRoutes = require('./routes/field');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// On AWS, requests pass through the load balancer and nginx. Trusting those
+// private-network hops lets Express see the visitor's real IP (for rate limits)
+// and that the original request was HTTPS (so Secure session cookies are set).
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
 // --- View engine ----------------------------------------------------------
 app.set('view engine', 'ejs');
@@ -109,9 +116,13 @@ app.use((req, res, next) => {
 });
 
 // --- Routes ---------------------------------------------------------------
-app.use('/admin', adminRoutes);
+// Staff session cookie (APP-06) only where staff sign in; public pages never set one.
+app.use(['/admin', '/api/field'], staffSession);
+app.use('/admin', authRoutes); // /admin/login, /admin/logout (open to everyone)
+app.use('/admin', adminRoutes); // everything else under /admin requires sign-in (APP-07)
 app.use('/field', fieldRoutes.router);
-app.use('/api/field', fieldRoutes.api);
+app.use('/api/field', authRoutes.fieldApi); // field app sign-in/out (open)
+app.use('/api/field', fieldRoutes.api); // entry sync: signed-in staff who can submit field entries
 // Uploaded field photos (moves to S3 when deployed).
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
 app.use('/', publicRoutes);

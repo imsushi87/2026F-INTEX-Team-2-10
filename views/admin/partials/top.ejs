@@ -7,6 +7,7 @@
     { href: '/admin/field-entries', label: 'Field entries' },
     { href: '/admin/content', label: 'Content' },
   ];
+  if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff' });
   const current = (href) => href === '/admin' ? adminPath === '/' : adminPath.startsWith(href.replace('/admin', ''));
 %>
 <!DOCTYPE html>
@@ -37,13 +38,15 @@
           </ul>
         </nav>
         <div class="admin-user">
-          <%= staffUser.name %> (<%= staffUser.role %>) · <a href="/">Public site</a> · <a href="/admin/login">Sign out</a>
+          <%= staffUser.name %> (<%= staffUser.role %>) · <a href="/">Public site</a> ·
+          <form method="post" action="/admin/logout"><button class="link-button" type="submit">Sign out</button></form>
         </div>
         <%- include('../../partials/theme-toggle') %>
       </div>
     </header>
     <main id="main" class="admin-main" tabindex="-1">
-      <p class="alert alert-warning preview-banner"><strong>Preview:</strong> sign-in and roles aren’t connected yet, so notes and status changes are credited to the first Admin. Inquiries are saved in the database. Field entries and content are still kept in memory and reset when the server restarts. Records marked “Sample” are made-up test data.</p>
+      <p class="alert alert-warning preview-banner"><strong>Preview:</strong> inquiries are saved in the database. Field entries and content are still kept in memory and reset when the server restarts. Records marked “Sample” are made-up test data.</p>
+      <% if (staffUser.role === 'Viewer') { %><p class="alert alert-info">You have <strong>view-only</strong> access. Ask an SR&amp;C admin if you need to make changes.</p><% } %>
       <div class="admin-top">
         <div>
           <h1><%= title %></h1>
