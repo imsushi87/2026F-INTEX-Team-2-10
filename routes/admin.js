@@ -3,16 +3,23 @@
  *
  * Sign-in, MFA and roles are NOT enforced yet: APP-05/06/07 will add
  * session cookies, password hashing, MFA and a `requireRole()` middleware
- * that gets mounted right here, before every route below except /login.
- * Until then each admin page shows a "Preview" banner.
+ * that gets mounted right here, before every route below except /login
+ * (Admin: everything + CSV export; Editor: content, review, CRM; Viewer: read-only).
+ * Until then each admin page shows a "Preview" banner and acts as the sample
+ * admin Grace Tuhaika.
+ *
+ * Inquiries (CRM) are stored in PostgreSQL (services/inquiries.js). Field
+ * entries and site content are still in memory (services/store.js).
  */
 const express = require('express');
-const store = require('../services/store'); // field entries + content (still in memory)
-const inquiries = require('../services/inquiries'); // CRM, stored in PostgreSQL
+const store = require('../services/store');
+const inquiries = require('../services/inquiries');
 const options = require('../data/options');
 const pillars = require('../data/pillars');
+const programs = require('../data/programs');
 
 const router = express.Router();
+const PREVIEW_USER = { name: 'Grace Tuhaika', role: 'Admin' }; // replaced by the signed-in STAFFUSER (APP-05)
 
 // Express 4 doesn't catch errors from async handlers by itself; this passes
 // them to the error page instead of leaving the request hanging.
@@ -23,11 +30,13 @@ router.use(wrap(async (req, res, next) => {
     // Owner dropdowns list the active staff from the STAFFUSER table.
     options: { ...options, staff: await inquiries.staffOptions() },
     pillars,
+    programs,
     pillarName: (slug) => (pillars.find((p) => p.slug === slug) || {}).name || slug,
-    typeLabel: (v) => (options.inquiryTypes.find((t) => t.value === v) || {}).label || v,
-    fmtDate: (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    typeLabel: (v) => v, // INQUIRYTYPE text is already staff-friendly
+    supportLabel: (v) => v,
+    fmtDate: (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'),
     businessDays: inquiries.businessDaysSince,
-    staffUser: { name: 'Preview user', role: 'admin' }, // replaced by the signed-in user (APP-05)
+    staffUser: PREVIEW_USER,
     adminPath: req.path,
   });
   next();
@@ -36,11 +45,11 @@ router.use(wrap(async (req, res, next) => {
 // 7. Staff login (layout only for now).
 router.get('/login', (req, res) => res.render('admin/login', { title: 'Staff sign in', error: null }));
 router.post('/login', (req, res) => {
-  // TODO(APP-05): verify password hash + MFA code, then create the session.
+  // TODO(APP-05): verify STAFFUSER.PasswordHash + TOTP (MFASecret), set LastLogin, then create the session.
   res.redirect(303, '/admin');
 });
 
-// 8. Dashboard: four key numbers, the overdue-response metric, recent inquiries.
+// 8. Dashboard: four key numbers, the no-response metric, recent inquiries.
 router.get('/', wrap(async (req, res) => {
   const all = await inquiries.allInquiries();
   res.render('admin/dashboard', {
@@ -56,34 +65,45 @@ router.get('/', wrap(async (req, res) => {
   });
 }));
 
-// 9. Inquiries / CRM list. Filters are plain GET params, so they work without
-//    JS and filtered views can be bookmarked or shared between staff.
+// 9. Inquiries / CRM list. Filters (type, status, pillar, owner) are plain GET
+//    params, so they work without JS and filtered views can be bookmarked.
 router.get('/inquiries', wrap(async (req, res) => {
   const { staff } = res.locals.options;
   const filters = {
     q: String(req.query.q || '').slice(0, 100),
     status: options.statuses.includes(req.query.status) ? req.query.status : '',
     type: options.inquiryTypes.some((t) => t.value === req.query.type) ? req.query.type : '',
+    pillar: pillars.some((p) => p.slug === req.query.pillar) ? req.query.pillar : '',
     owner: staff.includes(req.query.owner) ? req.query.owner : '',
+    spam: req.query.spam === '1',
   };
   res.render('admin/inquiries', { title: 'Inquiries', filters, rows: await inquiries.listInquiries(filters) });
 }));
 
-// CSV export (admins only once roles exist). Quotes every cell and neutralises
-// leading = + - @ so the file can't run formulas when opened in Excel.
+// CSV export (Admin only once roles exist; writes an AUDITLOG row). Quotes every
+// cell and neutralises leading = + - @ so the file can't run formulas in Excel.
 router.get('/inquiries.csv', wrap(async (req, res) => {
-  const cols = ['id', 'createdAt', 'name', 'email', 'phone', 'organization', 'type', 'status', 'owner', 'country', 'pillars', 'support', 'givingRange', 'message'];
+  const cols = [
+    ['InquiryID', (i) => i.id], ['SubmittedDateTime', (i) => i.submittedAt], ['ContactFirst', (i) => i.contact.contactFirst],
+    ['ContactLast', (i) => i.contact.contactLast], ['Email', (i) => i.email], ['Phone', (i) => i.phone], ['InquiryType', (i) => i.type],
+    ['InquiryStatus', (i) => i.status], ['Owner', (i) => i.owner], ['OrgName', (i) => i.orgName], ['OrgType', (i) => i.orgType],
+    ['Role', (i) => i.role], ['Program', (i) => i.program], ['Country', (i) => i.country], ['State', (i) => i.state],
+    ['Pillars', (i) => i.pillars.map((p) => (pillars.find((x) => x.slug === p) || {}).name)], ['SupportTypes', (i) => i.support],
+    ['GivingRange', (i) => i.givingRange], ['NewsletterOptIn', (i) => i.newsletterOptIn], ['SpamFlag', (i) => i.spamFlag],
+    ['FirstResponseDate', (i) => i.firstResponseDate], ['Message', (i) => i.message],
+  ];
   const cell = (v) => {
     let s = Array.isArray(v) ? v.join('; ') : v instanceof Date ? v.toISOString() : String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const rows = await inquiries.allInquiries();
-  const csv = [cols.join(','), ...rows.map((i) => cols.map((c) => cell(i[c])).join(','))].join('\r\n');
+  const rows = await inquiries.allInquiries({ spam: true });
+  const csv = [cols.map((c) => c[0]).join(','), ...rows.map((i) => cols.map((c) => cell(c[1](i))).join(','))].join('\r\n');
+  store.audit(PREVIEW_USER.name, 'export', 'INQUIRY', `${rows.length} rows`); // TODO: AUDITLOG table once login gives a StaffID
   res.attachment('srca-inquiries.csv').type('text/csv').send(csv);
 }));
 
-// 10. Inquiry details + update.
+// 10. Inquiry details + update (status -> STATUSHISTORY, owner, NOTE, spam, first reply).
 router.get('/inquiries/:id', wrap(async (req, res, next) => {
   const inquiry = await inquiries.getInquiry(req.params.id);
   if (!inquiry) return next();
@@ -91,9 +111,13 @@ router.get('/inquiries/:id', wrap(async (req, res, next) => {
   res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1' });
 }));
 router.post('/inquiries/:id', wrap(async (req, res, next) => {
-  const status = options.statuses.includes(req.body.status) ? req.body.status : null;
-  const owner = res.locals.options.staff.includes(req.body.owner) ? req.body.owner : null;
-  const inquiry = await inquiries.updateInquiry(req.params.id, { status, owner, note: String(req.body.note || '').slice(0, 2000) });
+  const inquiry = await inquiries.updateInquiry(req.params.id, {
+    status: options.statuses.includes(req.body.status) ? req.body.status : null,
+    owner: res.locals.options.staff.includes(req.body.owner) ? req.body.owner : null,
+    note: String(req.body.note || '').slice(0, 2000),
+    spamFlag: req.body.spamFlag === 'yes',
+    replied: req.body.replied === 'yes',
+  });
   if (!inquiry) return next();
   res.redirect(303, `/admin/inquiries/${inquiry.id}?saved=1`);
 }));
@@ -107,32 +131,50 @@ router.get('/field-entries', (req, res) => {
   res.render('admin/field-entries', { title: 'Field entry review', tab, rows, selected, counts });
 });
 router.post('/field-entries/:id', (req, res, next) => {
-  const entry = store.reviewFieldEntry(req.params.id, req.body.decision, String(req.body.reason || '').slice(0, 300));
+  const entry = store.reviewFieldEntry(req.params.id, req.body.decision, String(req.body.reason || '').slice(0, 300), PREVIEW_USER.name);
   if (!entry) return next();
   res.redirect(303, `/admin/field-entries?tab=pending`);
 });
-
 router.post('/field-entries/:id/conflict', (req, res, next) => {
-  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server');
+  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', PREVIEW_USER.name);
   if (!entry) return next();
-  res.redirect(303, `/admin/field-entries?tab=${entry.status}&id=${entry.id}`);
+  res.redirect(303, `/admin/field-entries?tab=${entry.reviewStatus}&id=${entry.id}`);
 });
 
-// 12. Content management: tabs + edit panel, save draft or publish.
-const CONTENT_TABS = ['Pages', 'Projects', 'Businesses', 'Stories'];
+// 12. Site management: PAGECONTENT (versioned page sections), STORY, PROJECT, BUSINESS.
+const CONTENT_TABS = ['Pages', 'Stories', 'Projects', 'Businesses'];
 router.get('/content', (req, res) => {
   const tab = CONTENT_TABS.includes(req.query.tab) ? req.query.tab : 'Pages';
-  const editing = store.getContent(req.query.edit);
-  res.render('admin/content', { title: 'Content', tabs: CONTENT_TABS, tab, items: store.listContent(tab), editing, saved: req.query.saved });
+  const edit = String(req.query.edit || '');
+  let items = [];
+  let editing = null;
+  if (tab === 'Pages') { items = store.pageSections(); editing = store.getPageSection(edit); }
+  if (tab === 'Stories') { items = store.stories; editing = store.getStory(edit); }
+  if (tab === 'Projects') { items = programs.projects; editing = programs.getProject(edit); }
+  if (tab === 'Businesses') { items = programs.businesses; editing = programs.getBusiness(edit); }
+  res.render('admin/content', { title: 'Site management', tabs: CONTENT_TABS, tab, items, editing, edit, saved: req.query.saved });
 });
-router.post('/content/:id', (req, res, next) => {
-  const item = store.saveContent(req.params.id, {
-    title: String(req.body.title || '').slice(0, 160),
-    summary: String(req.body.summary || '').slice(0, 2000),
-    action: req.body.action,
-  });
-  if (!item) return next();
-  res.redirect(303, `/admin/content?tab=${item.type}&edit=${item.id}&saved=${item.status === 'Published' ? 'published' : 'draft'}`);
+router.post('/content/:tab/:id', (req, res, next) => {
+  const { tab, id } = req.params;
+  const b = req.body;
+  const s = (v, n) => String(v || '').trim().slice(0, n);
+  let ok = null;
+  let saved = 'saved';
+  if (tab === 'Pages') {
+    ok = store.savePageSection(id, s(b.content, 5000), b.action, PREVIEW_USER.name);
+    saved = b.action === 'publish' ? 'published' : 'draft';
+  } else if (tab === 'Stories') {
+    const status = options.storyStatuses.includes(b.status) ? b.status : null;
+    ok = store.saveStory(id, { title: s(b.title, 100), body: s(b.body, 8000), target: b.target, status }, PREVIEW_USER.name);
+  } else if (tab === 'Projects') {
+    const st = options.projectStatuses.includes(b.statusOrStage) ? b.statusOrStage : null;
+    ok = store.saveProgram('project', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, PREVIEW_USER.name);
+  } else if (tab === 'Businesses') {
+    const st = options.businessStages.includes(b.statusOrStage) ? b.statusOrStage : null;
+    ok = store.saveProgram('business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, PREVIEW_USER.name);
+  }
+  if (!ok) return next();
+  res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}&saved=${saved}`);
 });
 
 module.exports = router;

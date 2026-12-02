@@ -4,8 +4,8 @@
  *   GET  /field                         app shell (all 4 screens, one small page)
  *   GET  /field/sw.js                   service worker (caches the shell for offline use)
  *   GET  /field/manifest.webmanifest    lets Android "Add to Home screen"
- *   POST /api/field/entries             save one entry (idempotent by clientId)
- *   POST /api/field/entries/:clientId/photo   attach the entry's photo (sent separately)
+ *   POST /api/field/entries             save one entry (idempotent by DeviceEntryID)
+ *   POST /api/field/entries/:deviceEntryId/photo   attach the entry's photo (sent separately)
  *
  * WHY separate photo upload: the small text part of an entry syncs first, so
  * the record reaches staff even on a weak signal; the photo follows and is
@@ -19,7 +19,7 @@ const path = require('path');
 const express = require('express');
 const store = require('../services/store');
 const pillars = require('../data/pillars');
-const projects = require('../data/field-projects');
+const programs = require('../data/programs');
 const options = require('../data/options');
 
 const router = express.Router();
@@ -28,13 +28,22 @@ const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v3';
+const APP_VERSION = 'field-v4';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', (req, res) => {
   res.render('field/app', {
     appVersion: APP_VERSION,
-    bootData: { projects, pillars: pillars.map((p) => ({ slug: p.slug, name: p.name })), entryTypes: options.entryTypes },
+    // Everything the forms need offline: PROJECT and BUSINESS pickers, ENTRYTYPE and
+    // METRICTYPE (with units), and the consent methods.
+    bootData: {
+      projects: programs.projects.filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId) })),
+      businesses: programs.businesses.map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId) })),
+      pillars: pillars.map((p) => ({ slug: p.slug, name: p.name })),
+      entryTypes: options.entryTypes,
+      metricTypes: programs.metricTypes,
+      consentMethods: options.consentMethods,
+    },
   });
 });
 
@@ -61,51 +70,61 @@ router.get('/manifest.webmanifest', (req, res) => {
 });
 
 // ---- Sync API ----------------------------------------------------------------
-const CLIENT_ID = /^[a-zA-Z0-9-]{8,64}$/;
-const num = (v) => (v === '' || v == null ? undefined : Math.max(0, Math.min(1e9, Number(v) || 0)));
+// Payload fields are named after FIELDENTRY / ENTRYMETRIC / PHOTO / PHOTOCONSENT columns.
+const DEVICE_ID = /^[a-zA-Z0-9-]{8,50}$/; // FIELDENTRY.DeviceEntryID is VARCHAR(50)
+const txt = (v, n) => String(v ?? '').trim().slice(0, n);
+const coord = (v, lim) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) || Math.abs(+v) > lim ? null : Math.round(+v * 1e6) / 1e6);
 
 api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
   const b = req.body || {};
-  const project = projects.find((p) => p.id === b.projectId);
   const errors = [];
-  if (!CLIENT_ID.test(b.clientId || '')) errors.push('clientId');
-  if (!project) errors.push('project');
-  if (!options.entryTypes.includes(b.type)) errors.push('type');
-  if (!b.date || isNaN(new Date(b.date))) errors.push('date');
+  // Exactly one of ProjectID / BusinessID (database CHECK).
+  const projectId = b.projectId != null && b.projectId !== '' ? Number(b.projectId) : null;
+  const businessId = b.businessId != null && b.businessId !== '' ? Number(b.businessId) : null;
+  if (!DEVICE_ID.test(b.deviceEntryId || '')) errors.push('deviceEntryId');
+  if ((projectId === null) === (businessId === null)) errors.push('projectOrBusiness');
+  else if (projectId !== null ? !programs.getProject(projectId) : !programs.getBusiness(businessId)) errors.push('projectOrBusiness');
+  if (!options.entryTypes.includes(b.entryType)) errors.push('entryType');
+  if (!b.entryDate || isNaN(new Date(b.entryDate))) errors.push('entryDate');
+
+  // ENTRYMETRIC rows: known METRICTYPE ids only, numbers >= 0.
+  const metrics = (Array.isArray(b.metrics) ? b.metrics : [])
+    .filter((m) => m && programs.getMetricType(m.metricTypeId) && m.value !== '' && m.value !== null && Number.isFinite(+m.value) && +m.value >= 0)
+    .map((m) => ({ metricTypeId: Number(m.metricTypeId), value: Math.min(+m.value, 1e10) }));
+
+  // PHOTOCONSENT rows: one per person pictured; a minor needs a guardian.
+  const consents = (Array.isArray(b.consents) ? b.consents : []).slice(0, 20).map((c) => ({
+    consentFirst: txt(c.consentFirst, 50), consentLast: txt(c.consentLast, 50), isMinor: !!c.isMinor,
+    guardianFirst: c.isMinor ? txt(c.guardianFirst, 50) : null, guardianLast: c.isMinor ? txt(c.guardianLast, 50) : null,
+    consentDate: c.consentDate && !isNaN(new Date(c.consentDate)) ? new Date(c.consentDate) : new Date(),
+    consentMethod: options.consentMethods.includes(c.consentMethod) ? c.consentMethod : 'Verbal', withdrawn: false,
+  }));
+  if (consents.some((c) => !c.consentFirst || !c.consentLast || (c.isMinor && (!c.guardianFirst || !c.guardianLast)))) errors.push('consents');
+  if (b.photo && !consents.length) errors.push('consents');
   if (errors.length) return res.status(422).json({ ok: false, errors });
 
-  // Keep only known metric names, as numbers.
-  const metrics = {};
-  for (const [k, label] of [['peopleServed', 'People served'], ['employees', 'Employees'], ['hours', 'Hours'], ['revenue', 'Monthly revenue (SBD)']]) {
-    const v = num(b.metrics && b.metrics[k]);
-    if (v !== undefined) metrics[label] = v;
-  }
-  const loc = b.location && Number.isFinite(+b.location.lat) && Number.isFinite(+b.location.lng)
-    ? `${(+b.location.lat).toFixed(5)}, ${(+b.location.lng).toFixed(5)}` : String(b.locationText || '').slice(0, 120) || null;
-
   const { entry, status } = store.saveFieldEntry({
-    clientId: b.clientId, version: Number(b.version) || 1, baseVersion: Number(b.baseVersion) || 1,
-    date: b.date, worker: String(b.worker || 'Field staff').slice(0, 80),
-    project: project.name, pillar: project.pillar, type: b.type, metrics,
-    note: String(b.note || '').slice(0, 2000), location: loc, hasPhoto: !!b.hasPhoto,
-    consent: b.consent && b.consent.recorded ? {
-      recorded: true, by: String(b.consent.by || '').slice(0, 120),
-      guardian: String(b.consent.guardian || '').slice(0, 120), at: b.consent.at,
-    } : { recorded: false },
+    deviceEntryId: b.deviceEntryId, version: Number(b.version) || 1, baseVersion: Number(b.baseVersion) || 1,
+    entryDate: b.entryDate, createdOnDevice: b.createdOnDevice, recordedBy: txt(b.recordedBy, 100) || 'Field staff',
+    projectId, businessId, entryType: b.entryType, metrics, note: txt(b.note, 4000),
+    latitude: coord(b.latitude, 90), longitude: coord(b.longitude, 180),
+    photo: b.photo ? { caption: txt(b.photo.caption, 100), altText: txt(b.photo.altText, 100) } : null,
+    consents,
   });
   res.status(status === 'created' ? 201 : 200).json({ ok: true, status, id: entry.id, version: entry.version });
 });
 
 // Photo arrives as a JPEG body (already shrunk to ~150 KB on the phone).
-api.post('/entries/:clientId/photo', express.raw({ type: 'image/jpeg', limit: '1mb' }), (req, res) => {
-  const { clientId } = req.params;
-  if (!CLIENT_ID.test(clientId) || !store.findFieldEntryByClientId(clientId)) return res.status(404).json({ ok: false });
+// PHOTO.PhotoFile must be unique, so the file is named after the entry's DeviceEntryID.
+api.post('/entries/:deviceEntryId/photo', express.raw({ type: 'image/jpeg', limit: '1mb' }), (req, res) => {
+  const { deviceEntryId } = req.params;
+  if (!DEVICE_ID.test(deviceEntryId) || !store.findFieldEntryByDeviceId(deviceEntryId)) return res.status(404).json({ ok: false });
   if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body[0] !== 0xff || req.body[1] !== 0xd8) {
     return res.status(415).json({ ok: false, error: 'Expected a JPEG image' });
   }
-  // TODO(AWS): store in S3 instead of local disk (Beanstalk disks are temporary).
-  fs.writeFileSync(path.join(UPLOAD_DIR, `${clientId}.jpg`), req.body);
-  store.attachFieldPhoto(clientId, `/uploads/field/${clientId}.jpg`);
+  // TODO(AWS): store in S3 instead of local disk (Beanstalk disks are temporary) and make PhotoThumbnail.
+  fs.writeFileSync(path.join(UPLOAD_DIR, `${deviceEntryId}-1.jpg`), req.body);
+  store.attachFieldPhoto(deviceEntryId, `/uploads/field/${deviceEntryId}-1.jpg`);
   res.json({ ok: true });
 });
 

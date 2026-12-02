@@ -1,31 +1,39 @@
-<%# admin/inquiry.ejs: Inquiry Details (wireframe screen 10). Contact info + message on the left;
-    status, owner and notes (one form, one Save) on the right; history timeline below. %>
-<%- include('partials/top', { title: inquiry.name, subtitle: typeLabel(inquiry.type) + ' · received ' + fmtDate(inquiry.createdAt),
+<%# admin/inquiry.ejs: Inquiry Details (wireframe screen 10).
+    Left: the CONTACT and this INQUIRY's answers. Right: status, owner, first reply, spam and a new NOTE
+    (one form, one Save). Below: NOTE rows and STATUSHISTORY rows for this inquiry. %>
+<%- include('partials/top', { title: inquiry.name, subtitle: inquiry.type + ' · received ' + fmtDate(inquiry.submittedAt),
   actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries">&larr; All inquiries</a>' }) %>
 
 <% if (saved) { %><div class="alert alert-success" role="status">Changes saved.</div><% } %>
+<% if (inquiry.spamFlag) { %><div class="alert alert-error" role="status">Marked as spam. It’s kept, but hidden from the normal lists.</div><% } %>
 
 <div class="two-col">
   <section class="panel" aria-labelledby="contact-title">
     <div class="panel-head">
-      <h2 id="contact-title">Contact details</h2>
+      <h2 id="contact-title">Contact and inquiry</h2>
       <span class="badge badge-<%= inquiry.status.toLowerCase().replace(/[^a-z]+/g, '-') %>"><%= inquiry.status %></span>
     </div>
     <dl class="detail-list">
       <dt>Email</dt><dd><a href="mailto:<%= inquiry.email %>"><%= inquiry.email %></a></dd>
       <dt>Phone</dt><dd><%= inquiry.phone || '—' %></dd>
-      <dt>Organization</dt><dd><%= inquiry.organization || 'Individual' %></dd>
-      <% if (inquiry.university) { %><dt>University</dt><dd><%= inquiry.university %></dd><% } %>
-      <dt>Country</dt><dd><%= inquiry.country %></dd>
-      <dt>Interests</dt><dd><%= (inquiry.pillars || []).map(pillarName).join(', ') || '—' %></dd>
-      <dt>Can help with</dt><dd><%= (inquiry.support || []).map((s) => (options.supportTypes.find((x) => x.value === s) || {}).label || s).join(', ') || '—' %></dd>
+      <dt>Organization</dt><dd><%= inquiry.orgName ? inquiry.orgName + (inquiry.orgType ? ' (' + inquiry.orgType + ')' : '') : 'Individual' %></dd>
+      <% if (inquiry.role) { %><dt>Role</dt><dd><%= inquiry.role %></dd><% } %>
+      <% if (inquiry.program) { %><dt>Program</dt><dd><%= inquiry.program %></dd><% } %>
+      <dt>Country</dt><dd><%= inquiry.country %><%= inquiry.state ? ', ' + inquiry.state : '' %></dd>
+      <dt>Interests</dt><dd><%= inquiry.pillars.map(pillarName).join(', ') || '—' %></dd>
+      <dt>Can help with</dt><dd><%= inquiry.support.join(', ') || '—' %></dd>
       <% if (inquiry.givingRange) { %><dt>Giving range</dt><dd><%= inquiry.givingRange %></dd><% } %>
-      <dt>Newsletter</dt><dd><%= inquiry.newsletter ? 'Yes' : 'No' %></dd>
-      <dt>Source</dt><dd><%= inquiry.sourcePage %></dd>
+      <dt>Newsletter</dt><dd><%= inquiry.newsletterOptIn ? 'Yes' : 'No' %></dd>
+      <dt>Consent to contact</dt><dd><%= inquiry.consentToContact ? 'Yes' : 'No' %></dd>
+      <dt>First reply</dt><dd><%= inquiry.firstResponseDate ? fmtDate(inquiry.firstResponseDate) : 'Not yet (' + businessDays(inquiry.submittedAt) + ' business days)' %></dd>
+      <dt>Source page</dt><dd><%= inquiry.sourcePage %></dd>
     </dl>
     <div class="message-box"><%= inquiry.message %></div>
     <% if (others.length) { %>
-      <p class="note">Same email also sent: <% others.forEach((o) => { %><a href="/admin/inquiries/<%= o.id %>">inquiry #<%= o.id %></a> <% }) %></p>
+      <h3 class="label">Other inquiries from this contact</h3>
+      <ul class="plain-list">
+        <% others.forEach((o) => { %><li><a href="/admin/inquiries/<%= o.id %>">#<%= o.id %> <%= o.type %></a>, <%= fmtDate(o.submittedAt) %> · <%= o.status %></li><% }) %>
+      </ul>
     <% } %>
   </section>
 
@@ -48,19 +56,33 @@
         <label for="note">Add a note <span class="optional">(optional)</span></label>
         <textarea id="note" name="note" rows="4" placeholder="e.g. Called on Tuesday, sending annual report"></textarea>
       </div>
+      <% if (!inquiry.firstResponseDate) { %>
+        <label class="check"><input type="checkbox" name="replied" value="yes"> I’ve replied to this person (sets the first reply date)</label>
+      <% } %>
+      <label class="check"><input type="checkbox" name="spamFlag" value="yes"<%= inquiry.spamFlag ? ' checked' : '' %>> This is spam</label>
       <button class="btn btn-dark" type="submit">Save changes</button>
     </form>
   </section>
 </div>
 
-<section class="panel" aria-labelledby="history-title">
-  <h2 id="history-title" class="panel-head">Notes and history</h2>
-  <ol class="timeline">
-    <% inquiry.notes.forEach((n) => { %>
-      <li><span class="meta"><%= n.author %> · <%= fmtDate(n.at) %></span><br><span class="<%= n.system ? 'system' : '' %>"><%= n.text %></span></li>
-    <% }) %>
-    <li><span class="meta">Website · <%= fmtDate(inquiry.createdAt) %></span><br><span class="system">Inquiry received.</span></li>
-  </ol>
-</section>
+<div class="two-col">
+  <section class="panel" aria-labelledby="notes-title">
+    <h2 id="notes-title" class="panel-head">Notes</h2>
+    <% if (!inquiry.notes.length) { %><p class="muted">No notes yet.</p><% } %>
+    <ol class="timeline">
+      <% inquiry.notes.forEach((n) => { %>
+        <li><span class="meta"><%= n.author %> · <%= fmtDate(n.date) %></span><br><%= n.text %></li>
+      <% }) %>
+    </ol>
+  </section>
+  <section class="panel" aria-labelledby="history-title">
+    <h2 id="history-title" class="panel-head">Status history</h2>
+    <ol class="timeline">
+      <% inquiry.statusHistory.forEach((h) => { %>
+        <li><span class="meta"><%= h.changedBy %> · <%= fmtDate(h.date) %></span><br><span class="system"><%= h.status %></span></li>
+      <% }) %>
+    </ol>
+  </section>
+</div>
 
 <%- include('partials/bottom') %>

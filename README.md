@@ -57,8 +57,6 @@ scripts/db-check.js         `npm run db:check`: confirms the database connection
 services/validate-inquiry.js Server-side form validation
 data/site.js                Mission, stats (with source + as-of date), contact, partners, leaders, documents
 data/pillars.js             The three pillars (one source of truth)
-data/businesses.js          SRCA-owned business pilots
-data/map-sites.js           Impact Map points (SAMPLE locations)
 data/options.js             Dropdown values (inquiry types, statuses, staff…)
 views/                      Public EJS pages + partials (head/header/footer)
 views/admin/                Admin EJS pages + partials (sidebar layout, tables)
@@ -66,7 +64,8 @@ public/css/styles.css       All styles, mobile first. Brand colours/fonts are va
 public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
 public/js/map.js            Impact Map
 routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
-data/field-projects.js      Projects/businesses a field worker can pick (SAMPLE)
+data/programs.js            Provinces, locations, projects, businesses, metric types, exchange rate (SAMPLE)
+data/staff.js               Sample staff logins and roles
 views/field/app.ejs         Field app: all 4 screens in one small page
 views/field/sw.js           Service worker (offline copy of the app + background sync)
 public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
@@ -74,6 +73,11 @@ public/img/                 Logo mark, pillar icons, map teaser, photos/ (compre
 ```
 
 ## Database
+
+The app follows the approved PostgreSQL design (58 tables; `database/srca_create.sql` + `srca_populate.sql`).
+Dropdowns use the lookup-table values (`data/options.js`); projects, businesses, locations, metric types and
+exchange rates in `data/programs.js` mirror the populate script; form fields and the field app's sync payload
+are named after the columns they fill.
 
 - **Connected:** the inquiry form, Inquiries list (search, filters, CSV), Inquiry details (status,
   owner, notes, history, repeat-email matching) and the dashboard numbers read and write PostgreSQL

@@ -34,10 +34,10 @@
   <div class="container">
     <h2 id="leadership-title">Leadership and board</h2>
     <ul class="people-grid">
-      <% site.leaders.forEach((p) => { %>
+      <% site.boardMembers.slice().sort((a, b) => a.displayOrder - b.displayOrder).forEach((p) => { %>
         <li class="person-card">
-          <div class="avatar" aria-hidden="true"><%= p.name.charAt(0) %></div>
-          <div><h3><%= p.name %></h3><p class="person-role"><%= p.role %></p><p><%= p.bio %></p></div>
+          <% if (p.photo) { %><img class="avatar" src="<%= p.photo %>" alt="" width="56" height="56"><% } else { %><div class="avatar" aria-hidden="true"><%= p.memberFirst.charAt(0) %></div><% } %>
+          <div><h3><%= p.memberFirst %> <%= p.memberLast %></h3><p class="person-role"><%= p.title %></p><p><%= p.bio %></p></div>
         </li>
       <% }) %>
     </ul>
@@ -50,10 +50,13 @@
     <p class="lead">SRCA works alongside organizations that share its commitment to dignity and self-reliance.</p>
     <ul class="partner-grid">
       <% site.partners.forEach((p) => { %>
-        <li class="partner-card"><h3><%= p.name %></h3><p><%= p.role %></p></li>
+        <li class="partner-card">
+          <h3><% if (p.orgWebsite) { %><a href="<%= p.orgWebsite %>" rel="noopener"><%= p.orgName %></a><% } else { %><%= p.orgName %><% } %></h3>
+          <p><%= p.orgType %><%= p.partnerSince ? ' · partner since ' + p.partnerSince : ' · proposed partner' %></p>
+        </li>
       <% }) %>
     </ul>
-    <p><a class="text-link" href="/get-involved?type=business#inquiry">Become a partner <span aria-hidden="true">&rarr;</span></a></p>
+    <p><a class="text-link" href="/get-involved?type=Business#inquiry">Become a partner <span aria-hidden="true">&rarr;</span></a></p>
   </div>
 </section>
 
@@ -76,12 +79,12 @@
           <% site.documents.forEach((d) => { %>
             <li>
               <span class="doc-icon" aria-hidden="true">PDF</span>
-              <span class="doc-text"><strong><%= d.title %></strong><span><%= d.detail %></span></span>
-              <% if (d.href) { %><a class="btn btn-outline btn-sm" href="<%= d.href %>" download>Download</a><% } else { %><span class="badge">Coming soon</span><% } %>
+              <span class="doc-text"><strong><%= d.title %> <%= d.year %></strong><span><%= d.type %></span></span>
+              <% if (d.file) { %><a class="btn btn-outline btn-sm" href="<%= d.file %>" download>Download</a><% } else { %><span class="badge">Coming soon</span><% } %>
             </li>
           <% }) %>
         </ul>
-        <p>Funders can request governance documents directly. <a href="/get-involved?type=funder#inquiry">Send a request</a>.</p>
+        <p>Funders can request governance documents directly. <a href="/get-involved?type=Funder#inquiry">Send a request</a>.</p>
       </div>
     </div>
   </div>

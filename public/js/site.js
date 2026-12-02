@@ -46,8 +46,8 @@
     var type = typeSelect.value;
     conditional.forEach(function (el) {
       var show = !type || el.dataset.showFor.split(',').indexOf(type) > -1;
-      // University field only makes sense once "university" is chosen.
-      if (!type && el.dataset.showFor === 'university') show = false;
+      // Fields marked data-needs-type (e.g. university program) wait until a type is chosen.
+      if (!type && el.hasAttribute('data-needs-type')) show = false;
       el.hidden = !show;
       // Disabled fields aren't submitted, so hidden answers never reach the server.
       el.querySelectorAll('input, select, textarea').forEach(function (i) { i.disabled = !show; });
@@ -62,6 +62,21 @@
     syncFields();
   }
 
+  // US state only shows when the country is United States (INQUIRY.StateID).
+  var country = document.getElementById('country');
+  var byCountry = document.querySelectorAll('[data-show-country]');
+  function syncCountry() {
+    byCountry.forEach(function (el) {
+      var show = country.value === el.dataset.showCountry;
+      el.hidden = !show;
+      el.querySelectorAll('input, select').forEach(function (i) { i.disabled = !show; });
+    });
+  }
+  if (country && byCountry.length) {
+    country.addEventListener('change', syncCountry);
+    syncCountry();
+  }
+
   // 4. Path cards: choose a type and jump to the form -------------------------
   document.querySelectorAll('[data-pick-type]').forEach(function (link) {
     link.addEventListener('click', function (e) {
@@ -70,7 +85,7 @@
       typeSelect.value = link.dataset.pickType;
       syncFields();
       document.getElementById('inquiry').scrollIntoView({ behavior: 'smooth' });
-      document.getElementById('name').focus({ preventScroll: true });
+      document.getElementById('contactFirst').focus({ preventScroll: true });
       history.replaceState(null, '', '?type=' + link.dataset.pickType + '#inquiry');
     });
   });

@@ -1,48 +1,93 @@
-<%# admin/content.ejs: Content Management (wireframe screen 12). Tabs (Pages, Projects, Businesses,
-    Stories) -> list -> edit panel on the same page. Save Draft keeps it private; Publish puts it live.
-    Every save bumps the version number (full version history arrives with the CMS tables). %>
-<%- include('partials/top', { title: 'Content', subtitle: 'Edit website text without a developer. Drafts stay private until an editor publishes them.' }) %>
+<%# admin/content.ejs: Site management (wireframe screen 12).
+    Pages  = PAGECONTENT: one row per version of a page section. Saving adds a new Draft version;
+             Publish makes it live. The public site shows the highest published version.
+    Stories = STORY (Draft / Published / Withdrawn), about a project or business.
+    Projects / Businesses = PROJECT (status) and BUSINESS (stage). %>
+<%- include('partials/top', { title: 'Site management', subtitle: 'Edit website text without a developer. Drafts stay private until an editor publishes them.' }) %>
 
 <nav class="tabs" aria-label="Content type">
   <% tabs.forEach((t) => { %><a href="/admin/content?tab=<%= t %>"<% if (tab === t) { %> aria-current="page"<% } %>><%= t %></a><% }) %>
 </nav>
 
-<% if (saved) { %><div class="alert alert-success" role="status"><%= saved === 'published' ? 'Published. The change is live.' : 'Draft saved. Publish when it’s ready.' %></div><% } %>
+<% if (saved) { %><div class="alert alert-success" role="status"><%= saved === 'published' ? 'Published. The change is live.' : saved === 'draft' ? 'Draft saved as a new version. Publish when it’s ready.' : 'Saved.' %></div><% } %>
 
+<%
+  const badge = (s) => `<span class="badge badge-${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${s}</span>`;
+  const targetOf = (x) => x.projectId ? 'project:' + x.projectId : x.businessId ? 'business:' + x.businessId : '';
+  const targetName = (x) => x.projectId ? (programs.getProject(x.projectId) || {}).name : x.businessId ? (programs.getBusiness(x.businessId) || {}).name : 'General';
+%>
 <div class="two-col">
   <section class="panel" aria-label="<%= tab %>">
     <ul class="content-list">
-      <% items.forEach((c) => { %>
-        <li class="content-item<%= editing && editing.id === c.id ? ' is-selected' : '' %>">
-          <div>
-            <strong><%= c.title %></strong> <span class="badge badge-<%= c.status.toLowerCase() %>"><%= c.status %></span><br>
-            <span class="meta">Version <%= c.version %> · <%= c.updatedBy %> · <%= fmtDate(c.updatedAt) %></span>
-          </div>
-          <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= c.id %>">Edit<span class="visually-hidden"> <%= c.title %></span></a>
+      <% items.forEach((c) => {
+           const key = tab === 'Pages' ? c.key : String(c.id);
+           const title = tab === 'Pages' ? c.page + ': ' + c.section : tab === 'Stories' ? c.title : c.name;
+           const status = tab === 'Pages' ? c.latest.status : tab === 'Stories' ? c.status : tab === 'Projects' ? c.status : c.stage;
+           const meta = tab === 'Pages' ? 'Version ' + c.latest.version + ' · ' + c.latest.editedBy + ' · ' + fmtDate(c.latest.editedDate)
+                      : tab === 'Stories' ? targetName(c) + ' · by ' + c.writtenBy
+                      : programs.placeName(c.locationId) + (tab === 'Projects' ? ' · ' + pillarName(c.pillar) : ' · Job creation'); %>
+        <li class="content-item<%= edit === key ? ' is-selected' : '' %>">
+          <div><strong><%= title %></strong> <%- badge(status) %><br><span class="meta"><%= meta %></span></div>
+          <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= encodeURIComponent(key) %>">Edit<span class="visually-hidden"> <%= title %></span></a>
         </li>
       <% }) %>
     </ul>
   </section>
 
   <section class="panel" aria-labelledby="edit-title">
-    <% if (editing) { %>
-      <h2 id="edit-title" class="panel-head">Edit: <%= editing.title %></h2>
-      <form method="post" action="/admin/content/<%= editing.id %>" class="stack-form" enctype="application/x-www-form-urlencoded">
-        <div class="field"><label for="title">Title</label><input id="title" name="title" value="<%= editing.title %>" required></div>
-        <div class="field"><label for="summary">Text</label><textarea id="summary" name="summary" rows="6"><%= editing.summary %></textarea></div>
-        <div class="field">
-          <span class="label">Image</span>
-          <%# Upload wiring (resize + compress on upload, consent record) comes with FIELD-04 / ADM-12. %>
-          <div class="upload-zone"><label for="image">Choose an image</label><br><input id="image" type="file" accept="image/*" disabled><br><span class="note">Uploads are resized automatically. Photos of people need recorded consent.</span></div>
-        </div>
+    <% if (!editing) { %>
+      <h2 id="edit-title" class="panel-head">Choose something to edit</h2>
+      <p class="muted">Select <strong>Edit</strong> next to any item.</p>
+    <% } else if (tab === 'Pages') { %>
+      <h2 id="edit-title" class="panel-head">Edit: <%= editing.page %>, <%= editing.section %></h2>
+      <p class="muted">Live now: <%= editing.live ? 'version ' + editing.live.version : 'nothing published yet' %>. Saving creates version <%= editing.latest.version + 1 %>.</p>
+      <form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="stack-form">
+        <div class="field"><label for="content">Text</label><textarea id="content" name="content" rows="6" required><%= editing.latest.content %></textarea></div>
         <div class="button-row">
           <button class="btn btn-outline" name="action" value="draft">Save draft</button>
           <button class="btn btn-dark" name="action" value="publish">Publish</button>
         </div>
       </form>
-    <% } else { %>
-      <h2 id="edit-title" class="panel-head">Choose something to edit</h2>
-      <p class="muted">Select <strong>Edit</strong> next to any item to change its text or image.</p>
+      <h3 class="label">Version history</h3>
+      <ol class="timeline">
+        <% editing.versions.forEach((v) => { %>
+          <li><span class="meta">Version <%= v.version %> · <%= v.editedBy %> · <%= fmtDate(v.editedDate) %></span> <%- badge(v.status) %><br><%= v.content.slice(0, 120) %><%= v.content.length > 120 ? '…' : '' %></li>
+        <% }) %>
+      </ol>
+    <% } else if (tab === 'Stories') { %>
+      <h2 id="edit-title" class="panel-head">Edit story</h2>
+      <form method="post" action="/admin/content/Stories/<%= editing.id %>" class="stack-form">
+        <div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="100" value="<%= editing.title %>" required></div>
+        <div class="field">
+          <label for="target">About</label>
+          <select id="target" name="target">
+            <option value="">General (no project or business)</option>
+            <optgroup label="Projects"><% programs.projects.forEach((p) => { %><option value="project:<%= p.id %>"<%= targetOf(editing) === 'project:' + p.id ? ' selected' : '' %>><%= p.name %></option><% }) %></optgroup>
+            <optgroup label="Businesses"><% programs.businesses.forEach((b) => { %><option value="business:<%= b.id %>"<%= targetOf(editing) === 'business:' + b.id ? ' selected' : '' %>><%= b.name %></option><% }) %></optgroup>
+          </select>
+        </div>
+        <div class="field"><label for="body">Story</label><textarea id="body" name="body" rows="7"><%= editing.body %></textarea></div>
+        <div class="field">
+          <label for="status">Status</label>
+          <select id="status" name="status"><% options.storyStatuses.forEach((s) => { %><option<%= editing.status === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
+        </div>
+        <p class="note">A story is shown publicly only when it is Published and nobody in it has withdrawn consent.<% if (editing.fieldEntryId) { %> Written from field entry #<%= editing.fieldEntryId %>.<% } %></p>
+        <button class="btn btn-dark" type="submit">Save story</button>
+      </form>
+    <% } else { const isProject = tab === 'Projects'; %>
+      <h2 id="edit-title" class="panel-head">Edit <%= isProject ? 'project' : 'business' %></h2>
+      <form method="post" action="/admin/content/<%= tab %>/<%= editing.id %>" class="stack-form">
+        <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="100" value="<%= editing.name %>" required></div>
+        <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="5"><%= editing.description %></textarea></div>
+        <div class="field">
+          <label for="statusOrStage"><%= isProject ? 'Project status' : 'Business stage' %></label>
+          <select id="statusOrStage" name="statusOrStage">
+            <% (isProject ? options.projectStatuses : options.businessStages).forEach((s) => { %><option<%= (isProject ? editing.status : editing.stage) === s ? ' selected' : '' %>><%= s %></option><% }) %>
+          </select>
+        </div>
+        <p class="note">Location: <%= programs.placeName(editing.locationId) %><%= isProject ? ' · Pillar: ' + pillarName(editing.pillar) : '' %></p>
+        <button class="btn btn-dark" type="submit">Save</button>
+      </form>
     <% } %>
   </section>
 </div>

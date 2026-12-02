@@ -1,25 +1,36 @@
-<%# admin/field-entries.ejs: Field Entry Review (wireframe screen 11). Tabs by status, a table,
-    and a detail panel for the selected row with consent check and Approve / Reject. %>
-<%- include('partials/top', { title: 'Field entry review', subtitle: 'Only approved entries appear in public results and on the Impact Map.' }) %>
+<%# admin/field-entries.ejs: Field Entry Review (wireframe screen 11). Tabs by REVIEWSTATUS, a table,
+    and a detail panel for the selected FIELDENTRY: its ENTRYMETRIC numbers (with METRICTYPE units),
+    photos (PHOTO via ENTRYPHOTO) with one PHOTOCONSENT row per person, and Approve / Reject. %>
+<%- include('partials/top', { title: 'Field entry review', subtitle: 'Only approved entries count toward public results and appear on the Impact Map.' }) %>
 
-<nav class="tabs" aria-label="Entry status">
+<nav class="tabs" aria-label="Review status">
   <% options.reviewStatuses.forEach((s) => { %>
     <a href="/admin/field-entries?tab=<%= s %>"<% if (tab === s) { %> aria-current="page"<% } %>><%= s.charAt(0).toUpperCase() + s.slice(1) %> (<%= counts[s] %>)</a>
   <% }) %>
 </nav>
 
+<%
+  const consentState = (e) => {
+    if (!e.photos.length) return 'No photo';
+    const rows = e.photos.flatMap((p) => p.consents || []);
+    if (!rows.length) return 'Missing';
+    return rows.some((c) => c.withdrawn) ? 'Withdrawn' : 'Recorded';
+  };
+%>
 <div class="two-col">
   <section class="panel" aria-label="<%= tab %> entries">
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th scope="col">Date</th><th scope="col">Field worker</th><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Consent</th></tr></thead>
+        <thead><tr><th scope="col">Date</th><th scope="col">Recorded by</th><th scope="col">Project or business</th><th scope="col">Type</th><th scope="col">Photo consent</th></tr></thead>
         <tbody>
           <% if (!rows.length) { %><tr><td colspan="5">No <%= tab %> entries.</td></tr><% } %>
           <% rows.forEach((e) => { %>
             <tr class="<%= selected && selected.id === e.id ? 'is-selected' : '' %>">
-              <td><a href="/admin/field-entries?tab=<%= tab %>&id=<%= e.id %>"<% if (selected && selected.id === e.id) { %> aria-current="true"<% } %>><%= fmtDate(e.date) %></a></td>
-              <td><%= e.worker %></td><td><%= e.project %> <span class="badge"><%= e.source === 'field-app' ? 'From phone' : 'Sample' %></span><% if (e.conflict) { %> <span class="badge badge-rejected">Conflict</span><% } %></td><td><%= e.type %></td>
-              <td><%= e.photo ? (e.consent.recorded ? 'Recorded' : 'Missing') : 'No photo' %></td>
+              <td><a href="/admin/field-entries?tab=<%= tab %>&id=<%= e.id %>"<% if (selected && selected.id === e.id) { %> aria-current="true"<% } %>><%= fmtDate(e.entryDate) %></a></td>
+              <td><%= e.recordedBy %></td>
+              <td><%= e.targetName %> <span class="badge"><%= e.source === 'field-app' ? 'From phone' : 'Sample' %></span><% if (e.conflict) { %> <span class="badge badge-rejected">Conflict</span><% } %></td>
+              <td><%= e.entryType %></td>
+              <td><%= consentState(e) %></td>
             </tr>
           <% }) %>
         </tbody>
@@ -30,16 +41,17 @@
   <% if (selected) { %>
   <section class="panel" aria-labelledby="entry-title">
     <div class="panel-head">
-      <h2 id="entry-title"><%= selected.project %></h2>
-      <span class="badge badge-<%= selected.status %>"><%= selected.status %></span>
+      <h2 id="entry-title"><%= selected.targetName %></h2>
+      <span class="badge badge-<%= selected.reviewStatus %>"><%= selected.reviewStatus %></span>
     </div>
+
     <% if (selected.conflict) { %>
       <div class="conflict-box" role="alert">
         <h3>Two versions of this entry</h3>
         <p>The field worker edited this entry on their phone after it changed here. Pick which version to keep.</p>
         <dl class="detail-list">
-          <dt>Phone version</dt><dd><%= selected.conflict.type %>, <%= selected.conflict.project %></dd>
-          <% Object.entries(selected.conflict.metrics || {}).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
+          <dt>Phone version</dt><dd><%= selected.conflict.entryType %>, version <%= selected.conflict.version %></dd>
+          <% (selected.conflict.metrics || []).forEach((m) => { const t = programs.getMetricType(m.metricTypeId) || {}; %><dt><%= t.name %></dt><dd><%= m.value %> <%= t.unit %></dd><% }) %>
           <dt>Phone note</dt><dd><%= selected.conflict.note || '(none)' %></dd>
         </dl>
         <form method="post" action="/admin/field-entries/<%= selected.id %>/conflict" class="button-row">
@@ -48,22 +60,48 @@
         </form>
       </div>
     <% } %>
-    <% if (!selected.photo && selected.photoExpected) { %><p class="muted">Photo is still uploading from the phone.</p><% } %>
-    <% if (selected.photo) { %><img class="entry-photo" src="<%= selected.photo %>" alt="Photo attached to this field entry" loading="lazy"><% } %>
-    <dl class="detail-list">
-      <dt>Pillar</dt><dd><%= pillarName(selected.pillar) %></dd>
-      <dt>Entry type</dt><dd><%= selected.type %></dd>
-      <dt>Recorded by</dt><dd><%= selected.worker %>, <%= fmtDate(selected.date) %></dd>
-      <dt>Location</dt><dd><%= selected.location %></dd>
-      <% Object.entries(selected.metrics).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
-      <dt>Consent</dt>
-      <dd><% if (!selected.photo && !selected.photoExpected && selected.type !== 'Story') { %>No photo or story to consent to<% } else if (selected.consent.recorded) { %><span class="consent-ok">✓ Given by <%= selected.consent.by %> on <%= fmtDate(selected.consent.at) %></span><% } else { %><span class="consent-missing">✗ Missing: photo can’t be published</span><% } %></dd>
-      <% if (selected.reason) { %><dt>Reject reason</dt><dd><%= selected.reason %></dd><% } %>
-      <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %></dd><% } %>
-    </dl>
-    <div class="message-box"><%= selected.note %></div>
 
-    <% if (selected.status === 'pending') { %>
+    <dl class="detail-list">
+      <dt><%= selected.targetKind %></dt><dd><%= selected.targetName %></dd>
+      <dt>Pillar</dt><dd><%= pillarName(selected.pillar) %></dd>
+      <dt>Entry type</dt><dd><%= selected.entryType %></dd>
+      <dt>Recorded by</dt><dd><%= selected.recordedBy %>, <%= fmtDate(selected.entryDate) %></dd>
+      <dt>GPS</dt><dd><%= selected.latitude != null ? selected.latitude + ', ' + selected.longitude : 'Not captured (uses ' + selected.place + ')' %></dd>
+      <% selected.metricRows.forEach((m) => { %>
+        <dt><%= m.type.name %></dt>
+        <dd><%= m.type.unit === 'SBD' ? programs.fmtRevenue(m.value, selected.entryDate) : m.value + ' ' + m.type.unit %></dd>
+      <% }) %>
+      <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %>, <%= fmtDate(selected.reviewedDate) %></dd><% } %>
+      <% if (selected.rejectionReason) { %><dt>Reject reason</dt><dd><%= selected.rejectionReason %></dd><% } %>
+      <% if (selected.deviceEntryId) { %><dt>Version</dt><dd><%= selected.version %> · synced <%= fmtDate(selected.syncedAt) %></dd><% } %>
+    </dl>
+    <% if (selected.note) { %><div class="message-box"><%= selected.note %></div><% } %>
+
+    <% selected.photos.forEach((ph, n) => { %>
+      <div class="entry-photo-block">
+        <% if (ph.photoFile) { %>
+          <img class="entry-photo" src="<%= ph.photoFile %>" alt="<%= ph.altText || 'Photo attached to this field entry' %>" loading="lazy">
+        <% } else { %>
+          <p class="muted">Photo <%= n + 1 %> is still uploading from the phone.</p>
+        <% } %>
+        <% if (ph.caption) { %><p class="note"><%= ph.caption %></p><% } %>
+        <h3 class="label">Photo consent</h3>
+        <% if (!ph.consents || !ph.consents.length) { %>
+          <p class="consent-missing">✗ No consent recorded: this photo can’t be published.</p>
+        <% } else { %>
+          <ul class="plain-list">
+            <% ph.consents.forEach((c) => { %>
+              <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>">
+                <%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (minor; guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %>,
+                <%= (c.consentMethod || '').toLowerCase() %> consent<%= c.consentDate ? ' on ' + fmtDate(c.consentDate) : '' %><%= c.withdrawn ? ', withdrawn' : '' %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
+    <% }) %>
+
+    <% if (selected.reviewStatus === 'pending') { %>
       <form method="post" action="/admin/field-entries/<%= selected.id %>" class="review-actions">
         <div class="field">
           <label for="reason">Reason, if rejecting <span class="optional">(shown to the field worker)</span></label>

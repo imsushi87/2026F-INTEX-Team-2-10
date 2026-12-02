@@ -25,7 +25,7 @@
         <% p.points.forEach(([k, v]) => { %><div><dt><%= k %></dt><dd><%= v %></dd></div><% }) %>
       </dl>
       <p class="actions-row">
-        <a class="btn btn-primary" href="/get-involved?type=donor#inquiry">Support <%= (p.shortName || p.name).toLowerCase() %></a>
+        <a class="btn btn-primary" href="/get-involved?type=Donor#inquiry">Support <%= (p.shortName || p.name).toLowerCase() %></a>
         <a class="text-link" href="/impact-map?pillar=<%= p.slug %>">See it on the map <span aria-hidden="true">&rarr;</span></a>
       </p>
     </div>
@@ -49,25 +49,36 @@
     <div class="section-head">
       <p class="eyebrow">Job creation in action</p>
       <h2 id="biz-title">SRCA businesses</h2>
-      <p>SRCA-owned businesses hire local people first. Each profile will track people employed, start date and progress toward paying its own way.</p>
+      <p>SRCA-owned businesses hire local people first. Each profile shows people employed and monthly revenue from its latest approved field report, and its progress toward paying its own way.</p>
     </div>
     <ul class="biz-grid">
       <% businesses.forEach((b) => { %>
         <li class="biz-card">
           <% if (b.photo) { %><img src="<%= b.photo.src %>" alt="<%= b.photo.alt %>" width="<%= b.photo.width %>" height="<%= b.photo.height %>" loading="lazy"><% } %>
           <div class="biz-body">
-            <span class="badge badge-<%= b.status.toLowerCase() %>"><%= b.status %></span>
+            <span class="badge badge-<%= b.stage.toLowerCase().replace(/[^a-z]+/g, '-') %>"><%= b.stage %></span>
             <h3><%= b.name %></h3>
-            <p><%= b.summary %></p>
-            <%# <details> gives an expandable profile with zero JS. %>
-            <details>
-              <summary>Progress</summary>
-              <p><%= b.progress %></p>
-            </details>
+            <p class="muted"><%= b.place %><% if (b.startDate) { %> · started <%= new Date(b.startDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %><% } %></p>
+            <p><%= b.description %></p>
+            <dl class="biz-facts">
+              <div><dt>People employed</dt><dd><%= b.employees != null ? b.employees : 'Not reported yet' %></dd></div>
+              <div><dt>Monthly revenue</dt><dd><%= b.revenueText || 'Not reported yet' %></dd></div>
+            </dl>
+            <% if (b.sample) { %><p class="note">Sample figures until real field reports are approved.</p><% } %>
+            <%# Progress toward self-sustaining = BUSINESS.BusinessStageID %>
+            <p class="label" id="stage-<%= b.id %>">Progress toward self-sustaining</p>
+            <ol class="stage-track" aria-labelledby="stage-<%= b.id %>">
+              <% options.businessStages.forEach((st, n) => { %>
+                <li class="<%= n <= b.stageIndex ? 'done' : '' %>"<% if (n === b.stageIndex) { %> aria-current="step"<% } %>><%= st %></li>
+              <% }) %>
+            </ol>
           </div>
         </li>
       <% }) %>
     </ul>
+    <% const planned = plannedProjects.filter((p) => p.status === 'Planned'); if (planned.length) { %>
+      <p class="muted">Also planned in Job creation: <% planned.forEach((p, n) => { %><strong><%= p.name %></strong> (<%= p.description %>)<%= n < planned.length - 1 ? '; ' : '' %><% }) %></p>
+    <% } %>
   </div>
 </section>
 

@@ -20,41 +20,13 @@ const db = require('./db');
 const pillars = require('../data/pillars');
 const options = require('../data/options');
 
-// ---- Mapping between form values (slugs) and lookup table names ------------
-// The form posts short slugs ('donor', 'basic-needs'); the database stores the
-// lookup names. Names are matched without regard to capitals.
-const TYPE_NAMES = {
-  donor: 'Donor', funder: 'Funder', university: 'University',
-  business: 'Business', volunteer: 'Volunteer/mentor', other: 'Other',
-};
-const SUPPORT_NAMES = {
-  funding: 'Funding', 'student-projects': 'Student projects', mentoring: 'Mentoring',
-  expertise: 'Expertise', 'in-kind': 'In-kind',
-};
-// Which ORGTYPE an organization typed on the form gets, by inquiry type.
-const ORG_TYPE_FOR = { funder: 'Foundation', business: 'Business', university: 'University' };
-
-const invert = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [v.toLowerCase(), k]));
-const TYPE_SLUG = invert(TYPE_NAMES);
-const SUPPORT_SLUG = invert(SUPPORT_NAMES);
+// Form values are the lookup text itself ('Donor', 'Student projects'), so no
+// mapping is needed. Pillars travel as slugs and are matched to PILLAR names.
 const pillarSlug = (name) => (pillars.find((p) => p.name.toLowerCase() === String(name).toLowerCase()) || {}).slug || name;
 const pillarName = (slug) => (pillars.find((p) => p.slug === slug) || {}).name;
 
 /** Staff label used in owner dropdowns and lists, e.g. "Grace T." */
 const STAFF_LABEL = "st.stafffirst || ' ' || LEFT(st.stafflast, 1) || '.'";
-
-/** Split "Harbor Foundation, Program officer" into name + role at the first comma. */
-function splitOrg(text) {
-  const [name, ...rest] = String(text || '').split(',');
-  return { name: name.trim().slice(0, 100), detail: rest.join(',').trim().slice(0, 100) || null };
-}
-
-/** "Mary Jane Smith" -> first "Mary Jane", last "Smith". One word -> first only. */
-function splitName(full) {
-  const parts = String(full || '').trim().split(/\s+/);
-  const last = parts.length > 1 ? parts.pop() : null;
-  return { first: parts.join(' ').slice(0, 50), last: last && last.slice(0, 50) };
-}
 
 // ---- Who is acting -----------------------------------------------------------
 /**
@@ -84,13 +56,15 @@ function baseQuery() {
     .join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
     .join('country as co', 'co.countryid', 'i.countryid')
     .leftJoin('organization as o', 'o.orgid', 'i.orgid')
+    .leftJoin('orgtype as ot', 'ot.orgtypeid', 'o.orgtypeid')
+    .leftJoin('usstate as us', 'us.stateid', 'i.stateid')
     .leftJoin('givingrange as g', 'g.givingrangeid', 'i.givingrangeid')
     .leftJoin('staffuser as st', 'st.staffid', 'i.ownerstaffid')
     .select(
       'i.inquiryid', 'i.contactid', 'i.submitteddatetime', 'i.role', 'i.program', 'i.message',
-      'i.newsletteroptin', 'i.sourcepage', 'i.firstresponsedate',
+      'i.newsletteroptin', 'i.consenttocontact', 'i.sourcepage', 'i.firstresponsedate', 'i.spamflag',
       'c.email', 'c.contactfirst', 'c.contactlast', 'c.phone',
-      't.inquirytype', 's.inquirystatus', 'co.country', 'o.orgname', 'g.givingrange',
+      't.inquirytype', 's.inquirystatus', 'co.country', 'us.state', 'o.orgname', 'ot.orgtype', 'g.givingrange',
       db.raw(`CASE WHEN st.staffid IS NULL THEN 'Unassigned' ELSE ${STAFF_LABEL} END AS owner`),
       // Many-to-many picks come back as arrays, so the list needs no extra queries.
       db.raw(`ARRAY(SELECT p.pillar FROM inquirypillar ip JOIN pillar p ON p.pillarid = ip.pillarid
@@ -100,40 +74,49 @@ function baseQuery() {
     );
 }
 
-/** Turn a database row into the shape the views expect. */
+/** Turn a database row into the shape the views expect (names follow the columns). */
 function toInquiry(r) {
-  const type = TYPE_SLUG[String(r.inquirytype).toLowerCase()] || 'other';
-  const orgText = [r.orgname, type === 'university' ? r.program : r.role].filter(Boolean).join(', ');
   return {
     id: r.inquiryid,
     contactId: r.contactid,
-    createdAt: r.submitteddatetime,
-    type,
+    submittedAt: r.submitteddatetime,
+    type: r.inquirytype,
+    contact: { contactFirst: r.contactfirst || '', contactLast: r.contactlast || '' },
     name: [r.contactfirst, r.contactlast].filter(Boolean).join(' ') || r.email,
     email: r.email,
-    emailNormalized: r.email, // emails are stored lowercase (CHECK constraint)
     phone: r.phone || '',
-    organization: type === 'university' ? '' : orgText,
-    university: type === 'university' ? orgText : '',
+    orgName: r.orgname || '',
+    orgType: r.orgtype || '',
+    role: r.role || '',
+    program: r.program || '',
     country: r.country,
+    state: r.state || '',
     pillars: (r.pillar_names || []).map(pillarSlug),
-    support: (r.support_names || []).map((n) => SUPPORT_SLUG[n.toLowerCase()] || n),
+    support: r.support_names || [],
     givingRange: r.givingrange || '',
     message: r.message,
-    newsletter: r.newsletteroptin,
+    newsletterOptIn: r.newsletteroptin,
+    consentToContact: r.consenttocontact,
     sourcePage: r.sourcepage || '',
+    spamFlag: r.spamflag,
+    firstResponseDate: r.firstresponsedate,
     status: r.inquirystatus,
     owner: r.owner,
-    lastStaffResponseAt: r.firstresponsedate,
     notes: [],
+    statusHistory: [],
   };
 }
 
 /** CRM list with optional search and filters (all values already validated by the route). */
-async function listInquiries({ q, status, type, owner } = {}) {
+async function listInquiries({ q, status, type, owner, pillar, spam } = {}) {
   const query = baseQuery().orderBy('i.submitteddatetime', 'desc');
+  if (!spam) query.where('i.spamflag', false); // spam is kept but hidden unless asked for
   if (status) query.where('s.inquirystatus', status);
-  if (type && TYPE_NAMES[type]) query.where('t.inquirytype', TYPE_NAMES[type]);
+  if (type) query.where('t.inquirytype', type);
+  if (pillar && pillarName(pillar)) {
+    query.whereExists(db('inquirypillar as ip').join('pillar as p', 'p.pillarid', 'ip.pillarid')
+      .whereRaw('ip.inquiryid = i.inquiryid').where('p.pillar', pillarName(pillar)));
+  }
   if (owner === 'Unassigned') query.whereNull('i.ownerstaffid');
   else if (owner) query.whereRaw(`${STAFF_LABEL} = ?`, [owner]);
   if (q) {
@@ -147,7 +130,8 @@ async function listInquiries({ q, status, type, owner } = {}) {
   return (await query).map(toInquiry);
 }
 
-const allInquiries = () => listInquiries();
+/** Every inquiry including spam (CSV export, dashboard totals use spam: false). */
+const allInquiries = (opts = {}) => listInquiries(opts);
 
 /** One inquiry with its notes and status history (newest first). */
 async function getInquiry(id) {
@@ -158,20 +142,16 @@ async function getInquiry(id) {
   const inquiry = toInquiry(row);
   const [notes, history] = await Promise.all([
     db('note as n').join('staffuser as st', 'st.staffid', 'n.authorstaffid')
-      .where('n.inquiryid', inquiryId)
-      .select('n.noteid as seq', 'n.notedate as at', 'n.notetext as text', db.raw(`${STAFF_LABEL} AS author`)),
+      .where('n.inquiryid', inquiryId).orderBy([{ column: 'n.notedate', order: 'desc' }, { column: 'n.noteid', order: 'desc' }])
+      .select('n.notedate as date', 'n.notetext as text', db.raw(`${STAFF_LABEL} AS author`)),
     db('statushistory as h').join('inquirystatus as s', 's.inquirystatusid', 'h.inquirystatusid')
       .leftJoin('staffuser as st', 'st.staffid', 'h.changedbystaffid')
       .where('h.inquiryid', inquiryId)
-      // The automatic "New" row written when the form arrives is shown as "Inquiry received" instead.
-      .whereNot((w) => w.where('s.inquirystatus', 'New').whereNull('h.changedbystaffid'))
-      .select('h.statushistoryid as seq', 'h.historydate as at', 's.inquirystatus as status',
-        db.raw(`COALESCE(${STAFF_LABEL}, 'System') AS author`)),
+      .orderBy([{ column: 'h.historydate', order: 'desc' }, { column: 'h.statushistoryid', order: 'desc' }])
+      .select('h.historydate as date', 's.inquirystatus as status', db.raw(`COALESCE(${STAFF_LABEL}, 'Website form') AS "changedBy"`)),
   ]);
-  inquiry.notes = [
-    ...notes.map((n) => ({ at: n.at, author: n.author, text: n.text, seq: n.seq, kind: 1 })),
-    ...history.map((h) => ({ at: h.at, author: h.author, text: `Status set to ${h.status}.`, system: true, seq: h.seq, kind: 0 })),
-  ].sort((a, b) => new Date(b.at) - new Date(a.at) || b.kind - a.kind || b.seq - a.seq);
+  inquiry.notes = notes;
+  inquiry.statusHistory = history;
   return inquiry;
 }
 
@@ -190,47 +170,50 @@ async function otherInquiries(inquiry) {
 async function addInquiry(v) {
   return db.transaction(async (trx) => {
     const email = v.email.trim().toLowerCase();
-    const { first, last } = splitName(v.name);
 
     // A returning visitor keeps one CONTACT row; their latest name and phone win.
     const [{ contactid }] = await trx('contact')
-      .insert({ email, contactfirst: first || null, contactlast: last, phone: v.phone ? v.phone.slice(0, 30) : null })
+      .insert({ email, contactfirst: v.contactFirst || null, contactlast: v.contactLast || null, phone: v.phone || null })
       .onConflict('email')
       .merge({ contactfirst: trx.raw('EXCLUDED.contactfirst'), contactlast: trx.raw('EXCLUDED.contactlast'),
         phone: trx.raw('COALESCE(EXCLUDED.phone, contact.phone)') })
       .returning('contactid');
 
-    // Organization: funders and businesses type "Organization, role";
-    // universities type "University, program". Other types keep the text as their role.
-    let orgId = null; let role = null; let program = null;
-    const orgText = v.type === 'university' ? v.university : v.organization;
-    if (ORG_TYPE_FOR[v.type] && orgText) {
-      const { name, detail } = splitOrg(orgText);
-      const orgType = await trx('orgtype').where('orgtype', ORG_TYPE_FOR[v.type]).first('orgtypeid');
-      const [org] = await trx('organization').insert({ orgname: name, orgtypeid: orgType.orgtypeid })
-        .onConflict('orgname').merge(['orgname']) // keeps the existing row and returns its ID
-        .returning('orgid');
-      orgId = org.orgid;
-      if (v.type === 'university') program = detail; else role = detail;
-    } else if (v.organization) {
-      role = v.organization.slice(0, 100);
+    // ORGANIZATION is a shared list: reuse the row when the name already exists.
+    let orgId = null;
+    if (v.orgName) {
+      const orgType = await trx('orgtype').where('orgtype', v.orgType).first('orgtypeid');
+      if (orgType) {
+        const [org] = await trx('organization').insert({ orgname: v.orgName, orgtypeid: orgType.orgtypeid })
+          .onConflict('orgname').merge(['orgname']) // keeps the existing row and returns its ID
+          .returning('orgid');
+        orgId = org.orgid;
+      }
+    }
+
+    // USSTATE: add the state to the lookup the first time someone picks it.
+    let stateId = null;
+    if (v.state) {
+      const [st] = await trx('usstate').insert({ state: v.state }).onConflict('state').merge(['state']).returning('stateid');
+      stateId = st.stateid;
     }
 
     const lookup = (table, col, idCol, value) => trx.raw(`(SELECT ${idCol} FROM ${table} WHERE ${col} = ?)`, [value]);
     const [{ inquiryid }] = await trx('inquiry').insert({
       contactid,
-      inquirytypeid: lookup('inquirytype', 'inquirytype', 'inquirytypeid', TYPE_NAMES[v.type]),
+      inquirytypeid: lookup('inquirytype', 'inquirytype', 'inquirytypeid', v.type),
       inquirystatusid: lookup('inquirystatus', 'inquirystatus', 'inquirystatusid', 'New'),
       orgid: orgId,
-      role,
-      program,
+      role: v.role || null,
+      program: v.program || null,
       // Unknown countries fall back to "Other" so a form is never lost.
       countryid: trx.raw(`COALESCE((SELECT countryid FROM country WHERE country = ?),
                                    (SELECT countryid FROM country WHERE country = 'Other'))`, [v.country]),
+      stateid: stateId,
       givingrangeid: v.givingRange ? lookup('givingrange', 'givingrange', 'givingrangeid', v.givingRange) : null,
       message: v.message,
-      newsletteroptin: !!v.newsletter,
-      consenttocontact: !!v.consent,
+      newsletteroptin: !!v.newsletterOptIn,
+      consenttocontact: !!v.consentToContact,
       sourcepage: (v.sourcePage || '/get-involved').slice(0, 255),
     }).returning('inquiryid');
 
@@ -239,15 +222,14 @@ async function addInquiry(v) {
       await trx.raw(`INSERT INTO inquirypillar (inquiryid, pillarid)
                      SELECT ?, pillarid FROM pillar WHERE LOWER(pillar) = ANY(?)`, [inquiryid, pillarNames]);
     }
-    const supportNames = v.support.map((s) => SUPPORT_NAMES[s]).filter(Boolean);
-    if (supportNames.length) {
+    if (v.support.length) {
       await trx.raw(`INSERT INTO inquirysupport (inquiryid, supporttypeid)
-                     SELECT ?, supporttypeid FROM supporttype WHERE supporttype = ANY(?)`, [inquiryid, supportNames]);
+                     SELECT ?, supporttypeid FROM supporttype WHERE supporttype = ANY(?)`, [inquiryid, v.support]);
     }
     // First entry in the status history: the inquiry arrived as "New".
     await trx('statushistory').insert({ inquiryid, inquirystatusid: lookup('inquirystatus', 'inquirystatus', 'inquirystatusid', 'New') });
 
-    if (v.newsletter) {
+    if (v.newsletterOptIn) {
       await trx('newslettersubscriber').insert({ contactid, sourcepage: (v.sourcePage || '/get-involved').slice(0, 255) })
         .onConflict('contactid').merge({ unsubscribeddate: null }); // re-subscribing clears an old opt-out
     }
@@ -259,12 +241,12 @@ async function addInquiry(v) {
  * Staff update from the Inquiry Details form: status, owner and/or a note.
  * Returns { id } or null when the inquiry doesn't exist.
  */
-async function updateInquiry(id, { status, owner, note }) {
+async function updateInquiry(id, { status, owner, note, spamFlag, replied }) {
   const inquiryId = Number(id);
   if (!Number.isInteger(inquiryId)) return null;
   return db.transaction(async (trx) => {
     const current = await trx('inquiry as i').join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
-      .where('i.inquiryid', inquiryId).first('i.inquiryid', 's.inquirystatus', 'i.ownerstaffid').forUpdate();
+      .where('i.inquiryid', inquiryId).first('i.inquiryid', 's.inquirystatus', 'i.ownerstaffid', 'i.spamflag').forUpdate();
     if (!current) return null;
     const staffId = await actingStaffId(trx);
 
@@ -284,6 +266,10 @@ async function updateInquiry(id, { status, owner, note }) {
       const ownerId = ownerRow ? ownerRow.staffid : null;
       if (ownerId !== current.ownerstaffid) await trx('inquiry').where('inquiryid', inquiryId).update({ ownerstaffid: ownerId });
     }
+
+    // "I've replied" sets the first reply date once (5-business-day metric).
+    if (replied) await trx('inquiry').where('inquiryid', inquiryId).update({ firstresponsedate: trx.raw('COALESCE(firstresponsedate, CURRENT_DATE)') });
+    if (typeof spamFlag === 'boolean' && spamFlag !== current.spamflag) await trx('inquiry').where('inquiryid', inquiryId).update({ spamflag: spamFlag });
 
     if (note && note.trim()) {
       if (!staffId) throw new Error('No active Admin staff member to record the note under.');
@@ -307,12 +293,11 @@ function businessDaysSince(date) {
   return count;
 }
 
-/** Inquiries still "New" after 5 business days (client requirement, IS 403 metric). */
-const overdueFrom = (rows) => rows.filter((i) => i.status === 'New' && businessDaysSince(i.createdAt) >= 5);
+/** Inquiries with no first reply after more than 5 business days (client requirement, IS 403 metric). */
+const overdueFrom = (rows) => rows.filter((i) => !i.spamFlag && !i.firstResponseDate && businessDaysSince(i.submittedAt) > 5);
 
 module.exports = {
   listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry,
   staffOptions, businessDaysSince, overdueFrom,
-  // exported for tests
-  _splitName: splitName, _splitOrg: splitOrg, statuses: options.statuses,
+  statuses: options.statuses,
 };

@@ -107,3 +107,10 @@ legend { padding: 0; }
 .tabbar .tab-new { color: var(--green); }
 @media (prefers-color-scheme: dark) { .tabbar .tab-new { color: #6fd28a; } }
 .toast { position: fixed; left: 1rem; right: 1rem; bottom: 84px; z-index: 20; background: var(--inverse-bg); color: var(--inverse-ink); border-radius: 12px; padding: .9rem 1rem; font-weight: 600; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+/* Database-driven pieces: METRICTYPE boxes, one PHOTOCONSENT card per person */
+.more-metrics { margin: .75rem 0; }
+.more-metrics summary { font-weight: 700; color: var(--link); cursor: pointer; padding: .4rem 0; }
+.person { border: 1px solid var(--line); border-radius: 10px; padding: .5rem .85rem .85rem; margin: 0 0 .75rem; background: var(--surface); }
+.person legend { font-weight: 700; padding: 0 .3rem; }
+.person .btn { margin-top: .6rem; }
+.guardian { border-left: 4px solid var(--yellow); padding-left: .7rem; margin-top: .4rem; }

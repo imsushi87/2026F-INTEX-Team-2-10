@@ -78,6 +78,7 @@
 
         <fieldset class="step" data-step="1">
           <legend><h1 id="new-title">What and where?</h1></legend>
+          <%# One picker that fills FIELDENTRY.ProjectID or FIELDENTRY.BusinessID (exactly one). %>
           <label for="f-project">Project or business</label>
           <select id="f-project" required></select>
           <label for="f-type">Entry type</label>
@@ -89,19 +90,18 @@
             <span id="loc-text" class="loc-text">Not captured yet</span>
             <button class="btn btn-outline btn-small" id="loc-btn" type="button">📍 Get location</button>
           </div>
-          <%# Fallback when GPS is refused or times out: type a place name instead. %>
-          <div id="loc-manual" hidden>
-            <label for="f-place">Village or place name</label>
-            <input id="f-place" placeholder="e.g. White River, Honiara">
-          </div>
+          <%# FIELDENTRY stores GPS only (Latitude, Longitude). Without GPS, the project's or business's location is used. %>
+          <p class="hint" id="loc-hint">Optional. Without GPS, we use the project’s location.</p>
         </fieldset>
 
         <fieldset class="step" data-step="2" hidden>
           <legend><h1>What happened?</h1></legend>
-          <div data-for="Visit,People served,Story"><label for="m-people">People served</label><input id="m-people" type="number" inputmode="numeric" min="0"></div>
-          <div data-for="Business metrics"><label for="m-employees">Employees</label><input id="m-employees" type="number" inputmode="numeric" min="0"></div>
-          <div data-for="Business metrics"><label for="m-hours">Hours worked this week</label><input id="m-hours" type="number" inputmode="numeric" min="0"></div>
-          <div data-for="Business metrics"><label for="m-revenue">Monthly revenue (SBD)</label><input id="m-revenue" type="number" inputmode="numeric" min="0"></div>
+          <%# Number boxes are built from the METRICTYPE list (each becomes one ENTRYMETRIC row), with its Unit. %>
+          <div id="metric-boxes"></div>
+          <details class="more-metrics" id="more-metrics" hidden>
+            <summary>Add another number</summary>
+            <div id="metric-more"></div>
+          </details>
           <label for="f-note"><span id="note-label">Short note</span></label>
           <textarea id="f-note" rows="4" maxlength="2000"></textarea>
         </fieldset>
@@ -114,12 +114,19 @@
           </label>
           <input id="f-photo" type="file" accept="image/*" capture="environment" class="visually-hidden">
           <p class="muted" id="photo-size"></p>
+          <div id="photo-extra" hidden>
+            <label for="f-caption">Describe the photo <span class="muted">(for people who can’t see it)</span></label>
+            <input id="f-caption" maxlength="100" placeholder="e.g. Family standing beside their new water tank">
+          </div>
+          <%# One PHOTOCONSENT row per person pictured. A minor needs a parent or guardian. %>
           <div id="consent-box" class="consent" hidden>
-            <label class="check"><input type="checkbox" id="c-recorded"> Everyone shown agreed to be photographed or have their story shared</label>
-            <label for="c-by">Name of the person who gave consent</label>
-            <input id="c-by">
-            <label class="check"><input type="checkbox" id="c-child"> A child is in the photo</label>
-            <div id="guardian-box" hidden><label for="c-guardian">Parent or guardian who gave consent</label><input id="c-guardian"></div>
+            <h2 class="label">Who is in the photo?</h2>
+            <p class="muted">Add everyone shown. Each person (or a parent or guardian for a child) must agree.</p>
+            <div id="people"></div>
+            <button class="btn btn-outline btn-small" id="add-person" type="button">＋ Add another person</button>
+            <label for="c-method">How did they agree?</label>
+            <select id="c-method"></select>
+            <label class="check"><input type="checkbox" id="c-recorded"> Everyone listed agreed to be photographed and shared by SRCA</label>
           </div>
         </fieldset>
 

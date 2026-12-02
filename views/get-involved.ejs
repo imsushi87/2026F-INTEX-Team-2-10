@@ -8,9 +8,9 @@
   const attrs = (n) => Object.entries(err(n)).map(([k, v]) => `${k}="${v}"`).join(' ');
   const errorCount = Object.keys(errors).length;
   const paths = [
-    { type: 'donor', title: 'Donate', text: 'Pay school fees, build a WASH station, or fund a new business. Tell us what you’d like to support and we’ll follow up personally.', cta: 'Start as a donor' },
-    { type: 'university', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SRCA.', cta: 'Start as a university' },
-    { type: 'business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SRCA’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
+    { type: 'Donor', title: 'Donate', text: 'Pay school fees, build a WASH station, or fund a new business. Tell us what you’d like to support and we’ll follow up personally.', cta: 'Start as a donor' },
+    { type: 'University', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SRCA.', cta: 'Start as a university' },
+    { type: 'Business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SRCA’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
   ];
 %>
 <%- include('partials/head', { title: 'Get Involved', description: 'Donate, partner as a university or business, or contact SRCA.' }) %>
@@ -31,7 +31,7 @@
         <li class="path-card<%= values.type === p.type ? ' is-selected' : '' %>">
           <h3><%= p.title %></h3>
           <p><%= p.text %></p>
-          <a class="btn <%= p.type === 'donor' ? 'btn-primary' : 'btn-outline' %>" href="/get-involved?type=<%= p.type %>#inquiry" data-pick-type="<%= p.type %>"><%= p.cta %></a>
+          <a class="btn <%= p.type === 'Donor' ? 'btn-primary' : 'btn-outline' %>" href="/get-involved?type=<%= p.type %>#inquiry" data-pick-type="<%= p.type %>"><%= p.cta %></a>
         </li>
       <% }) %>
     </ul>
@@ -68,22 +68,30 @@
 
         <div class="field-row">
           <div class="field">
-            <label for="name">Full name <span class="req" aria-hidden="true">*</span></label>
-            <input id="name" name="name" autocomplete="name" required value="<%= values.name || '' %>" <%- attrs('name') %>>
-            <%- include('partials/field-error', { errors, name: 'name' }) %>
+            <label for="contactFirst">First name <span class="req" aria-hidden="true">*</span></label>
+            <input id="contactFirst" name="contactFirst" autocomplete="given-name" maxlength="50" required value="<%= values.contactFirst || '' %>" <%- attrs('contactFirst') %>>
+            <%- include('partials/field-error', { errors, name: 'contactFirst' }) %>
           </div>
           <div class="field">
-            <label for="email">Email <span class="req" aria-hidden="true">*</span></label>
-            <input id="email" name="email" type="email" autocomplete="email" required value="<%= values.email || '' %>" <%- attrs('email') %>>
-            <%- include('partials/field-error', { errors, name: 'email' }) %>
+            <label for="contactLast">Last name <span class="req" aria-hidden="true">*</span></label>
+            <input id="contactLast" name="contactLast" autocomplete="family-name" maxlength="50" required value="<%= values.contactLast || '' %>" <%- attrs('contactLast') %>>
+            <%- include('partials/field-error', { errors, name: 'contactLast' }) %>
           </div>
         </div>
 
         <div class="field-row">
           <div class="field">
-            <label for="phone">Phone <span class="optional">(optional)</span></label>
-            <input id="phone" name="phone" type="tel" autocomplete="tel" value="<%= values.phone || '' %>">
+            <label for="email">Email <span class="req" aria-hidden="true">*</span></label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="255" required value="<%= values.email || '' %>" <%- attrs('email') %>>
+            <%- include('partials/field-error', { errors, name: 'email' }) %>
           </div>
+          <div class="field">
+            <label for="phone">Phone <span class="optional">(optional)</span></label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" value="<%= values.phone || '' %>">
+          </div>
+        </div>
+
+        <div class="field-row">
           <div class="field">
             <label for="country">Country <span class="req" aria-hidden="true">*</span></label>
             <select id="country" name="country" autocomplete="country-name" required <%- attrs('country') %>>
@@ -92,18 +100,44 @@
             </select>
             <%- include('partials/field-error', { errors, name: 'country' }) %>
           </div>
+          <%# State only applies to the United States (INQUIRY.StateID). %>
+          <div class="field" data-show-country="United States">
+            <label for="state">State <span class="hint-inline">(United States only)</span></label>
+            <select id="state" name="state" autocomplete="address-level1" <%- attrs('state') %>>
+              <option value="">Choose one</option>
+              <% options.usStates.forEach((st) => { %><option<%= values.state === st ? ' selected' : '' %>><%= st %></option><% }) %>
+            </select>
+            <%- include('partials/field-error', { errors, name: 'state' }) %>
+          </div>
         </div>
 
-        <div class="field" data-show-for="funder,business,volunteer,other">
-          <label for="organization">Organization and role <span class="hint-inline">(required for funders and businesses)</span></label>
-          <input id="organization" name="organization" autocomplete="organization" placeholder="e.g. Harbor Foundation, Program officer" value="<%= values.organization || '' %>" <%- attrs('organization') %>>
-          <%- include('partials/field-error', { errors, name: 'organization' }) %>
+        <div class="field-row">
+          <div class="field">
+            <label for="orgName">Organization or university <span class="hint-inline">(required for funders, universities and businesses)</span></label>
+            <input id="orgName" name="orgName" autocomplete="organization" maxlength="100" placeholder="e.g. Harbor Foundation, BYU" value="<%= values.orgName || '' %>" <%- attrs('orgName') %>>
+            <%- include('partials/field-error', { errors, name: 'orgName' }) %>
+          </div>
+          <%# Universities and businesses already tell us the type, so we only ask the others. %>
+          <div class="field" data-show-for="Donor,Funder,Volunteer/mentor,Other">
+            <label for="orgType">Type of organization <span class="hint-inline">(if you named one)</span></label>
+            <select id="orgType" name="orgType" <%- attrs('orgType') %>>
+              <option value="">Choose one</option>
+              <% options.orgTypes.forEach((o) => { %><option<%= values.orgType === o ? ' selected' : '' %>><%= o %></option><% }) %>
+            </select>
+            <%- include('partials/field-error', { errors, name: 'orgType' }) %>
+          </div>
         </div>
 
-        <div class="field" data-show-for="university">
-          <label for="university">University and program <span class="req" aria-hidden="true">*</span></label>
-          <input id="university" name="university" placeholder="e.g. BYU, Information Systems" value="<%= values.university || '' %>" <%- attrs('university') %>>
-          <%- include('partials/field-error', { errors, name: 'university' }) %>
+        <div class="field-row">
+          <div class="field">
+            <label for="role">Your role <span class="optional">(optional)</span></label>
+            <input id="role" name="role" autocomplete="organization-title" maxlength="100" placeholder="e.g. Program officer, Professor, Owner" value="<%= values.role || '' %>">
+          </div>
+          <div class="field" data-show-for="University" data-needs-type>
+            <label for="program">Program or department <span class="req" aria-hidden="true">*</span></label>
+            <input id="program" name="program" maxlength="100" placeholder="e.g. Information Systems" value="<%= values.program || '' %>" <%- attrs('program') %>>
+            <%- include('partials/field-error', { errors, name: 'program' }) %>
+          </div>
         </div>
 
         <fieldset class="field" <%- attrs('pillars') %>>
@@ -126,7 +160,7 @@
           <%- include('partials/field-error', { errors, name: 'support' }) %>
         </fieldset>
 
-        <div class="field" data-show-for="donor,funder">
+        <div class="field" data-show-for="Donor,Funder">
           <label for="givingRange">Giving range <span class="optional">(optional)</span></label>
           <select id="givingRange" name="givingRange">
             <option value="">Prefer not to say</option>
@@ -140,12 +174,12 @@
           <%- include('partials/field-error', { errors, name: 'message' }) %>
         </div>
 
-        <label class="check"><input type="checkbox" name="newsletter" value="yes"<%= values.newsletter ? ' checked' : '' %>> Send me occasional updates about SRCA’s work</label>
+        <label class="check"><input type="checkbox" name="newsletterOptIn" value="yes"<%= values.newsletterOptIn ? ' checked' : '' %>> Send me occasional updates about SRCA’s work</label>
 
         <div class="field consent">
-          <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required<%= values.consent ? ' checked' : '' %> <%- attrs('consent') %>>
+          <label class="check"><input type="checkbox" id="consentToContact" name="consentToContact" value="yes" required<%= values.consentToContact ? ' checked' : '' %> <%- attrs('consentToContact') %>>
             <span>I agree that SRCA may store my details and contact me about this inquiry, as described in the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
-          <%- include('partials/field-error', { errors, name: 'consent' }) %>
+          <%- include('partials/field-error', { errors, name: 'consentToContact' }) %>
         </div>
 
         <button class="btn btn-primary btn-lg" type="submit">Send inquiry</button>

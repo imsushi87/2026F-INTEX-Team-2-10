@@ -6,29 +6,74 @@
 const express = require('express');
 const site = require('../data/site');
 const pillars = require('../data/pillars');
-const businesses = require('../data/businesses');
-const mapSites = require('../data/map-sites');
+const programs = require('../data/programs');
 const options = require('../data/options');
-const inquiries = require('../services/inquiries');
+const store = require('../services/store'); // field entries (still in memory)
+const inquiries = require('../services/inquiries'); // CRM in PostgreSQL
 const validateInquiry = require('../services/validate-inquiry');
 
 const router = express.Router();
 
+/**
+ * Business profiles, calculated the way the database guide says: people employed
+ * and monthly revenue come from the business's latest APPROVED field entry,
+ * revenue is stored in SBD and shown with a USD estimate from EXCHANGERATE, and
+ * progress is BUSINESS.BusinessStageID.
+ */
+function businessProfiles() {
+  return programs.businesses.map((b) => {
+    const employees = store.latestBusinessMetric(b.id, 'Employees');
+    const revenue = store.latestBusinessMetric(b.id, 'Monthly revenue');
+    return {
+      ...b,
+      place: programs.placeName(b.locationId),
+      stageIndex: options.businessStages.indexOf(b.stage),
+      employees: employees ? employees.value : null,
+      revenueText: revenue ? programs.fmtRevenue(revenue.value, revenue.date) : null,
+      sample: !!((employees && employees.sample) || (revenue && revenue.sample)),
+    };
+  });
+}
+
+/**
+ * Impact Map pins: every PROJECT and BUSINESS, placed at the GPS of its latest
+ * approved field entry (or its LOCATION while it has none yet).
+ * SAMPLE until real approved entries exist.
+ */
+function mapSites() {
+  const gps = (key, id) => store.listFieldEntries('approved').find((e) => e[key] === id && e.latitude != null);
+  const pin = (item, kind, pillar, key) => {
+    const loc = programs.location(item.locationId);
+    const e = gps(key, item.id);
+    return {
+      id: `${kind}-${item.id}`, name: item.name, pillar,
+      lat: e ? e.latitude : loc.lat, lng: e ? e.longitude : loc.lng,
+      province: programs.placeName(item.locationId), detail: item.description,
+      result: kind === 'business' ? `Business stage: ${item.stage}` : `Project status: ${item.status}`,
+      photo: (e && e.photos[0] && e.photos[0].photoFile) || (item.photo && item.photo.src) || null,
+    };
+  };
+  return [
+    ...programs.projects.map((p) => pin(p, 'project', p.pillar, 'projectId')),
+    ...programs.businesses.map((b) => pin(b, 'business', 'jobs', 'businessId')),
+  ];
+}
+
 // Shared lookups every public page can use.
 router.use((req, res, next) => {
-  Object.assign(res.locals, { site, pillars });
+  Object.assign(res.locals, { site, pillars, options });
   next();
 });
 
 // 1. Home: hero + mission, three headline stats, pillar cards, Get Involved.
-router.get('/', (req, res) => res.render('index', { title: 'Home', businesses }));
+router.get('/', (req, res) => res.render('index', { title: 'Home', businesses: businessProfiles() }));
 
 // 2. About & Accountability (combined, as in the wireframes).
 router.get('/about', (req, res) => res.render('about', { title: 'About & Accountability' }));
 router.get('/accountability', (req, res) => res.redirect(301, '/about#accountability'));
 
 // 3. Our Work: all three pillars on one page with anchor links + businesses.
-router.get('/our-work', (req, res) => res.render('our-work', { title: 'Our Work', businesses }));
+router.get('/our-work', (req, res) => res.render('our-work', { title: 'Our Work', businesses: businessProfiles(), plannedProjects: programs.projects.filter((p) => p.pillar === 'jobs') }));
 // Keep old per-pillar URLs (WEB-02 links) working by jumping to that section.
 router.get('/our-work/:slug', (req, res, next) =>
   pillars.some((p) => p.slug === req.params.slug) ? res.redirect(301, `/our-work#${req.params.slug}`) : next()
@@ -36,12 +81,13 @@ router.get('/our-work/:slug', (req, res, next) =>
 
 // 4. Impact Map. Sites are sent to the page as JSON for Leaflet, and also
 //    rendered as a plain list so the content works without JS or map tiles.
-router.get('/impact-map', (req, res) => res.render('impact-map', { title: 'Impact Map', mapSites }));
+router.get('/impact-map', (req, res) => res.render('impact-map', { title: 'Impact Map', mapSites: mapSites() }));
 
 // 5. Get Involved / Contact: three paths + inquiry form.
 //    ?type=donor|university|business pre-selects the inquiry type.
 router.get('/get-involved', (req, res) => {
-  const type = options.inquiryTypes.some((t) => t.value === req.query.type) ? req.query.type : '';
+  // ?type=University (any case) prefills the inquiry type, mapped to the INQUIRYTYPE row.
+  const type = validateInquiry.matchType(req.query.type);
   res.render('get-involved', { title: 'Get Involved', options, values: { type, pillars: [], support: [] }, errors: {} });
 });
 router.get('/contact', (req, res) => res.redirect(301, '/get-involved#contact'));
