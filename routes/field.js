@@ -28,7 +28,7 @@ const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v5';
+const APP_VERSION = 'field-v6';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', (req, res) => {
@@ -61,7 +61,7 @@ router.get('/manifest.webmanifest', (req, res) => {
     scope: '/field',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#000000',
+    theme_color: '#ffffff', // matches the light header; pages set black for dark mode via <meta name="theme-color">
     icons: [
       { src: '/field/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/field/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

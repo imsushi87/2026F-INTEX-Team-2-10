@@ -2,14 +2,16 @@
     Four screens live here as sections; field.js shows one at a time.
     Everything the app needs offline (projects list, entry types) is embedded
     below as JSON, and the service worker keeps a copy of this page on the phone.
-    Rise + Care brand: black bar, big tap tiles in the logo colours, bottom nav. %>
+    Rise + Care brand: same header, colours, fonts and light/dark themes as the
+    website and admin portal, big tap tiles in the logo colours, bottom nav. %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>SRCA Field</title>
   <link rel="manifest" href="/field/manifest.webmanifest">
@@ -18,23 +20,26 @@
   <link rel="apple-touch-icon" href="/field/icon-192.png">
   <%# Its own small stylesheet (not the website's) to keep the app tiny on costly data. %>
   <link rel="stylesheet" href="/field/field.css">
+  <%# Same as partials/brand-head.ejs: before first paint, flag JS and apply the saved
+      light/dark choice (shared with the website via localStorage "srca-theme"), else the device setting. %>
+  <script nonce="<%= cspNonce %>">(function(d){d.classList.add("js");var t;try{t=localStorage.getItem("srca-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t)})(document.documentElement)</script>
 </head>
 <body>
   <header class="bar">
-    <%# The bar is black, so the small logo (no "SR&C") uses white lettering. %>
-    <img src="/img/brand/logo-mark-dark.webp" alt="" width="36" height="40">
+    <%# Small logo (no "SR&C"): black lettering on the light header, white on the dark one, like the website. %>
+    <img class="bar-logo logo-for-light" src="/img/brand/logo-mark-light.webp" alt="" width="36" height="40">
+    <img class="bar-logo logo-for-dark" src="/img/brand/logo-mark-dark.webp" alt="" width="36" height="40">
     <span class="bar-title" id="bar-title">SRCA Field</span>
     <span class="net" id="net" role="status" aria-live="polite">Checking…</span>
+    <%- include('../partials/theme-toggle') %>
   </header>
 
   <main id="main">
     <%# ---------- Screen 13: Login ---------- %>
     <section id="view-login" class="view" aria-labelledby="login-title" hidden>
       <div class="card login">
-        <picture>
-          <source srcset="/img/brand/logo-full-dark.webp" media="(prefers-color-scheme: dark)">
-          <img class="login-logo" src="/img/brand/logo-full-light.webp" alt="Rise + Care, SR&amp;C logo" width="124" height="140">
-        </picture>
+        <img class="login-logo logo-for-light" src="/img/brand/logo-full-light.webp" alt="Rise + Care, SR&amp;C logo" width="124" height="140">
+        <img class="login-logo logo-for-dark" src="/img/brand/logo-full-dark.webp" alt="Rise + Care, SR&amp;C logo" width="124" height="140">
         <h1 id="login-title">Field sign in</h1>
         <p class="notice" id="login-offline" hidden>You’re offline. You need signal the first time you sign in on this phone. After that, the app works without signal.</p>
         <form id="login-form" novalidate>
@@ -156,6 +161,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="application/json" id="boot"><%- JSON.stringify(bootData).replace(/</g, '\\u003c') %></script>
+  <script src="/js/theme.js" defer></script>
   <script src="/field/outbox.js"></script>
   <script src="/field/field.js"></script>
 </body>
