@@ -59,7 +59,15 @@
 <section class="section" aria-labelledby="cta-title">
   <div class="container cta-grid">
     <a class="map-teaser" href="/impact-map">
-      <img src="/img/map-teaser.svg" alt="" width="480" height="300" loading="lazy">
+      <%# Same pins, colours and projection as the Impact Map (see teaserPins in routes/public.js). %>
+      <svg class="map-teaser-map" viewBox="0 0 <%= teaser.w %> <%= teaser.h %>" aria-hidden="true" focusable="false">
+        <image href="/img/map-base.webp" width="<%= teaser.w %>" height="<%= teaser.h %>"/>
+        <text class="map-label" x="560" y="500" text-anchor="middle">Guadalcanal</text>
+        <text class="map-label" x="840" y="250">Malaita</text>
+        <text class="map-label" x="720" y="610" text-anchor="end">Makira</text>
+        <% teaser.pins.forEach((p) => { %><circle cx="<%= p.x %>" cy="<%= p.y %>" r="14" fill="<%= p.fill %>" stroke="<%= p.stroke %>" stroke-width="4"/><% }) %>
+      </svg>
+      <span class="map-teaser-count"><%= teaser.pins.length %> project and business locations</span>
       <span class="map-teaser-text"><strong>See where we work</strong> Explore projects across the Solomon Islands on the Impact Map <span aria-hidden="true">&rarr;</span></span>
     </a>
     <div class="cta-card">

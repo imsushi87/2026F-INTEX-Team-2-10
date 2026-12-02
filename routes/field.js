@@ -40,8 +40,8 @@ router.get('/', (req, res) => {
     // Everything the forms need offline: PROJECT and BUSINESS pickers, ENTRYTYPE and
     // METRICTYPE (with units), and the consent methods.
     bootData: {
-      projects: programs.projects.filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId) })),
-      businesses: programs.businesses.map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId) })),
+      projects: programs.activeProjects().filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId) })),
+      businesses: programs.activeBusinesses().map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId) })),
       pillars: pillars.map((p) => ({ slug: p.slug, name: p.name })),
       entryTypes: options.entryTypes,
       metricTypes: programs.metricTypes,

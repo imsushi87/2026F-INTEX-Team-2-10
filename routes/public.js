@@ -21,7 +21,7 @@ const router = express.Router();
  * progress is BUSINESS.BusinessStageID.
  */
 function businessProfiles() {
-  return programs.businesses.map((b) => {
+  return programs.activeBusinesses().map((b) => {
     const employees = store.latestBusinessMetric(b.id, 'Employees');
     const revenue = store.latestBusinessMetric(b.id, 'Monthly revenue');
     return {
@@ -54,8 +54,8 @@ function mapSites() {
     };
   };
   return [
-    ...programs.projects.map((p) => pin(p, 'project', p.pillar, 'projectId')),
-    ...programs.businesses.map((b) => pin(b, 'business', 'jobs', 'businessId')),
+    ...programs.activeProjects().map((p) => pin(p, 'project', p.pillar, 'projectId')),
+    ...programs.activeBusinesses().map((b) => pin(b, 'business', 'jobs', 'businessId')),
   ];
 }
 
@@ -66,7 +66,24 @@ router.use((req, res, next) => {
 });
 
 // 1. Home: hero + mission, three headline stats, pillar cards, Get Involved.
-router.get('/', (req, res) => res.render('index', { title: 'Home', businesses: businessProfiles() }));
+// Homepage map teaser: the same pins as the Impact Map, placed on a static basemap
+// (public/img/map-base.webp, made by scripts/make-map-base.py) with the same Web
+// Mercator projection and bounds, so the teaser always matches the real map.
+const TEASER = { w: 960, h: 643, west: 156.8, east: 162.4, north: -7.3, south: -11.0 };
+const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+function teaserPins() {
+  const colors = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
+  const colorOf = Object.fromEntries(pillars.map((p) => [p.slug, p.color]));
+  return mapSites().map((s) => ({
+    name: s.name,
+    x: +(((s.lng - TEASER.west) / (TEASER.east - TEASER.west)) * TEASER.w).toFixed(1),
+    y: +(((mercY(TEASER.north) - mercY(s.lat)) / (mercY(TEASER.north) - mercY(TEASER.south))) * TEASER.h).toFixed(1),
+    fill: colors[colorOf[s.pillar]],
+    stroke: colorOf[s.pillar] === 'gold' ? '#000' : '#fff',
+  }));
+}
+
+router.get('/', (req, res) => res.render('index', { title: 'Home', businesses: businessProfiles(), teaser: { ...TEASER, pins: teaserPins() } }));
 
 // 2. About & Accountability (combined, as in the wireframes).
 router.get('/about', (req, res) => res.render('about', { title: 'About & Accountability' }));

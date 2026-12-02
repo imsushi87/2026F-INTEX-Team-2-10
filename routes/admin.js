@@ -170,12 +170,19 @@ router.post('/content/:tab/:id', requirePermission('editContent'), (req, res, ne
   } else if (tab === 'Stories') {
     const status = options.storyStatuses.includes(b.status) ? b.status : null;
     ok = store.saveStory(id, { title: s(b.title, 100), body: s(b.body, 8000), target: b.target, status }, req.staff.name);
-  } else if (tab === 'Projects') {
-    const st = options.projectStatuses.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('project', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
-  } else if (tab === 'Businesses') {
-    const st = options.businessStages.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
+  } else if (tab === 'Projects' || tab === 'Businesses') {
+    const isProject = tab === 'Projects';
+    const list = isProject ? options.projectStatuses : options.businessStages;
+    const st = list.includes(b.statusOrStage) ? b.statusOrStage : null;
+    // "End now" sets EndDate to today, which hides the program from the public site.
+    const endDate = b.action === 'end' ? programs.today() : b.action === 'restore' ? '' : s(b.endDate, 10);
+    ok = store.saveProgram(isProject ? 'project' : 'business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st, endDate }, req.staff.name);
+    if (ok && ok.error) {
+      req.session.flash = { type: 'error', text: ok.error };
+      return res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}`);
+    }
+    if (b.action === 'end') saved = 'ended';
+    if (b.action === 'restore') saved = 'restored';
   }
   if (!ok) return next();
   res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}&saved=${saved}`);

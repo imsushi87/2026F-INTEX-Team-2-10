@@ -93,12 +93,10 @@ module.exports = {
   ],
 
   // BOARDMEMBER rows (MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder).
-  // TODO(SRCA): remaining board and Honiara team profiles.
+  // TODO(SRCA): add other committee members and the Honiara team lead when SRCA supplies profiles.
   boardMembers: [
-    { memberFirst: 'Corey', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Former CFO of Nu Skin Enterprises and CFO and CEO of doTERRA International.', photo: null, displayOrder: 1 },
-    { memberFirst: 'Janis', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Founder and supporter of several charities, including Bridle Up Hope Mapleton.', photo: null, displayOrder: 2 },
-    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 3 },
-    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 4 },
+    { memberFirst: 'Corey', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Former CFO of Nu Skin Enterprises and CFO and CEO of doTERRA International.', photo: '/img/photos/avatar-corey.webp', displayOrder: 1 },
+    { memberFirst: 'Janis', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Founder and supporter of several charities, including Bridle Up Hope Mapleton.', photo: '/img/photos/avatar-janis.webp', displayOrder: 2 },
   ],
 
   // Local team photo for the About page (client photo "Office Team").
@@ -108,6 +106,8 @@ module.exports = {
     width: 1100, height: 825,
     alt: 'About twenty members of the SR&C office team posing together in their Honiara office',
     caption: 'The SR&C office team in Honiara.',
+    heading: 'Our Honiara team',
+    text: 'Day-to-day work is run by Solomon Islanders. SR&C employs active local Church members on its projects, so every build and program is both service and a livelihood. A committee guides decisions in consultation with donors and partners.',
   },
 
   // "From the field" gallery on Our Work. Client photos from Box, Nov 2026, chosen without
@@ -120,6 +120,10 @@ module.exports = {
     { src: '/img/photos/gallery-water-tank.webp', caption: 'A finished water tank and its crew', alt: 'An SR&C crew in hi-vis shirts standing in front of a new water tank' },
     { src: '/img/photos/gallery-bathroom.webp', caption: 'A new shower and toilet room', alt: 'Inside a newly finished bathroom with a tiled floor, shower and water heater' },
     { src: '/img/photos/gallery-crew-tank.webp', caption: 'Every build is also a paycheck for a local crew', alt: 'A building crew of about twelve men posing beside a newly built washroom and water tank' },
+    { src: '/img/photos/gallery-home-rebuild.webp', caption: 'A homeowner inside her home as it is rebuilt', alt: 'A woman in a bright dress standing inside the new timber frame of her home' },
+    { src: '/img/photos/gallery-blocks.webp', caption: 'Laying blocks for a new washroom', alt: 'Crew members and a volunteer laying concrete blocks on a rocky hillside' },
+    { src: '/img/photos/gallery-tank-base.webp', caption: 'A new tank on its block base', alt: 'A tan water tank on a concrete block base beside a small green building' },
+    { src: '/img/photos/gallery-washing.webp', caption: 'Clean water close to home', alt: 'A smiling woman beside washing tubs and a water tank outside her raised home' },
     { src: '/img/photos/gallery-field-officers.webp', caption: 'SR&C field officers', alt: 'Two smiling SR&C field officers in matching blue polo shirts on a veranda' },
   ],
 

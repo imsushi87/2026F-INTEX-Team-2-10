@@ -227,12 +227,22 @@ function saveStory(id, { title, body, target, status }, staff = 'Grace Tuhaika')
 }
 
 /** PROJECT / BUSINESS edits from Site management (description + status or stage). */
-function saveProgram(kind, id, { name, description, statusOrStage }, staff = 'Grace Tuhaika') {
+/**
+ * Saves a PROJECT or BUSINESS. `endDate` (YYYY-MM-DD, '' clears it) maps to EndDate:
+ * once it has passed, the program is hidden from the public site and field app but kept
+ * for history (never hard-deleted, because field entries and stories point to it).
+ */
+function saveProgram(kind, id, { name, description, statusOrStage, endDate }, staff = 'Grace Tuhaika') {
   const item = kind === 'project' ? programs.getProject(id) : programs.getBusiness(id);
   if (!item) return null;
   if (name) item.name = name;
   if (description) item.description = description;
   if (statusOrStage) item[kind === 'project' ? 'status' : 'stage'] = statusOrStage;
+  if (endDate !== undefined) {
+    const valid = endDate === '' || (/^\d{4}-\d{2}-\d{2}$/.test(endDate) && (!item.startDate || endDate >= item.startDate));
+    if (!valid) return { error: 'End date must be a real date on or after the start date.' };
+    item.endDate = endDate || null;
+  }
   audit(staff, 'update', kind.toUpperCase(), item.id);
   return item;
 }

@@ -79,7 +79,16 @@ function fmtRevenue(sbd, date) {
   return `SI$${Math.round(sbd).toLocaleString('en-US')} (about US$${usd.toLocaleString('en-US')})`;
 }
 
+/** Today's date as YYYY-MM-DD (matches the DATE columns). */
+const today = () => new Date().toISOString().slice(0, 10);
+/** A PROJECT or BUSINESS has ended once its EndDate has passed (or is today). Ended programs
+ *  stay in the database for history and reports, but the public site and field app hide them. */
+const hasEnded = (item) => !!item.endDate && item.endDate <= today();
+const activeProjects = () => projects.filter((p) => !hasEnded(p));
+const activeBusinesses = () => businesses.filter((b) => !hasEnded(b));
+
 module.exports = {
   provinces, locations, projects, businesses, metricTypes, exchangeRates,
   location, province, placeName, getProject, getBusiness, getMetricType, rateOn, fmtRevenue,
+  today, hasEnded, activeProjects, activeBusinesses,
 };

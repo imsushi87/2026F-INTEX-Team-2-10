@@ -34,10 +34,11 @@
     if (site.photo) {
       var img = document.createElement('img'); img.src = site.photo; img.alt = ''; img.loading = 'lazy'; panel.appendChild(img);
     }
-    var tag = document.createElement('p'); tag.className = 'eyebrow'; tag.textContent = p.name + ' · ' + site.province; panel.appendChild(tag);
+    var tag = document.createElement('p'); tag.className = 'eyebrow'; tag.textContent = p.name; panel.appendChild(tag);
     var h = document.createElement('h2'); h.textContent = site.name; panel.appendChild(h);
+    var where = document.createElement('p'); where.className = 'site-meta'; where.textContent = site.province; panel.appendChild(where);
     var d = document.createElement('p'); d.textContent = site.detail; panel.appendChild(d);
-    var r = document.createElement('p'); r.className = 'panel-result'; r.textContent = site.result; panel.appendChild(r);
+    var r = document.createElement('p'); r.className = 'site-status'; r.textContent = site.result; panel.appendChild(r);
     panel.hidden = false;
   }
 

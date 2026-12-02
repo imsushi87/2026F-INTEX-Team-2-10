@@ -9,7 +9,7 @@
   <% tabs.forEach((t) => { %><a href="/admin/content?tab=<%= t %>"<% if (tab === t) { %> aria-current="page"<% } %>><%= t %></a><% }) %>
 </nav>
 
-<% if (saved) { %><div class="alert alert-success" role="status"><%= saved === 'published' ? 'Published. The change is live.' : saved === 'draft' ? 'Draft saved as a new version. Publish when it’s ready.' : 'Saved.' %></div><% } %>
+<% if (saved) { %><div class="alert alert-success" role="status"><%= saved === 'published' ? 'Published. The change is live.' : saved === 'draft' ? 'Draft saved as a new version. Publish when it’s ready.' : saved === 'ended' ? 'Ended. It no longer shows on the public site or in the field app.' : saved === 'restored' ? 'Restored. It shows on the public site again.' : 'Saved.' %></div><% } %>
 
 <%
   const badge = (s) => `<span class="badge badge-${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${s}</span>`;
@@ -27,7 +27,7 @@
                       : tab === 'Stories' ? targetName(c) + ' · by ' + c.writtenBy
                       : programs.placeName(c.locationId) + (tab === 'Projects' ? ' · ' + pillarName(c.pillar) : ' · Job creation'); %>
         <li class="content-item<%= edit === key ? ' is-selected' : '' %>">
-          <div><strong><%= title %></strong> <%- badge(status) %><br><span class="meta"><%= meta %></span></div>
+          <div><strong><%= title %></strong> <%- badge(status) %><% if ((tab === 'Projects' || tab === 'Businesses') && programs.hasEnded(c)) { %> <span class="badge badge-ended">Ended, hidden</span><% } %><br><span class="meta"><%= meta %></span></div>
           <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= encodeURIComponent(key) %>">Edit<span class="visually-hidden"> <%= title %></span></a>
         </li>
       <% }) %>
@@ -85,8 +85,20 @@
             <% (isProject ? options.projectStatuses : options.businessStages).forEach((s) => { %><option<%= (isProject ? editing.status : editing.stage) === s ? ' selected' : '' %>><%= s %></option><% }) %>
           </select>
         </div>
+        <div class="field">
+          <label for="endDate">End date <span class="hint-inline">(optional)</span></label>
+          <input id="endDate" name="endDate" type="date" value="<%= editing.endDate || '' %>"<% if (editing.startDate) { %> min="<%= editing.startDate %>"<% } %> aria-describedby="endDate-hint">
+          <p class="hint" id="endDate-hint">After this date it is hidden from the public site and field app. It is kept, with its field entries, for reports.</p>
+        </div>
         <p class="note">Location: <%= programs.placeName(editing.locationId) %><%= isProject ? ' · Pillar: ' + pillarName(editing.pillar) : '' %></p>
-        <button class="btn btn-dark" type="submit">Save</button>
+        <div class="actions-row">
+          <button class="btn btn-dark" type="submit">Save</button>
+          <% if (programs.hasEnded(editing)) { %>
+            <button class="btn btn-outline" type="submit" name="action" value="restore">Restore to public site</button>
+          <% } else { %>
+            <button class="btn btn-danger" type="submit" name="action" value="end">End now and hide from site</button>
+          <% } %>
+        </div>
       </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
     <% } %>
   </section>

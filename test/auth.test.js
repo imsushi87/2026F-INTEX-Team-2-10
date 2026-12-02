@@ -193,6 +193,31 @@ test('Viewer is read-only', async () => {
   assert.equal((await c.get('/admin/staff')).status, 403);
 });
 
+test('Admin can end a pilot business: hidden from the public site and field app, then restored', async () => {
+  const c = client();
+  await signIn(c, ADMIN);
+  const page = await c.get('/admin/content?tab=Businesses&edit=2');
+  assert.match(page.text, /End now and hide from site/);
+  assert.match((await c.get('/our-work')).text, /Rise Farms/);
+
+  const end = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'Chickens, pigs and crops sold at local markets', statusOrStage: 'Pilot', endDate: '', action: 'end' });
+  assert.equal(end.status, 303);
+  assert.match(end.location, /saved=ended/);
+  assert.doesNotMatch((await c.get('/our-work')).text, /Rise Farms/);
+  assert.doesNotMatch((await c.get('/impact-map')).text, /Rise Farms/);
+  assert.match((await c.get('/admin/content?tab=Businesses')).text, /Ended, hidden/);
+
+  const restore = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'Chickens, pigs and crops sold at local markets', statusOrStage: 'Pilot', endDate: '', action: 'restore' });
+  assert.match(restore.location, /saved=restored/);
+  assert.match((await c.get('/our-work')).text, /Rise Farms/);
+
+  // An end date before the start date is refused with a message, not saved.
+  const bad = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'x', statusOrStage: 'Pilot', endDate: '2020-01-01' });
+  assert.equal(bad.status, 303);
+  assert.match((await c.get(bad.location)).text, /End date must be/);
+  assert.match((await c.get('/our-work')).text, /Rise Farms/);
+});
+
 test('Editor can update the CRM (credited to them) but cannot export or manage staff', async () => {
   const c = client();
   await signIn(c, EDITOR);
