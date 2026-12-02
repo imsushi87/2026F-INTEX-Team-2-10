@@ -196,7 +196,8 @@
         <div><strong><%= site.contact.name %></strong><br><span class="muted"><%= site.contact.role %></span></div>
       </div>
       <p><a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a></p>
-      <p><%= site.contact.location %></p>
+      <p><% site.contact.phones.forEach((ph, i) => { %><%= i ? ' or ' : '' %><a href="tel:<%= ph.replace(/\s/g, '') %>"><%= ph %></a><% }) %></p>
+      <p><%= site.contact.location %><br><%= site.contact.postal %></p>
       <p class="muted"><%= site.contact.responseTime %></p>
       <hr>
       <p class="muted">Foundations reviewing governance can find our documents on the <a href="/about#accountability">Accountability</a> page.</p>

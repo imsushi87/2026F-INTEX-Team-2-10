@@ -9,7 +9,7 @@
     <p class="lead"><%= site.mission %></p>
     <%# In-page tabs from the wireframe, built as anchor links so they work without JS and on any screen. %>
     <nav class="page-tabs" aria-label="On this page">
-      <a href="#story">Our story</a><a href="#leadership">Leadership</a><a href="#partners">Partners</a><a href="#accountability">Accountability</a>
+      <a href="#story">Our story</a><a href="#founders">Founders</a><a href="#leadership">Leadership</a><a href="#partners">Partners</a><a href="#accountability">Accountability</a>
     </nav>
   </div>
 </section>
@@ -18,7 +18,8 @@
   <div class="container split">
     <div>
       <h2>Our story</h2>
-      <p>Solomon Rise &amp; Care Association was founded in <%= site.founded %> by a couple serving a mission in the Solomon Islands. They saw families who couldn’t pay school fees, homes without safe water, and young people with no path to a job.</p>
+      <p class="motto">“<%= site.motto %>”</p>
+      <p>Solomon Rise &amp; Care Association was founded in <%= site.founded %> by <a href="#founders"><%= site.founders.names %></a> while they were serving an 18-month mission in the Solomon Islands. They saw families who couldn’t pay school fees, homes without safe water, and young people with no path to a job.</p>
       <p>In its first year SR&amp;C grew into a local team of more than 100 Solomon Islanders working across three pillars: education, clean water and shelter, and job creation.</p>
       <p>The need is real. About 61% of Solomon Islanders live on less than $3.65 a day, only 17% are connected to the power grid, and the country is one of 44 UN “Least Developed Countries.”</p>
     </div>
@@ -30,9 +31,40 @@
   </div>
 </section>
 
-<section id="leadership" class="section section-alt" aria-labelledby="leadership-title">
+<section id="founders" class="section founders" aria-labelledby="founders-title">
+  <div class="container founders-split">
+    <% if (site.founders.photo) { %>
+      <figure class="founders-photo">
+        <img src="<%= site.founders.photo.src %>" srcset="<%= site.founders.photo.srcset %>" sizes="(min-width: 60rem) 26rem, 100vw"
+             width="<%= site.founders.photo.width %>" height="<%= site.founders.photo.height %>" loading="lazy" decoding="async"
+             alt="<%= site.founders.photo.alt %>">
+      </figure>
+    <% } %>
+    <div>
+      <p class="eyebrow">Our founders</p>
+      <h2 id="founders-title"><%= site.founders.names %></h2>
+      <% site.founders.paragraphs.forEach((para) => { %><p><%= para %></p><% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="values-title">
+  <div class="container">
+    <h2 id="values-title">What guides us</h2>
+    <ul class="values-grid">
+      <% site.values.forEach((v) => { %><li class="value-card"><h3><%= v.name %></h3><p><%= v.detail %></p></li><% }) %>
+    </ul>
+  </div>
+</section>
+
+<section id="leadership" class="section" aria-labelledby="leadership-title">
   <div class="container">
     <h2 id="leadership-title">Leadership and board</h2>
+    <figure class="team-photo">
+      <img src="<%= site.teamPhoto.src %>" srcset="<%= site.teamPhoto.srcset %>" sizes="(min-width: 75rem) 70rem, 100vw"
+           width="<%= site.teamPhoto.width %>" height="<%= site.teamPhoto.height %>" loading="lazy" decoding="async" alt="<%= site.teamPhoto.alt %>">
+      <figcaption><%= site.teamPhoto.caption %></figcaption>
+    </figure>
     <ul class="people-grid">
       <% site.boardMembers.slice().sort((a, b) => a.displayOrder - b.displayOrder).forEach((p) => { %>
         <li class="person-card">
@@ -44,7 +76,7 @@
   </div>
 </section>
 
-<section id="partners" class="section" aria-labelledby="partners-title">
+<section id="partners" class="section section-alt" aria-labelledby="partners-title">
   <div class="container">
     <h2 id="partners-title">Partners</h2>
     <p class="lead">SR&amp;C works alongside organizations that share its commitment to dignity and self-reliance.</p>
@@ -60,13 +92,13 @@
   </div>
 </section>
 
-<section id="accountability" class="section section-alt" aria-labelledby="acc-title">
+<section id="accountability" class="section" aria-labelledby="acc-title">
   <div class="container">
     <h2 id="acc-title">Accountability</h2>
     <div class="acc-grid">
       <div>
         <h3>Legal status and governance</h3>
-        <p>SR&amp;C is a non-profit charitable association established in the Solomon Islands in <%= site.founded %>. A board oversees its work, and a local team in Honiara runs day-to-day operations.</p>
+        <p>SR&amp;C is a non-profit charitable association in the Solomon Islands, registered as <%= site.registration %>. A committee guides decisions in consultation with donors and partners, and a local team in Honiara runs day-to-day operations. Every expense is reviewed and approved, and monthly cash-based reports go to donors and authorities.</p>
         <h3>Where the money goes</h3>
         <ul class="money-list">
           <% site.fundingUse.forEach((f) => { %><li><strong><%= f.area %></strong><span><%= f.detail %></span></li><% }) %>
