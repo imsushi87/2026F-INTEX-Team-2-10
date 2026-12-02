@@ -136,7 +136,8 @@ const allInquiries = (opts = {}) => listInquiries(opts);
 /** One inquiry with its notes and status history (newest first). */
 async function getInquiry(id) {
   const inquiryId = Number(id);
-  if (!Number.isInteger(inquiryId)) return null;
+  // INQUIRY.InquiryID is a PostgreSQL INTEGER: anything outside it can't exist (404, not a DB error).
+  if (!Number.isInteger(inquiryId) || inquiryId < 1 || inquiryId > 2147483647) return null;
   const row = await baseQuery().where('i.inquiryid', inquiryId).first();
   if (!row) return null;
   const inquiry = toInquiry(row);
