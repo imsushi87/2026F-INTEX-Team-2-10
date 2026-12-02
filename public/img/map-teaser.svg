@@ -1,8 +1,8 @@
 <!-- Stylised (not to scale) Solomon Islands outline with project pins, for the homepage map teaser. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" xmlns:c2pa="http://c2pa.org/manifest">
-  <rect width="480" height="300" fill="#0b5560"/>
-  <g fill="#3a8f99" opacity="0.5"><circle cx="60" cy="40" r="2"/><circle cx="420" cy="260" r="2"/><circle cx="380" cy="50" r="2"/><circle cx="120" cy="250" r="2"/></g>
-  <g fill="#5fb38a">
+  <rect width="480" height="300" fill="#006de3"/>
+  <g fill="#ffffff" opacity="0.5"><circle cx="60" cy="40" r="2"/><circle cx="420" cy="260" r="2"/><circle cx="380" cy="50" r="2"/><circle cx="120" cy="250" r="2"/></g>
+  <g fill="#1a7b2d">
     <path d="M40 92c18-10 38-8 52 2 6 5 3 10-4 10-16 0-32 2-46-4-6-2-6-6-2-8z"/>
     <path d="M70 120c12-6 26-4 34 4-8 6-26 8-34 2-3-2-3-4 0-6z"/>
     <path d="M118 84c26-12 58-14 86 6 6 4 3 10-5 11-26 3-54-1-78-8-7-2-8-6-3-9z"/>
@@ -12,10 +12,10 @@
     <path d="M330 96c12-4 26 2 32 12-10 4-24 2-32-6-3-3-3-5 0-6z"/>
   </g>
   <g stroke="#fff" stroke-width="3">
-    <circle cx="250" cy="138" r="9" fill="#e9c46a"/>
-    <circle cx="272" cy="140" r="9" fill="#e4572e"/>
-    <circle cx="290" cy="92" r="9" fill="#e4572e"/>
-    <circle cx="360" cy="186" r="9" fill="#e9c46a"/>
+    <circle cx="250" cy="138" r="9" fill="#fcde04"/>
+    <circle cx="272" cy="140" r="9" fill="#000000"/>
+    <circle cx="290" cy="92" r="9" fill="#000000"/>
+    <circle cx="360" cy="186" r="9" fill="#fcde04"/>
     <circle cx="150" cy="92" r="9" fill="#ffffff"/>
     <circle cx="230" cy="134" r="9" fill="#ffffff"/>
   </g>

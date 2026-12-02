@@ -11,7 +11,7 @@
   if (typeof L === 'undefined') { mapEl.parentNode.hidden = true; return; }
 
   var data = JSON.parse(dataEl.textContent);
-  var colors = { blue: '#1f4e9c', green: '#1d6b3a', gold: '#b07d00' };
+  var colors = { blue: '#006de3', green: '#1a7b2d', gold: '#fcde04' };
   var pillarBySlug = {};
   data.pillars.forEach(function (p) { pillarBySlug[p.slug] = p; });
 
@@ -43,7 +43,7 @@
 
   var markers = data.sites.map(function (site) {
     var m = L.circleMarker([site.lat, site.lng], {
-      radius: 10, weight: 3, color: '#fff', fillColor: colors[pillarBySlug[site.pillar].color], fillOpacity: 1,
+      radius: 10, weight: 3, color: pillarBySlug[site.pillar].color === 'gold' ? '#000' : '#fff', fillColor: colors[pillarBySlug[site.pillar].color], fillOpacity: 1,
     }).bindTooltip(site.name);
     m.on('click', function () { showPanel(site); });
     m.site = site;
