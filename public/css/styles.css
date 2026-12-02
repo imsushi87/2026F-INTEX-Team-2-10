@@ -656,6 +656,21 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .link-button:hover { color: var(--link-hover); }
 
+/* Staff management: access requests, add/edit forms, remove */
+.nav-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.78rem; font-weight: 700; }
+.panel-attention { border-left: 6px solid var(--warn-ink); }
+.panel-danger { border-left: 6px solid var(--danger); }
+.form-narrow { max-width: 36rem; }
+.form-row { display: grid; gap: 1.15rem; }
+@media (min-width: 36rem) { .form-row { grid-template-columns: 1fr 1fr; } }
+.request-list { list-style: none; padding: 0; margin: 0; }
+.request-item { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: flex-end; justify-content: space-between; padding: 1rem 0; border-top: 1px solid var(--line); }
+.request-item > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.inline-form .check { padding-top: 0; align-items: center; }
+.role-help { margin-top: 1rem; }
+.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
 /* Database alignment: business facts + stage tracker (BUSINESSSTAGE), plain lists */
 .biz-facts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; margin: .75rem 0; }
 .biz-facts dt { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }

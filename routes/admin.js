@@ -3,7 +3,7 @@
  *
  * Every route here needs a signed-in staff member (requireAuth, APP-07); sign-in
  * itself lives in routes/auth.js. Roles (services/auth.js PERMISSIONS):
- *   Admin  — everything, plus CSV export and the Staff page (reset MFA)
+ *   Admin  — everything, plus CSV export and the Staff page (accounts, roles, approvals)
  *   Editor — update inquiries, review field entries, edit and publish content
  *   Viewer — read-only
  * Pages hide buttons a role can't use, and each POST route checks again on the
@@ -20,6 +20,7 @@ const options = require('../data/options');
 const pillars = require('../data/pillars');
 const programs = require('../data/programs');
 const auth = require('../services/auth');
+const staffService = require('../services/staff');
 const { requireAuth, requirePermission } = require('../middleware/auth');
 
 const router = express.Router();
@@ -43,7 +44,12 @@ router.use(wrap(async (req, res, next) => {
     fmtDate: (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'),
     businessDays: inquiries.businessDaysSince,
     adminPath: req.path,
+    // One-time message from the last action (shown once, then cleared).
+    flash: req.session.flash || null,
+    // Admins see how many access requests are waiting (badge on the Staff tab).
+    pendingStaff: auth.can(req.staff.role, 'manageStaff') ? await staffService.countPending() : 0,
   });
+  delete req.session.flash;
   next();
 }));
 
@@ -175,16 +181,128 @@ router.post('/content/:tab/:id', requirePermission('editContent'), (req, res, ne
   res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}&saved=${saved}`);
 });
 
-// 13. Staff (Admin only): who has access, their role, MFA status, last sign-in.
-//     "Reset MFA" is for a lost or replaced phone: the person sets up a new code at
-//     their next sign-in, so SR&C never needs a developer for it.
-router.get('/staff', requirePermission('manageStaff'), wrap(async (req, res) => {
-  res.render('admin/staff', { title: 'Staff', staff: await auth.listStaff(), reset: req.query.reset || null });
+// 13. Staff (Admin only): approve access requests, add people, change roles, reset
+//     passwords and sign-in codes, remove and restore accounts. So SR&C never needs a
+//     developer (or SQL) to manage who can sign in. Rules live in services/staff.js.
+const manage = requirePermission('manageStaff');
+const fullName = (s) => `${s.first} ${s.last}`;
+const flash = (req, type, text) => { req.session.flash = { type, text }; };
+const checked = (v) => v === 'on' || v === 'true' || v === '1';
+
+/** Runs a staff action; a StaffError (e.g. "keep one Admin") becomes a red message. */
+const staffAction = (fn, back) => wrap(async (req, res) => {
+  try {
+    const text = await fn(req);
+    flash(req, 'success', text);
+  } catch (err) {
+    if (!(err instanceof staffService.StaffError)) throw err;
+    flash(req, 'error', err.message);
+  }
+  res.redirect(303, back(req));
+});
+const toList = () => '/admin/staff';
+const toPerson = (req) => `/admin/staff/${Number(req.params.id) || 0}`;
+
+const renderStaffList = async (res, locals = {}) => res.render('admin/staff', {
+  title: 'Staff', staff: await staffService.listStaff(), roles: auth.ROLES, form: {}, error: null, passwordMin: staffService.PASSWORD_MIN, ...locals,
+});
+
+router.get('/staff', manage, wrap(async (req, res) => renderStaffList(res)));
+
+router.post('/staff', manage, wrap(async (req, res) => {
+  const b = req.body;
+  const form = { first: b.first, last: b.last, email: b.email, role: b.role, canSubmitField: checked(b.canSubmitField) };
+  try {
+    const id = await staffService.create({ ...form, password: b.password }, req.staff.id);
+    flash(req, 'success', `${form.first} ${form.last} can now sign in. Give them their temporary password in person; they’ll set up sign-in codes the first time.`);
+    return res.redirect(303, `/admin/staff/${id}`);
+  } catch (err) {
+    if (!(err instanceof staffService.StaffError)) throw err;
+    return renderStaffList(res.status(400), { form, error: err.message });
+  }
 }));
-router.post('/staff/:id/reset-mfa', requirePermission('manageStaff'), wrap(async (req, res, next) => {
-  const ok = await auth.resetMfa(req.params.id, req.staff.id);
-  if (!ok) return next();
-  res.redirect(303, `/admin/staff?reset=${encodeURIComponent(req.params.id)}`);
+
+router.post('/staff/:id/approve', manage, staffAction(async (req) => {
+  const role = req.body.role;
+  const p = await staffService.approve(req.params.id, { role, canSubmitField: checked(req.body.canSubmitField) }, req.staff.id);
+  return `Approved ${fullName(p)} as ${role}. They can sign in now and will set up sign-in codes the first time.`;
+}, toList));
+
+router.post('/staff/:id/decline', manage, staffAction(async (req) => {
+  const p = await staffService.decline(req.params.id, req.staff.id);
+  return `Declined the request from ${fullName(p)}.`;
+}, toList));
+
+router.post('/staff/:id/restore', manage, staffAction(async (req) => {
+  const p = await staffService.restore(req.params.id, { role: req.body.role, password: req.body.password }, req.staff.id);
+  return `Restored ${fullName(p)} as ${req.body.role}. Give them the temporary password in person.`;
+}, toList));
+
+router.get('/staff/:id', manage, wrap(async (req, res, next) => {
+  const person = await staffService.getStaff(req.params.id);
+  if (!person || person.state !== 'Active') return next();
+  res.render('admin/staff-edit', { title: fullName(person), person, form: person, roles: auth.ROLES, error: null, passwordMin: staffService.PASSWORD_MIN });
+}));
+
+router.post('/staff/:id', manage, wrap(async (req, res, next) => {
+  const person = await staffService.getStaff(req.params.id);
+  if (!person || person.state !== 'Active') return next();
+  const b = req.body;
+  const form = {
+    first: b.first, last: b.last, email: b.email, role: b.role, canSubmitField: checked(b.canSubmitField),
+    publicContact: checked(b.publicContact), publicTitle: b.publicTitle,
+  };
+  try {
+    const r = await staffService.update(person.id, form, req.staff.id);
+    flash(req, 'success', r.newRole !== r.role ? `Saved. ${form.first} is now ${/^[AE]/.test(r.newRole) ? 'an' : 'a'} ${r.newRole}; this applies on their next click.` : 'Saved.');
+    return res.redirect(303, toPerson(req));
+  } catch (err) {
+    if (!(err instanceof staffService.StaffError)) throw err;
+    return res.status(400).render('admin/staff-edit', { title: fullName(person), person, form, roles: auth.ROLES, error: err.message, passwordMin: staffService.PASSWORD_MIN });
+  }
+}));
+
+router.post('/staff/:id/password', manage, staffAction(async (req) => {
+  const p = await staffService.setPassword(req.params.id, req.body.password, req.staff.id);
+  return `New temporary password set for ${fullName(p)}. Give it to them in person (not by email).`;
+}, toPerson));
+
+router.post('/staff/:id/reset-mfa', manage, staffAction(async (req) => {
+  if (!(await auth.resetMfa(req.params.id, req.staff.id))) throw new staffService.StaffError('That account isn’t active.');
+  return 'Sign-in codes reset. They’ll scan a new QR code the next time they sign in.';
+}, toPerson));
+
+router.post('/staff/:id/remove', manage, wrap(async (req, res) => {
+  if (!checked(req.body.confirm)) {
+    flash(req, 'error', 'Tick the box to confirm you want to remove this person.');
+    return res.redirect(303, toPerson(req));
+  }
+  try {
+    const r = await staffService.remove(req.params.id, req.staff.id);
+    const kept = r.outcome === 'deactivated' ? ' Their past work stays credited to them, and you can restore them below.' : '';
+    const moved = r.unassigned ? ` ${r.unassigned} open inquir${r.unassigned === 1 ? 'y is' : 'ies are'} now Unassigned.` : '';
+    flash(req, 'success', `Removed ${fullName(r)}. They can’t sign in any more.${moved}${kept}`);
+    return res.redirect(303, toList());
+  } catch (err) {
+    if (!(err instanceof staffService.StaffError)) throw err;
+    flash(req, 'error', err.message);
+    return res.redirect(303, toPerson(req));
+  }
+}));
+
+// My account (every role): change your own password.
+router.get('/account', (req, res) => res.render('admin/account', { title: 'My account', error: null, passwordMin: staffService.PASSWORD_MIN }));
+router.post('/account/password', wrap(async (req, res) => {
+  const b = req.body;
+  try {
+    if (String(b.password || '') !== String(b.confirm || '')) throw new staffService.StaffError('The two new passwords don’t match.');
+    await staffService.changeOwnPassword(req.staff.id, b.current, b.password);
+  } catch (err) {
+    if (!(err instanceof staffService.StaffError)) throw err;
+    return res.status(400).render('admin/account', { title: 'My account', error: err.message, passwordMin: staffService.PASSWORD_MIN });
+  }
+  flash(req, 'success', 'Your password has been changed.');
+  res.redirect(303, '/admin/account');
 }));
 
 module.exports = router;

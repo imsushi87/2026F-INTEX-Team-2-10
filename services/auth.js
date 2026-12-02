@@ -21,7 +21,7 @@ const ROLES = ['Admin', 'Editor', 'Viewer'];
 
 /**
  * What each role may do (APP-07). Everyone signed in can view the portal.
- *   Admin  — everything, including CSV export and managing staff MFA
+ *   Admin  — everything, including CSV export and managing staff accounts
  *   Editor — reply/update inquiries, review field entries, edit and publish content
  *   Viewer — read-only
  */
@@ -46,13 +46,28 @@ async function findStaffById(id) {
   return staffQuery().where('s.staffid', Number(id) || 0).first(staffColumns);
 }
 
-/** Returns the staff row if the email + password are right and the account is active, else null. */
-async function verifyPassword(email, password) {
+/**
+ * Checks an email + password. Returns { user } for an active account, { pending: true }
+ * when the password is right but an admin hasn't approved the account yet (or it was
+ * switched off), and {} otherwise. Only someone who knows the password learns the
+ * account is waiting; everyone else gets the same generic result.
+ */
+async function checkPassword(email, password) {
   const user = await staffQuery().where('s.email', normaliseEmail(email)).first(staffColumns);
   const hash = user && /^\$2[aby]\$\d{2}\$.{53}$/.test(user.passwordhash) ? user.passwordhash : DUMMY_HASH;
   const ok = await bcrypt.compare(String(password || ''), hash);
-  return ok && user && user.active && hash !== DUMMY_HASH ? user : null;
+  if (!ok || !user || hash === DUMMY_HASH) return {};
+  return user.active ? { user } : { pending: true, neverSignedIn: !user.lastlogin };
 }
+
+/** Returns the staff row if the email + password are right and the account is active, else null. */
+async function verifyPassword(email, password) {
+  return (await checkPassword(email, password)).user || null;
+}
+
+const NOT_ACTIVE = (r) => (r.neverSignedIn
+  ? 'Your account is waiting for an SR&C admin to approve it. You’ll be able to sign in once they do.'
+  : 'Your account is switched off. Ask an SR&C admin if you need access again.');
 
 /** The small, non-secret part of a staff row that goes into the session. */
 const sessionUser = (u) => ({
@@ -83,21 +98,15 @@ async function enableMfa(staffId, secret) {
 /** Admin action for a lost/replaced phone: the person sets MFA up again at their next sign-in. */
 async function resetMfa(staffId, byStaffId) {
   return db.transaction(async (trx) => {
-    const n = await trx('staffuser').where('staffid', Number(staffId) || 0).update({ mfaenabled: false, mfasecret: null });
+    const n = await trx('staffuser').where({ staffid: Number(staffId) || 0, active: true }).update({ mfaenabled: false, mfasecret: null });
     if (n) await audit(byStaffId, 'Update', 'STAFFUSER', `${staffId} MFA reset`, trx);
     return n > 0;
   });
 }
 
-/** Staff list for the admin Staff page (no hashes or secrets). */
-async function listStaff() {
-  return staffQuery().orderBy(['r.roleid', 's.stafffirst'])
-    .select('s.staffid as id', 's.email', 's.stafffirst as first', 's.stafflast as last', 'r.role', 's.active', 's.mfaenabled', 's.lastlogin');
-}
-
 const hashPassword = (password) => bcrypt.hash(String(password), BCRYPT_COST);
 
 module.exports = {
-  ROLES, PERMISSIONS, can, normaliseEmail, findStaffById, verifyPassword, sessionUser,
-  audit, recordLogin, enableMfa, resetMfa, listStaff, hashPassword,
+  ROLES, PERMISSIONS, can, normaliseEmail, findStaffById, checkPassword, verifyPassword, NOT_ACTIVE, sessionUser,
+  audit, recordLogin, enableMfa, resetMfa, hashPassword,
 };

@@ -1,0 +1,47 @@
+<%# admin/request-access.ejs: new staff ask for an account. It stays switched off until
+    an Admin approves it on the Staff page. Same "thanks" message whether or not the
+    email already has an account. Hidden "website" field catches bots (honeypot). %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Request staff access | SR&amp;C</title>
+  <%- include('../partials/brand-head') %>
+</head>
+<body>
+  <main class="login-page" id="main">
+    <div class="login-card">
+      <a class="brand login-logo" href="/" aria-label="SR&amp;C public site">
+        <img class="logo-for-light" src="/img/brand/logo-full-light.webp" alt="" width="124" height="140">
+        <img class="logo-for-dark" src="/img/brand/logo-full-dark.webp" alt="" width="124" height="140" loading="lazy">
+      </a>
+      <h1>Request staff access</h1>
+
+      <% if (done) { %>
+        <div class="alert alert-success" role="status">Thanks. An SR&amp;C admin will review your request. Once they approve it, sign in with your email and the password you chose.</div>
+        <p class="login-foot"><a href="/admin/login">Go to sign in</a></p>
+      <% } else { %>
+        <p>For SR&amp;C staff and volunteers. An admin approves each request and decides what you can do.</p>
+        <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+        <form method="post" action="/admin/request-access" class="stack-form">
+          <div class="field"><label for="first">First name</label><input id="first" name="first" maxlength="50" autocomplete="given-name" value="<%= form.first || '' %>" required></div>
+          <div class="field"><label for="last">Last name</label><input id="last" name="last" maxlength="50" autocomplete="family-name" value="<%= form.last || '' %>" required></div>
+          <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="username" value="<%= form.email || '' %>" required></div>
+          <div class="field">
+            <label for="password">Choose a password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required aria-describedby="pw-help">
+            <p class="note" id="pw-help">At least <%= passwordMin %> characters. A short sentence works well.</p>
+          </div>
+          <div class="field"><label for="confirm">Password again</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required></div>
+          <div class="hp-field" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+          <button class="btn btn-dark btn-lg" type="submit">Send request</button>
+        </form>
+        <p class="login-foot">Already have an account? <a href="/admin/login">Sign in</a></p>
+      <% } %>
+      <p class="login-foot"><a href="/">&larr; Back to the public site</a></p>
+    </div>
+  </main>
+</body>
+</html>

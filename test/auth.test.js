@@ -50,8 +50,8 @@ function client() {
 }
 
 /** Full sign-in: password, then MFA setup (first time) or code. Returns the final response. */
-async function signIn(c, email, next) {
-  const step1 = await c.post('/admin/login', { email, password: PASSWORD, ...(next ? { next } : {}) });
+async function signIn(c, email, next, password = PASSWORD) {
+  const step1 = await c.post('/admin/login', { email, password, ...(next ? { next } : {}) });
   assert.equal(step1.status, 303, `password step for ${email}`);
   if (step1.location === '/admin/login/setup') {
     const page = await c.get('/admin/login/setup');
@@ -63,13 +63,26 @@ async function signIn(c, email, next) {
   return c.post('/admin/login/verify', { code: totp.codeAt(mfasecret, Math.floor(Date.now() / 30000)) });
 }
 
+// Accounts the staff-management tests create; removed again afterwards.
+const TEST_EMAIL = /^test\.staff\.\d+\.[a-z]+@example\.org$/;
+async function removeTestAccounts() {
+  const ids = (await db('staffuser').where('email', 'like', 'test.staff.%@example.org').select('staffid', 'email'))
+    .filter((r) => TEST_EMAIL.test(r.email)).map((r) => r.staffid);
+  if (!ids.length) return;
+  await db('auditlog').whereIn('staffid', ids).del();
+  await db('inquiry').whereIn('ownerstaffid', ids).update({ ownerstaffid: null });
+  await db('staffuser').whereIn('staffid', ids).del();
+}
+
 test.before(async () => {
   assert.ok(PASSWORD, 'Set DEMO_STAFF_PASSWORD in .env and run `npm run seed:staff` first.');
+  await removeTestAccounts();
   await db('staffuser').update({ mfaenabled: false, mfasecret: null, active: true });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(async () => {
+  await removeTestAccounts();
   await db('staffuser').update({ mfaenabled: false, mfasecret: null, active: true }); // leave accounts ready for manual sign-in
   await new Promise((resolve) => server.close(resolve));
   await db.destroy();
@@ -130,7 +143,7 @@ test('password alone does not sign you in; MFA setup then grants a session', asy
 
   const dash = await c.get('/admin');
   assert.equal(dash.status, 200);
-  assert.ok(dash.text.includes('Grace Tuhaika (Admin)'));
+  assert.match(dash.text, /Grace Tuhaika<\/a> \(Admin\)/);
   const row = await db('staffuser').where('email', ADMIN).first('mfaenabled', 'lastlogin');
   assert.equal(row.mfaenabled, true);
   assert.ok(Date.now() - new Date(row.lastlogin) < 60000, 'LastLogin updated');
@@ -221,9 +234,10 @@ test('deactivating an account signs that person out on their next request', asyn
   await signIn(c, EDITOR);
   await db('staffuser').where('email', EDITOR).update({ active: false });
   assert.equal((await c.get('/admin')).status, 303);
+  assert.equal((await client().post('/admin/login', { email: EDITOR, password: 'wrong-password' })).status, 401, 'wrong password: generic error');
   const r = await client().post('/admin/login', { email: EDITOR, password: PASSWORD });
-  assert.equal(r.status, 401, 'inactive accounts get the same generic error');
-  assert.ok(r.text.includes(GENERIC));
+  assert.equal(r.status, 403, 'only someone with the right password learns the account is switched off');
+  assert.ok(r.text.includes('switched off'));
   await db('staffuser').where('email', EDITOR).update({ active: true });
 });
 
@@ -283,4 +297,175 @@ test('staff without CanSubmitFieldEntries cannot use the field app', async () =>
   const r = await fieldLogin(client(), EDITOR, nowCode(mfasecret));
   assert.equal(r.status, 403);
   assert.equal((await c.get('/api/field/me')).status, 403, 'portal session alone does not unlock field sync');
+});
+
+// ---- Staff management (Admin) ---------------------------------------------------
+const NEW_PASSWORD = 'a long test passphrase 42';
+const testEmail = (tag) => `test.staff.${Date.now()}.${tag}@example.org`;
+const staffRow = (email) => db('staffuser as s').join('staffrole as r', 'r.roleid', 's.roleid').where('s.email', email)
+  .first('s.staffid as id', 's.active', 'r.role', 's.cansubmitfieldentries', 's.passwordhash');
+const lastAudit = (action) => db('auditlog').where('auditaction', action).orderBy('auditlogid', 'desc').first();
+
+test('new staff request access; an Admin approves them and picks the role', async () => {
+  const email = testEmail('request');
+  const form = { first: 'Tess', last: 'Request', email, password: NEW_PASSWORD, confirm: NEW_PASSWORD };
+  assert.equal((await client().get('/admin/request-access')).status, 200);
+  assert.equal((await client().post('/admin/request-access', { ...form, confirm: 'different passphrase 42' })).status, 400, 'passwords must match');
+  const sent = await client().post('/admin/request-access', form);
+  assert.equal(sent.status, 200);
+  assert.ok(sent.text.includes('An SR&amp;C admin will review your request'));
+  const again = await client().post('/admin/request-access', { ...form, first: 'Someone', last: 'Else' });
+  assert.ok(again.text.includes('will review your request'), 'same reply for an email that already exists');
+  assert.equal((await db('staffuser').where('email', email).count({ n: '*' }).first()).n, '1', 'no duplicate account');
+  const pending = await staffRow(email);
+  assert.equal(pending.active, false);
+  assert.equal(pending.role, 'Viewer', 'requests start with the least access');
+
+  const waiting = await client().post('/admin/login', { email, password: NEW_PASSWORD });
+  assert.equal(waiting.status, 403);
+  assert.ok(waiting.text.includes('waiting for an SR&amp;C admin to approve'));
+  const strangers = await client().post('/admin/login', { email, password: 'wrong-password' });
+  assert.ok(strangers.text.includes(GENERIC), 'a wrong password never reveals the request exists');
+
+  const admin = client();
+  await signIn(admin, ADMIN);
+  const page = await admin.get('/admin/staff');
+  assert.ok(page.text.includes('Waiting for approval'));
+  assert.match(page.text, /class="nav-count">\d+/, 'badge on the Staff tab');
+  const ok = await admin.post(`/admin/staff/${pending.id}/approve`, { role: 'Editor', canSubmitField: 'on' });
+  assert.equal(ok.location, '/admin/staff');
+  assert.ok((await admin.get('/admin/staff')).text.includes('Approved Tess Request as Editor'), 'confirmation shown once');
+  const approved = await staffRow(email);
+  assert.equal(approved.active, true);
+  assert.equal(approved.role, 'Editor');
+  assert.equal(approved.cansubmitfieldentries, true);
+  assert.equal((await lastAudit('Approve')).auditrecord, `${pending.id} ${email} as Editor`);
+
+  const person = client();
+  assert.equal((await signIn(person, email, null, NEW_PASSWORD)).location, '/admin', 'approved person signs in with MFA');
+  assert.match((await person.get('/admin')).text, /Tess Request<\/a> \(Editor\)/);
+});
+
+test('Admin can decline a request (deleted and audited); the honeypot catches bots', async () => {
+  const email = testEmail('decline');
+  await client().post('/admin/request-access', { first: 'Dee', last: 'Cline', email, password: NEW_PASSWORD, confirm: NEW_PASSWORD });
+  const bot = testEmail('bot');
+  await client().post('/admin/request-access', { first: 'Bot', last: 'Bot', email: bot, password: NEW_PASSWORD, confirm: NEW_PASSWORD, website: 'http://spam.example' });
+  assert.equal(await staffRow(bot), undefined, 'honeypot submissions are dropped');
+
+  const { id } = await staffRow(email);
+  const admin = client();
+  await signIn(admin, ADMIN);
+  assert.equal((await admin.post(`/admin/staff/${id}/decline`)).location, '/admin/staff');
+  assert.equal(await staffRow(email), undefined);
+  assert.equal((await lastAudit('Reject')).auditrecord, `${id} ${email} request declined`);
+});
+
+test('Admin changes roles (applies on the next click) but never their own', async () => {
+  const admin = client();
+  await signIn(admin, ADMIN);
+  const email = testEmail('role');
+  const created = await admin.post('/admin/staff', { first: 'Rho', last: 'Lechange', email, role: 'Editor', password: NEW_PASSWORD });
+  assert.equal(created.status, 303);
+  const { id } = await staffRow(email);
+  assert.equal(created.location, `/admin/staff/${id}`);
+  assert.equal((await lastAudit('Create')).auditrecord, `${id} ${email} as Editor`);
+  const manage = await admin.get(`/admin/staff/${id}`);
+  assert.equal(manage.status, 200);
+  assert.ok(manage.text.includes('can now sign in') && manage.text.includes('Remove access'));
+  assert.ok(!(await admin.get(`/admin/staff/${(await staffRow(ADMIN)).id}`)).text.includes('Remove access'), 'no remove button on your own page');
+
+  const person = client();
+  await signIn(person, email, null, NEW_PASSWORD);
+  assert.equal((await person.post('/admin/inquiries/1', { status: 'Contacted', owner: 'Unassigned' })).status, 303, 'Editor can work the CRM');
+
+  const base = { first: 'Rho', last: 'Lechange', email };
+  assert.equal((await admin.post(`/admin/staff/${id}`, { ...base, role: 'Viewer' })).status, 303);
+  assert.equal((await staffRow(email)).role, 'Viewer');
+  assert.equal((await person.post('/admin/inquiries/1', { status: 'Contacted', owner: 'Unassigned' })).status, 403, 'demoted straight away');
+  assert.equal((await lastAudit('Update')).auditrecord, `${id} role Editor to Viewer`);
+  assert.equal((await admin.post(`/admin/staff/${id}`, { ...base, role: 'Boss' })).status, 400, 'only the three roles');
+
+  const grace = await staffRow(ADMIN);
+  const self = await admin.post(`/admin/staff/${grace.id}`, { first: 'Grace', last: 'Tuhaika', email: ADMIN, role: 'Viewer' });
+  assert.equal(self.status, 400);
+  assert.ok(self.text.includes('can’t change your own role'));
+  assert.equal((await staffRow(ADMIN)).role, 'Admin');
+  const dup = await admin.post(`/admin/staff/${id}`, { ...base, email: EDITOR, role: 'Viewer' });
+  assert.equal(dup.status, 400, 'emails stay unique');
+
+  // Only Admins manage staff.
+  for (const who of [EDITOR, VIEWER]) {
+    const c = client();
+    await signIn(c, who);
+    assert.equal((await c.get(`/admin/staff/${id}`)).status, 403);
+    assert.equal((await c.post(`/admin/staff/${id}`, { ...base, role: 'Admin' })).status, 403);
+    assert.equal((await c.post(`/admin/staff/${id}/remove`, { confirm: 'on' })).status, 403);
+  }
+  assert.equal((await staffRow(email)).role, 'Viewer');
+});
+
+test('removing someone signs them out; history is kept and they can be restored', async () => {
+  const admin = client();
+  await signIn(admin, ADMIN);
+  const email = testEmail('remove');
+  await admin.post('/admin/staff', { first: 'Remy', last: 'Moved', email, role: 'Editor', password: NEW_PASSWORD });
+  const { id } = await staffRow(email);
+  const person = client();
+  await signIn(person, email, null, NEW_PASSWORD); // a Login audit row now points to them
+  await db('inquiry').where('inquiryid', 1).update({ ownerstaffid: id });
+
+  assert.equal((await admin.post(`/admin/staff/${id}/remove`, {})).location, `/admin/staff/${id}`, 'needs the confirm box');
+  assert.equal((await staffRow(email)).active, true);
+  const grace = await staffRow(ADMIN);
+  await admin.post(`/admin/staff/${grace.id}/remove`, { confirm: 'on' });
+  assert.equal((await staffRow(ADMIN)).active, true, 'cannot remove yourself');
+
+  assert.equal((await admin.post(`/admin/staff/${id}/remove`, { confirm: 'on' })).location, '/admin/staff');
+  const removed = await staffRow(email);
+  assert.equal(removed.active, false, 'kept (they have history) but switched off');
+  assert.ok(!/^\$2/.test(removed.passwordhash), 'password cleared');
+  assert.equal((await db('inquiry').where('inquiryid', 1).first('ownerstaffid')).ownerstaffid, null, 'their open inquiry is unassigned');
+  assert.match((await lastAudit('Delete')).auditrecord, new RegExp(`^${id} .+ deactivated, 1 inquiries unassigned$`));
+  assert.equal((await person.get('/admin')).status, 303, 'signed out on their next click');
+  const retry = await client().post('/admin/login', { email, password: NEW_PASSWORD });
+  assert.equal(retry.status, 401);
+  assert.ok(retry.text.includes(GENERIC));
+  const list = await admin.get('/admin/staff');
+  assert.ok(list.text.includes('Removed accounts (') && list.text.includes('Remy'));
+  assert.ok(!/Waiting for approval[\s\S]*Remy[\s\S]*Staff \(/.test(list.text), 'removed people are not shown as requests');
+
+  const restorePw = 'restored passphrase 2026';
+  await admin.post(`/admin/staff/${id}/restore`, { role: 'Viewer', password: restorePw });
+  assert.equal((await staffRow(email)).active, true);
+  assert.equal((await signIn(client(), email, null, restorePw)).location, '/admin', 'can sign in again (and sets up MFA afresh)');
+
+  // Someone with no history is deleted outright.
+  const fresh = testEmail('fresh');
+  await admin.post('/admin/staff', { first: 'Fresh', last: 'Start', email: fresh, role: 'Viewer', password: NEW_PASSWORD });
+  await admin.post(`/admin/staff/${(await staffRow(fresh)).id}/remove`, { confirm: 'on' });
+  assert.equal(await staffRow(fresh), undefined);
+});
+
+test('passwords: Admin sets a temporary one; anyone can change their own', async () => {
+  const admin = client();
+  await signIn(admin, ADMIN);
+  const email = testEmail('password');
+  await admin.post('/admin/staff', { first: 'Pat', last: 'Word', email, role: 'Viewer', password: NEW_PASSWORD });
+  const { id } = await staffRow(email);
+  const short = await admin.post('/admin/staff', { first: 'Too', last: 'Short', email: testEmail('short'), role: 'Viewer', password: 'short' });
+  assert.equal(short.status, 400);
+  assert.ok(short.text.includes('at least 12 characters'));
+
+  const temp = 'temporary passphrase 77';
+  await admin.post(`/admin/staff/${id}/password`, { password: temp });
+  assert.equal((await client().post('/admin/login', { email, password: NEW_PASSWORD })).status, 401, 'old password stops working');
+  const person = client();
+  await signIn(person, email, null, temp);
+
+  assert.equal((await person.get('/admin/account')).status, 200);
+  const bad = await person.post('/admin/account/password', { current: 'nope nope nope', password: 'my own passphrase 99', confirm: 'my own passphrase 99' });
+  assert.equal(bad.status, 400);
+  assert.equal((await person.post('/admin/account/password', { current: temp, password: 'my own passphrase 99', confirm: 'my own passphrase 99' })).location, '/admin/account');
+  assert.equal((await client().post('/admin/login', { email, password: 'my own passphrase 99' })).status, 303);
 });

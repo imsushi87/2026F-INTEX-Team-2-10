@@ -9,6 +9,7 @@
  *   GET  /admin/login/setup    first sign-in (or after an admin reset): scan QR, confirm a code
  *   POST /admin/login/setup    save MFA secret -> signed in
  *   POST /admin/logout         end the session
+ *   GET/POST /admin/request-access   new staff ask for an account (an Admin approves it)
  *
  * Between steps the session only holds `pending` (who passed the password, for 10
  * minutes). Staff pages need `staff`, which is set only after the code is checked.
@@ -20,6 +21,7 @@ const express = require('express');
 const QRCode = require('qrcode');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const auth = require('../services/auth');
+const staffService = require('../services/staff');
 const totp = require('../services/totp');
 const { safeNext } = require('../middleware/auth');
 
@@ -100,7 +102,9 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   const next = safeNext(req.body.next);
   if (!email || !password) return render(res.status(400), { error: BAD_LOGIN, email, next: req.body.next || '' });
 
-  const user = await auth.verifyPassword(email, password);
+  const result = await auth.checkPassword(email, password);
+  if (result.pending) return render(res.status(403), { error: auth.NOT_ACTIVE(result), email });
+  const { user } = result;
   if (!user) return render(res.status(401), { error: BAD_LOGIN, email, next: req.body.next || '' });
 
   await regenerate(req);
@@ -160,6 +164,43 @@ router.post('/login/setup', codeLimiter, wrap(async (req, res) => {
   await renderSetup(req, res, user, BAD_CODE);
 }));
 
+// ---- Request access ------------------------------------------------------------
+// New staff ask for an account here. It's saved switched off until an Admin approves
+// it on the Staff page (and picks the role). Same reply whether or not the email
+// already has an account, so this form can't be used to find staff emails.
+const requestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  handler: (req, res) => renderRequest(res.status(429), { error: 'Too many requests from this network. Please try again in an hour.' }),
+});
+const renderRequest = (res, locals) => res.render('admin/request-access', {
+  title: 'Request staff access', error: null, done: false, form: {}, passwordMin: staffService.PASSWORD_MIN, ...locals,
+});
+
+router.get('/request-access', (req, res) => {
+  if (req.session.staff) return res.redirect(303, '/admin');
+  renderRequest(res, {});
+});
+
+router.post('/request-access', requestLimiter, wrap(async (req, res) => {
+  const b = req.body || {};
+  const form = { first: b.first, last: b.last, email: b.email };
+  if (b.website) return renderRequest(res, { done: true }); // honeypot: people never see this field, bots fill it
+  if (String(b.password || '') !== String(b.confirm || '')) {
+    return renderRequest(res.status(400), { form, error: 'The two passwords don’t match.' });
+  }
+  try {
+    await staffService.requestAccess({ ...form, password: b.password });
+  } catch (err) {
+    if (err instanceof staffService.StaffError) return renderRequest(res.status(400), { form, error: err.message });
+    throw err;
+  }
+  renderRequest(res, { done: true });
+}));
+
 // ---- Sign out ----------------------------------------------------------------
 // POST only, so a link or image on another site can't sign staff out.
 router.post('/logout', (req, res, next) => {
@@ -182,7 +223,9 @@ const FIELD_SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
 fieldApi.post('/login', express.json({ limit: '2kb' }), loginLimiter, wrap(async (req, res) => {
   const b = req.body || {};
-  const user = await auth.verifyPassword(b.email, b.password);
+  const result = await auth.checkPassword(b.email, b.password);
+  if (result.pending) return res.status(403).json({ error: auth.NOT_ACTIVE(result) });
+  const { user } = result;
   if (!user) return res.status(401).json({ error: BAD_LOGIN });
   if (!user.cansubmitfieldentries) return res.status(403).json({ error: 'Your account can’t submit field entries. Ask an SR&C admin.' });
   if (!user.mfaenabled) {

@@ -28,13 +28,32 @@ Authenticator, Authy...) and enter the 6-digit code. After that, every sign-in a
 
 | Role | Email | Can do |
 |---|---|---|
-| Admin | `gtuhaika@srca.org` | Everything, plus CSV export and the Staff page (reset someone's sign-in codes) |
+| Admin | `gtuhaika@srca.org` | Everything, plus CSV export and the Staff page (accounts, roles, approvals) |
 | Editor | `ecarter@srca.org`, `dfiu@srca.org` | Update inquiries, review field entries, edit and publish content |
 | Viewer | `rkwaiga@srca.org`, `psade@srca.org` | Read-only |
 
 The field app (`/field`) uses the same accounts but only for staff with `CanSubmitFieldEntries`
 (Grace, Ruth, Peter). Set up the code at `/admin/login` once, then sign in on the phone with email,
-password and code. Lost phone: an Admin uses **Staff > Reset sign-in codes**.
+password and code. Lost phone: an Admin uses **Staff > Manage > Reset sign-in codes**.
+
+### Managing staff (Admins, no developer needed)
+
+- **New people** click *Request access* on the sign-in page. The account stays switched off until an
+  Admin approves it on **Staff** (the tab shows how many are waiting) and picks the role, or declines it.
+- **Add someone directly:** Staff > *Add a staff member*, with a temporary password given in person.
+- **Change a role, name, email, field app access or public contact listing:** Staff > *Manage*.
+  Role changes apply on the person's next click. You can't change your own role or remove yourself,
+  and there is always at least one active Admin.
+- **Forgotten password:** Staff > Manage > *Forgotten password*. Anyone can change their own password
+  by clicking their name (top right).
+- **Remove:** Staff > Manage > *Remove access*. They're signed out at once and their open inquiries
+  become Unassigned. People with history (notes, reviews, sign-ins) are kept but switched off so
+  records still say who did what, and can be restored; everyone else is deleted.
+- Every one of these actions is written to AUDITLOG.
+
+How the state is stored (no extra columns, per the database context document): *Active* is
+`Active = TRUE`; *waiting for approval* is `Active = FALSE` with a real password hash and no
+`LastLogin`; *removed* accounts have their password hash and MFA secret cleared.
 
 Rerunning `srca_populate.sql` resets your local data to the sample rows. If someone changes the
 database design, they update both SQL files in `database/` in the same pull request and everyone reruns them.
@@ -51,7 +70,8 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 4 | Impact Map | `/impact-map` | Leaflet + OpenStreetMap (external API), pillar filters, detail panel, plain list fallback |
 | 5 | Get Involved / Contact | `/get-involved` | Donate / University / Business paths, inquiry form with conditional fields, named contact |
 | 6 | Privacy Policy | `/privacy` | Plain-language policy with on-page contents |
-| 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in) |
+| 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in). *Request access* at `/admin/request-access` |
+| – | Staff (Admin) | `/admin/staff` | Approve/decline requests, add staff, change roles, reset passwords and codes, remove/restore. My account: `/admin/account` |
 | 8 | Dashboard | `/admin` | 4 coloured KPI tiles, "Needs a reply" card (5+ business days), recent inquiries, quick actions |
 | 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/owner filters, CSV export |
 | 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
@@ -139,6 +159,7 @@ the Beanstalk instances' security group.
 | External API (IS 403): Leaflet + OpenStreetMap on the Impact Map | Complete |
 | Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete |
 | Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins and exports, `npm test` |
+| Staff management | Complete: request access + Admin approval, add/edit/remove/restore staff, role changes, password resets, all audited |
 | Impact Map shows approved field entries | Not complete (sample locations) |
 | Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete (front end + sync API + real sign-in; entries still in memory, DB to connect) |
 

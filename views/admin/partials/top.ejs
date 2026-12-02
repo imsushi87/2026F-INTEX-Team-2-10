@@ -7,7 +7,7 @@
     { href: '/admin/field-entries', label: 'Field entries' },
     { href: '/admin/content', label: 'Content' },
   ];
-  if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff' });
+  if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff', count: pendingStaff });
   const current = (href) => href === '/admin' ? adminPath === '/' : adminPath.startsWith(href.replace('/admin', ''));
 %>
 <!DOCTYPE html>
@@ -33,12 +33,12 @@
         <nav class="admin-nav" aria-label="Admin">
           <ul>
             <% nav.forEach((n) => { %>
-              <li><a href="<%= n.href %>"<% if (current(n.href)) { %> aria-current="page"<% } %>><%= n.label %></a></li>
+              <li><a href="<%= n.href %>"<% if (current(n.href)) { %> aria-current="page"<% } %>><%= n.label %><% if (n.count) { %> <span class="nav-count"><%= n.count %><span class="visually-hidden"> waiting for approval</span></span><% } %></a></li>
             <% }) %>
           </ul>
         </nav>
         <div class="admin-user">
-          <%= staffUser.name %> (<%= staffUser.role %>) · <a href="/">Public site</a> ·
+          <a href="/admin/account"<% if (adminPath === '/account') { %> aria-current="page"<% } %>><%= staffUser.name %></a> (<%= staffUser.role %>) · <a href="/">Public site</a> ·
           <form method="post" action="/admin/logout"><button class="link-button" type="submit">Sign out</button></form>
         </div>
         <%- include('../../partials/theme-toggle') %>
@@ -54,3 +54,4 @@
         </div>
         <% if (typeof actions !== 'undefined') { %><div class="button-row"><%- actions %></div><% } %>
       </div>
+      <% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'error' : 'success' %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>"><%= flash.text %></div><% } %>
