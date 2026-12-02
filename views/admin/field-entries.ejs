@@ -1,0 +1,66 @@
+<%# admin/field-entries.ejs: Field Entry Review (wireframe screen 11). Tabs by status, a table,
+    and a detail panel for the selected row with consent check and Approve / Reject. %>
+<%- include('partials/top', { title: 'Field entry review', subtitle: 'Only approved entries appear in public results and on the Impact Map.' }) %>
+
+<nav class="tabs" aria-label="Entry status">
+  <% options.reviewStatuses.forEach((s) => { %>
+    <a href="/admin/field-entries?tab=<%= s %>"<% if (tab === s) { %> aria-current="page"<% } %>><%= s.charAt(0).toUpperCase() + s.slice(1) %> (<%= counts[s] %>)</a>
+  <% }) %>
+</nav>
+
+<div class="two-col">
+  <section class="panel" aria-label="<%= tab %> entries">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Field worker</th><th scope="col">Project</th><th scope="col">Type</th><th scope="col">Consent</th></tr></thead>
+        <tbody>
+          <% if (!rows.length) { %><tr><td colspan="5">No <%= tab %> entries.</td></tr><% } %>
+          <% rows.forEach((e) => { %>
+            <tr class="<%= selected && selected.id === e.id ? 'is-selected' : '' %>">
+              <td><a href="/admin/field-entries?tab=<%= tab %>&id=<%= e.id %>"<% if (selected && selected.id === e.id) { %> aria-current="true"<% } %>><%= fmtDate(e.date) %></a></td>
+              <td><%= e.worker %></td><td><%= e.project %> <span class="badge">Sample</span></td><td><%= e.type %></td>
+              <td><%= e.photo ? (e.consent.recorded ? 'Recorded' : 'Missing') : 'No photo' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <% if (selected) { %>
+  <section class="panel" aria-labelledby="entry-title">
+    <div class="panel-head">
+      <h2 id="entry-title"><%= selected.project %></h2>
+      <span class="badge badge-<%= selected.status %>"><%= selected.status %></span>
+    </div>
+    <% if (selected.photo) { %><img class="entry-photo" src="<%= selected.photo %>" alt="Photo attached to this field entry" loading="lazy"><% } %>
+    <dl class="detail-list">
+      <dt>Pillar</dt><dd><%= pillarName(selected.pillar) %></dd>
+      <dt>Entry type</dt><dd><%= selected.type %></dd>
+      <dt>Recorded by</dt><dd><%= selected.worker %>, <%= fmtDate(selected.date) %></dd>
+      <dt>Location</dt><dd><%= selected.location %></dd>
+      <% Object.entries(selected.metrics).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
+      <dt>Consent</dt>
+      <dd><% if (!selected.photo) { %>No photo or story to consent to<% } else if (selected.consent.recorded) { %><span class="consent-ok">✓ Given by <%= selected.consent.by %> on <%= fmtDate(selected.consent.at) %></span><% } else { %><span class="consent-missing">✗ Missing: photo can’t be published</span><% } %></dd>
+      <% if (selected.reason) { %><dt>Reject reason</dt><dd><%= selected.reason %></dd><% } %>
+      <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %></dd><% } %>
+    </dl>
+    <div class="message-box"><%= selected.note %></div>
+
+    <% if (selected.status === 'pending') { %>
+      <form method="post" action="/admin/field-entries/<%= selected.id %>" class="review-actions">
+        <div class="field">
+          <label for="reason">Reason, if rejecting <span class="optional">(shown to the field worker)</span></label>
+          <input id="reason" name="reason" placeholder="e.g. Duplicate entry, photo missing consent">
+        </div>
+        <div class="button-row">
+          <button class="btn btn-dark" name="decision" value="approved">Approve</button>
+          <button class="btn btn-danger" name="decision" value="rejected">Reject</button>
+        </div>
+      </form>
+    <% } %>
+  </section>
+  <% } %>
+</div>
+
+<%- include('partials/bottom') %>

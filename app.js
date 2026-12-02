@@ -1,0 +1,82 @@
+/**
+ * app.js — entry point for the SRCA web app.
+ *
+ * Decisions:
+ * - Express + EJS (server-rendered HTML). Pages arrive fully rendered, which
+ *   keeps first loads small and readable on slow 3G in the Solomon Islands,
+ *   and works with no client-side framework to download.
+ * - Routes live in /routes, page content in /data, templates in /views,
+ *   static assets in /public. Admin, auth and field-app routers will be
+ *   mounted here the same way as the public router.
+ */
+const path = require('path');
+const express = require('express');
+const compression = require('compression');
+
+const publicRoutes = require('./routes/public');
+const adminRoutes = require('./routes/admin');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// --- View engine ----------------------------------------------------------
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// Organisation facts and pillars are available to every template (incl. 404s).
+app.locals.site = require('./data/site');
+app.locals.pillars = require('./data/pillars');
+
+// --- Middleware -----------------------------------------------------------
+// Gzip every response: cuts HTML/CSS/JS by about 70%, which matters most
+// on slow, expensive mobile data in the Solomon Islands.
+app.use(compression());
+
+// Static files get a 7-day cache in production so repeat visits on costly
+// mobile data don't re-download CSS, JS and images.
+app.use(
+  express.static(path.join(__dirname, 'public'), {
+    maxAge: process.env.NODE_ENV === 'production' ? '7d' : 0,
+  })
+);
+// Parse form posts (used by the inquiry form in WEB-09).
+app.use(express.urlencoded({ extended: false }));
+
+// Values every template can use (site name, current path for nav highlighting,
+// and whether the visitor has already answered the cookie banner).
+app.use((req, res, next) => {
+  // Tiny cookie parser: we only read one cookie, so no extra dependency.
+  const match = /(?:^|;\s*)srca_cookie_consent=([^;]+)/.exec(req.headers.cookie || '');
+  res.locals.cookieConsent = match ? decodeURIComponent(match[1]) : null;
+  res.locals.siteName = 'Solomon Rise & Care Association';
+  res.locals.shortName = 'SRCA';
+  res.locals.currentPath = req.path;
+  res.locals.year = new Date().getFullYear();
+  next();
+});
+
+// --- Routes ---------------------------------------------------------------
+app.use('/admin', adminRoutes);
+app.use('/', publicRoutes);
+// Later: app.use('/field', fieldRoutes);  (offline field app, FIELD-xx cards)
+
+// --- 404 and error handlers (must be last) -------------------------------
+app.use((req, res) => {
+  res.status(404).render('404', { title: 'Page not found' });
+});
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).render('404', {
+    title: 'Something went wrong',
+    message: 'Sorry, something went wrong on our end. Please try again shortly.',
+  });
+});
+
+// Only listen when run directly, so tests can import the app without a port.
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`SRCA site running at http://localhost:${PORT}`));
+}
+
+module.exports = app;

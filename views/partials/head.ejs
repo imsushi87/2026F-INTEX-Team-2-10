@@ -1,0 +1,21 @@
+<%# partials/head.ejs: opening HTML, shared <head>, skip link and site header.
+    Pass `title`, optional `description`, and optional `extraHead` (raw HTML, e.g. the map stylesheet). %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> | <%= siteName %></title>
+  <meta name="description" content="<%= typeof description !== 'undefined' ? description : site.mission %>">
+  <meta name="theme-color" content="#10295c">
+  <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <%# Tiny inline script so CSS knows JS is on before first paint (prevents the mobile menu flashing open). %>
+  <script>document.documentElement.classList.add("js")</script>
+  <% if (typeof extraHead !== 'undefined') { %><%- extraHead %><% } %>
+</head>
+<body>
+  <%# Skip link lets keyboard and screen-reader users jump past the nav (WCAG 2.4.1). %>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <%- include('header') %>
+  <main id="main" tabindex="-1">

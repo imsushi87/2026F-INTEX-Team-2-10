@@ -1,0 +1,66 @@
+<%# admin/inquiry.ejs: Inquiry Details (wireframe screen 10). Contact info + message on the left;
+    status, owner and notes (one form, one Save) on the right; history timeline below. %>
+<%- include('partials/top', { title: inquiry.name, subtitle: typeLabel(inquiry.type) + ' · received ' + fmtDate(inquiry.createdAt),
+  actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries">&larr; All inquiries</a>' }) %>
+
+<% if (saved) { %><div class="alert alert-success" role="status">Changes saved.</div><% } %>
+
+<div class="two-col">
+  <section class="panel" aria-labelledby="contact-title">
+    <div class="panel-head">
+      <h2 id="contact-title">Contact details</h2>
+      <span class="badge badge-<%= inquiry.status.toLowerCase().replace(/[^a-z]+/g, '-') %>"><%= inquiry.status %></span>
+    </div>
+    <dl class="detail-list">
+      <dt>Email</dt><dd><a href="mailto:<%= inquiry.email %>"><%= inquiry.email %></a></dd>
+      <dt>Phone</dt><dd><%= inquiry.phone || '—' %></dd>
+      <dt>Organization</dt><dd><%= inquiry.organization || 'Individual' %></dd>
+      <% if (inquiry.university) { %><dt>University</dt><dd><%= inquiry.university %></dd><% } %>
+      <dt>Country</dt><dd><%= inquiry.country %></dd>
+      <dt>Interests</dt><dd><%= (inquiry.pillars || []).map(pillarName).join(', ') || '—' %></dd>
+      <dt>Can help with</dt><dd><%= (inquiry.support || []).map((s) => (options.supportTypes.find((x) => x.value === s) || {}).label || s).join(', ') || '—' %></dd>
+      <% if (inquiry.givingRange) { %><dt>Giving range</dt><dd><%= inquiry.givingRange %></dd><% } %>
+      <dt>Newsletter</dt><dd><%= inquiry.newsletter ? 'Yes' : 'No' %></dd>
+      <dt>Source</dt><dd><%= inquiry.sourcePage %></dd>
+    </dl>
+    <div class="message-box"><%= inquiry.message %></div>
+    <% if (others.length) { %>
+      <p class="note">Same email also sent: <% others.forEach((o) => { %><a href="/admin/inquiries/<%= o.id %>">inquiry #<%= o.id %></a> <% }) %></p>
+    <% } %>
+  </section>
+
+  <section class="panel" aria-labelledby="manage-title">
+    <h2 id="manage-title" class="panel-head">Manage</h2>
+    <form method="post" action="/admin/inquiries/<%= inquiry.id %>" class="stack-form">
+      <div class="field">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+          <% options.statuses.forEach((s) => { %><option<%= inquiry.status === s ? ' selected' : '' %>><%= s %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="owner">Staff owner</label>
+        <select id="owner" name="owner">
+          <% options.staff.forEach((s) => { %><option<%= inquiry.owner === s ? ' selected' : '' %>><%= s %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="note">Add a note <span class="optional">(optional)</span></label>
+        <textarea id="note" name="note" rows="4" placeholder="e.g. Called on Tuesday, sending annual report"></textarea>
+      </div>
+      <button class="btn btn-dark" type="submit">Save changes</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="history-title">
+  <h2 id="history-title" class="panel-head">Notes and history</h2>
+  <ol class="timeline">
+    <% inquiry.notes.forEach((n) => { %>
+      <li><span class="meta"><%= n.author %> · <%= fmtDate(n.at) %></span><br><span class="<%= n.system ? 'system' : '' %>"><%= n.text %></span></li>
+    <% }) %>
+    <li><span class="meta">Website · <%= fmtDate(inquiry.createdAt) %></span><br><span class="system">Inquiry received.</span></li>
+  </ol>
+</section>
+
+<%- include('partials/bottom') %>

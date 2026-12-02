@@ -1,0 +1,10 @@
+<%# 404.ejs: not-found and generic error page. %>
+<%- include('partials/head', { title }) %>
+<section class="section">
+  <div class="container confirm-card">
+    <h1><%= title %></h1>
+    <p class="lead"><%= typeof message !== 'undefined' ? message : "We couldn't find that page." %></p>
+    <p class="actions-row"><a class="btn btn-primary" href="/">Go to the homepage</a> <a class="text-link" href="/get-involved">Contact us</a></p>
+  </div>
+</section>
+<%- include('partials/footer') %>

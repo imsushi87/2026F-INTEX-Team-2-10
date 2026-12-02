@@ -1,0 +1,48 @@
+<%# privacy.ejs: Privacy Policy (wireframe screen 6). Plain language, with an "on this page" sidebar. %>
+<%- include('partials/head', { title: 'Privacy Policy' }) %>
+<section class="page-hero page-hero-tight">
+  <div class="container">
+    <p class="eyebrow">We protect you</p>
+    <h1>Privacy policy</h1>
+    <p class="lead">How SRCA collects, uses and protects your information. Last updated December 2026.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="container doc-layout">
+    <nav class="toc" aria-label="On this page">
+      <p class="toc-title">On this page</p>
+      <ol>
+        <li><a href="#collect">What we collect</a></li>
+        <li><a href="#use">How we use it</a></li>
+        <li><a href="#store">How we store and protect it</a></li>
+        <li><a href="#photos">Stories and photos</a></li>
+        <li><a href="#cookies">Cookies</a></li>
+        <li><a href="#rights">Your choices</a></li>
+        <li><a href="#contact-us">Contact us</a></li>
+      </ol>
+    </nav>
+    <article class="prose">
+      <h2 id="collect">1. What we collect</h2>
+      <p>When you send an inquiry we collect what you type in the form: your name, email, optional phone, country, organization and role (for organizations), the areas you care about, how you could help, an optional giving range, and your message. We also record which page you sent it from and the date.</p>
+      <p>We only ask for what we need to reply to you. We never ask for payment details on this site.</p>
+      <h2 id="use">2. How we use it</h2>
+      <ul>
+        <li>To reply to your inquiry and keep a record of our conversation.</li>
+        <li>To send occasional updates, only if you ticked the newsletter box.</li>
+        <li>To understand, in total, how people find and support SRCA.</li>
+      </ul>
+      <p>We do not sell or rent your information. Any AI tools we use to help sort or draft replies never receive beneficiary personal information, and a person reviews every reply before it is sent.</p>
+      <h2 id="store">3. How we store and protect it</h2>
+      <p>Your information is stored in a secure database, sent over encrypted HTTPS connections, and visible only to signed-in SRCA staff who need it. Staff accounts use multi-factor sign-in, access depends on each person’s role, and exports are logged. We keep daily backups.</p>
+      <h2 id="photos">4. Stories and photos</h2>
+      <p>We record who gave consent for each story and photo, and when. Photos of children require a parent or guardian’s consent. Anyone can ask us to withdraw a story or photo, and it will be removed from the public site.</p>
+      <h2 id="cookies">5. Cookies</h2>
+      <p>We use one essential cookie, <code>srca_cookie_consent</code>, to remember your cookie choice for a year. Staff who sign in also get a secure session cookie. If you choose “Accept all”, we may add privacy-friendly analytics in the future; we will list them here first.</p>
+      <h2 id="rights">6. Your choices</h2>
+      <p>You can ask us to show, correct or delete your information, or to stop sending updates, at any time by contacting us below.</p>
+      <h2 id="contact-us">7. Contact us</h2>
+      <p><%= site.contact.name %>, <%= site.contact.role %><br><a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a><br><%= site.contact.location %></p>
+    </article>
+  </div>
+</section>
+<%- include('partials/footer') %>
