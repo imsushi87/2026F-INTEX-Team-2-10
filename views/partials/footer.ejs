@@ -31,6 +31,7 @@
           <%= site.contact.name %><br>
           <%= site.contact.role %><br>
           <a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a><br>
+          <% site.contact.phones.forEach((ph) => { %><a href="tel:<%= ph.replace(/\s/g, '') %>"><%= ph %></a><br><% }) %>
           <%= site.contact.location %>
         </address>
       </div>

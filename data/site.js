@@ -3,7 +3,9 @@
  *
  * Everything here comes from SRCA's own presentation to the INTEX teams
  * ("Solomon Rise & Care – BYU IS Students", SR&C program data, Nov 2026)
- * or the INTEX kickoff deck. Items marked TODO need SRCA to confirm or supply.
+ * or the INTEX kickoff deck, plus SRCA's Company Profile and founders' bio
+ * (shared with the INTEX teams on Box, Nov 2026). Items marked TODO need SRCA
+ * to confirm or supply.
  *
  * Headline stats live here for now with their source and as-of date. WEB-03 /
  * FIELD-08 will replace them with figures calculated from approved field
@@ -14,17 +16,23 @@ module.exports = {
   shortName: 'SR&C',
   founded: 2025,
   base: 'Honiara, Solomon Islands',
+  motto: 'Rising Together, Caring Forever',
+  // Registration from the Company Profile letterhead.
+  registration: 'CT 134 of 2026 under the Charitable Trust Act',
 
   // Official mission statement from SRCA's presentation.
   mission:
     'Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.',
 
-  // TODO(SRCA): confirm the named contact person and the public email/phone.
+  // Public contact details from SRCA's Company Profile.
+  // TODO(SRCA): confirm a named contact person for partnerships.
   contact: {
-    name: 'Contact name to be confirmed',
+    name: 'Solomon Rise & Care office',
     role: 'Partnerships & donor relations',
-    email: 'hello@example.org',
-    location: 'Honiara, Guadalcanal, Solomon Islands',
+    email: 'solomonriseandcare@gmail.com',
+    phones: ['+677 715 0132', '+677 756 6868'],
+    postal: 'PO Box 739, Honiara',
+    location: 'Unit F, Ace Compound, Kukum Highway, Honiara, Solomon Islands',
     responseTime: 'We reply within 5 business days.',
   },
 
@@ -47,7 +55,28 @@ module.exports = {
   howNeedsAreFound:
     'Local Church leaders, Relief Society sisters and ministering visits identify the families most in need.',
   howItsRun:
-    'A local team based in Honiara. Funded mainly by Orchard Charities to date, with plans to grow the donor base and generate revenue.',
+    'A local team based in Honiara, guided by a committee that consults with donors and partners. Funded mainly by the Lindley family and Orchard Charities, with cash-based accounting and monthly reports to donors and authorities.',
+
+  // Core values from the Company Profile.
+  values: [
+    { name: 'Faith in action', detail: 'Every effort is rooted in gospel-centred service.' },
+    { name: 'Compassion', detail: 'We listen with empathy and act with respect.' },
+    { name: 'Integrity', detail: 'Honesty and accountability guide all decisions.' },
+    { name: 'Self-reliance', detail: 'We build capacity for families to sustain their own progress.' },
+    { name: 'Family-centred support', detail: 'Strong families are the foundation of strong communities.' },
+  ],
+
+  // Founders' story from "SRCA Founders Bio" (Nov 2026). Shown as a feature on the About page.
+  founders: {
+    names: 'Corey and Janis Lindley',
+    photo: null, // set once the Box photo is optimised
+    paragraphs: [
+      'Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with the support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise & Care Association to solve the complex set of humanitarian issues they saw while living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints.',
+      'Corey built his career scaling billion-dollar businesses in the wellness industry, including Nu Skin Enterprises, where he was CFO, and doTERRA International, where he served as both CFO and CEO. Janis has founded and supports several charities, including Bridle Up Hope Mapleton, an equine therapy non-profit that helps girls and women build confidence and life skills.',
+      'They love the people of the Solomon Islands and know that God loves them too. They feel a deep sense of stewardship over the resources God has blessed them with, and are committed to using a portion of them to help uplift communities in the Solomon Islands.',
+      'Corey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf and time with their family.',
+    ],
+  },
 
   // ORGANIZATION rows with ShowOnPartnerList = true (OrgName, OrgType, OrgWebsite, PartnerSince).
   partners: [
@@ -57,11 +86,13 @@ module.exports = {
     { orgName: 'World Vision', orgType: 'NGO', orgWebsite: 'https://www.worldvision.org', partnerSince: null }, // proposed HER Project partner
   ],
 
-  // TODO(SRCA): BOARDMEMBER rows (MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder).
+  // BOARDMEMBER rows (MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder).
+  // TODO(SRCA): remaining board and Honiara team profiles.
   boardMembers: [
-    { memberFirst: 'Founder', memberLast: '(to be confirmed)', title: 'Founding couple', bio: 'SR&C was founded in 2025 by a couple serving a mission in the Solomon Islands.', photo: null, displayOrder: 1 },
-    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 2 },
-    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 3 },
+    { memberFirst: 'Corey', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Former CFO of Nu Skin Enterprises and CFO and CEO of doTERRA International.', photo: null, displayOrder: 1 },
+    { memberFirst: 'Janis', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Founder and supporter of several charities, including Bridle Up Hope Mapleton.', photo: null, displayOrder: 2 },
+    { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 3 },
+    { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 4 },
   ],
 
   // DOCUMENT rows (DocumentTitle, Year, DocumentType, File). `file: null` shows "Coming soon".
