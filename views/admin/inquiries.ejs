@@ -1,0 +1,35 @@
+<%# admin/inquiries.ejs: Inquiries / lite CRM (wireframe screen 9). Search + filters (GET form), table, CSV export. %>
+<%- include('partials/top', { title: 'Inquiries', subtitle: 'Everyone who has contacted SRCA through the website.',
+  actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries.csv">Export CSV</a>' }) %>
+
+<section class="panel">
+  <form class="filter-bar" method="get" action="/admin/inquiries" role="search">
+    <div class="field">
+      <label for="q">Search</label>
+      <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name, email, organization or message">
+    </div>
+    <div class="field">
+      <label for="f-status">Status</label>
+      <select id="f-status" name="status"><option value="">All</option>
+        <% options.statuses.forEach((s) => { %><option<%= filters.status === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
+    </div>
+    <div class="field">
+      <label for="f-type">Type</label>
+      <select id="f-type" name="type"><option value="">All</option>
+        <% options.inquiryTypes.forEach((t) => { %><option value="<%= t.value %>"<%= filters.type === t.value ? ' selected' : '' %>><%= t.label %></option><% }) %></select>
+    </div>
+    <div class="field">
+      <label for="f-owner">Owner</label>
+      <select id="f-owner" name="owner"><option value="">Anyone</option>
+        <% options.staff.forEach((s) => { %><option<%= filters.owner === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-dark btn-sm" type="submit">Apply</button>
+      <a class="btn btn-outline btn-sm" href="/admin/inquiries">Clear</a>
+    </div>
+  </form>
+  <p class="result-count" role="status"><%= rows.length %> <%= rows.length === 1 ? 'inquiry' : 'inquiries' %></p>
+  <%- include('partials/inquiry-rows', { rows, full: true }) %>
+</section>
+
+<%- include('partials/bottom') %>

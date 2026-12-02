@@ -1,0 +1,170 @@
+<%# get-involved.ejs: Get Involved / Contact (wireframe screen 5). Three paths (Donate,
+    University partner, Business partner) -> inquiry form with conditional fields -> named contact.
+    Conditional fields use data-show-for="type,type"; site.js shows/hides them. Without JS all
+    fields show, and the server ignores the ones that don't apply. %>
+<%
+  const has = (list, v) => Array.isArray(list) && list.includes(v);
+  const err = (n) => errors[n] ? { 'aria-invalid': 'true', 'aria-describedby': n + '-error' } : {};
+  const attrs = (n) => Object.entries(err(n)).map(([k, v]) => `${k}="${v}"`).join(' ');
+  const errorCount = Object.keys(errors).length;
+  const paths = [
+    { type: 'donor', title: 'Donate', text: 'Pay school fees, build a WASH station, or fund a new business. Tell us what you’d like to support and we’ll follow up personally.', cta: 'Start as a donor' },
+    { type: 'university', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SRCA.', cta: 'Start as a university' },
+    { type: 'business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SRCA’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
+  ];
+%>
+<%- include('partials/head', { title: 'Get Involved', description: 'Donate, partner as a university or business, or contact SRCA.' }) %>
+
+<section class="page-hero">
+  <div class="container">
+    <p class="eyebrow">Get involved</p>
+    <h1>Help families in the Solomon Islands rise</h1>
+    <p class="lead">Choose a path, tell us a little about yourself, and a real person from SRCA will reply within 5 business days.</p>
+  </div>
+</section>
+
+<section class="section section-tight" aria-labelledby="paths-title">
+  <div class="container">
+    <h2 id="paths-title" class="visually-hidden">Ways to get involved</h2>
+    <ul class="path-grid">
+      <% paths.forEach((p) => { %>
+        <li class="path-card<%= values.type === p.type ? ' is-selected' : '' %>">
+          <h3><%= p.title %></h3>
+          <p><%= p.text %></p>
+          <a class="btn <%= p.type === 'donor' ? 'btn-primary' : 'btn-outline' %>" href="/get-involved?type=<%= p.type %>#inquiry" data-pick-type="<%= p.type %>"><%= p.cta %></a>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<section class="section section-alt" id="inquiry" aria-labelledby="form-title">
+  <div class="container form-layout">
+    <div class="form-card">
+      <h2 id="form-title">Send us an inquiry</h2>
+      <p class="muted">Fields marked <span class="req" aria-hidden="true">*</span><span class="visually-hidden">with an asterisk</span> are required.</p>
+
+      <% if (errorCount) { %>
+        <%# Error summary at the top, focused by site.js so screen readers announce it (WCAG 3.3.1). %>
+        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary">
+          <p><strong>Please fix <%= errorCount %> <%= errorCount === 1 ? 'thing' : 'things' %> below:</strong></p>
+          <ul><% Object.entries(errors).forEach(([n, m]) => { %><li><a href="#<%= n %>"><%= m %></a></li><% }) %></ul>
+        </div>
+      <% } %>
+
+      <form method="post" action="/get-involved#inquiry" novalidate class="inquiry-form" id="inquiry-form">
+        <input type="hidden" name="sourcePage" value="/get-involved">
+        <%# Honeypot for bots: hidden from people and screen readers. %>
+        <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <div class="field">
+          <label for="type">I am a… <span class="req" aria-hidden="true">*</span></label>
+          <select id="type" name="type" required <%- attrs('type') %>>
+            <option value="">Choose one</option>
+            <% options.inquiryTypes.forEach((t) => { %><option value="<%= t.value %>"<%= values.type === t.value ? ' selected' : '' %>><%= t.label %></option><% }) %>
+          </select>
+          <%- include('partials/field-error', { errors, name: 'type' }) %>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="name">Full name <span class="req" aria-hidden="true">*</span></label>
+            <input id="name" name="name" autocomplete="name" required value="<%= values.name || '' %>" <%- attrs('name') %>>
+            <%- include('partials/field-error', { errors, name: 'name' }) %>
+          </div>
+          <div class="field">
+            <label for="email">Email <span class="req" aria-hidden="true">*</span></label>
+            <input id="email" name="email" type="email" autocomplete="email" required value="<%= values.email || '' %>" <%- attrs('email') %>>
+            <%- include('partials/field-error', { errors, name: 'email' }) %>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="phone">Phone <span class="optional">(optional)</span></label>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" value="<%= values.phone || '' %>">
+          </div>
+          <div class="field">
+            <label for="country">Country <span class="req" aria-hidden="true">*</span></label>
+            <select id="country" name="country" autocomplete="country-name" required <%- attrs('country') %>>
+              <option value="">Choose one</option>
+              <% options.countries.forEach((c) => { %><option<%= values.country === c ? ' selected' : '' %>><%= c %></option><% }) %>
+            </select>
+            <%- include('partials/field-error', { errors, name: 'country' }) %>
+          </div>
+        </div>
+
+        <div class="field" data-show-for="funder,business,volunteer,other">
+          <label for="organization">Organization and role <span class="hint-inline">(required for funders and businesses)</span></label>
+          <input id="organization" name="organization" autocomplete="organization" placeholder="e.g. Harbor Foundation, Program officer" value="<%= values.organization || '' %>" <%- attrs('organization') %>>
+          <%- include('partials/field-error', { errors, name: 'organization' }) %>
+        </div>
+
+        <div class="field" data-show-for="university">
+          <label for="university">University and program <span class="req" aria-hidden="true">*</span></label>
+          <input id="university" name="university" placeholder="e.g. BYU, Information Systems" value="<%= values.university || '' %>" <%- attrs('university') %>>
+          <%- include('partials/field-error', { errors, name: 'university' }) %>
+        </div>
+
+        <fieldset class="field" <%- attrs('pillars') %>>
+          <legend>Areas you care about <span class="req" aria-hidden="true">*</span></legend>
+          <div class="check-grid">
+            <% pillars.forEach((p) => { %>
+              <label class="check"><input type="checkbox" name="pillars" value="<%= p.slug %>"<%= has(values.pillars, p.slug) ? ' checked' : '' %>> <%= p.name %></label>
+            <% }) %>
+          </div>
+          <%- include('partials/field-error', { errors, name: 'pillars' }) %>
+        </fieldset>
+
+        <fieldset class="field" <%- attrs('support') %>>
+          <legend>How you could help <span class="req" aria-hidden="true">*</span></legend>
+          <div class="check-grid">
+            <% options.supportTypes.forEach((s) => { %>
+              <label class="check"><input type="checkbox" name="support" value="<%= s.value %>"<%= has(values.support, s.value) ? ' checked' : '' %>> <%= s.label %></label>
+            <% }) %>
+          </div>
+          <%- include('partials/field-error', { errors, name: 'support' }) %>
+        </fieldset>
+
+        <div class="field" data-show-for="donor,funder">
+          <label for="givingRange">Giving range <span class="optional">(optional)</span></label>
+          <select id="givingRange" name="givingRange">
+            <option value="">Prefer not to say</option>
+            <% options.givingRanges.forEach((g) => { %><option<%= values.givingRange === g ? ' selected' : '' %>><%= g %></option><% }) %>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="message">Message <span class="req" aria-hidden="true">*</span></label>
+          <textarea id="message" name="message" rows="5" required <%- attrs('message') %>><%= values.message || '' %></textarea>
+          <%- include('partials/field-error', { errors, name: 'message' }) %>
+        </div>
+
+        <label class="check"><input type="checkbox" name="newsletter" value="yes"<%= values.newsletter ? ' checked' : '' %>> Send me occasional updates about SRCA’s work</label>
+
+        <div class="field consent">
+          <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required<%= values.consent ? ' checked' : '' %> <%- attrs('consent') %>>
+            <span>I agree that SRCA may store my details and contact me about this inquiry, as described in the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+          <%- include('partials/field-error', { errors, name: 'consent' }) %>
+        </div>
+
+        <button class="btn btn-primary btn-lg" type="submit">Send inquiry</button>
+      </form>
+    </div>
+
+    <section id="contact" class="contact-card" aria-labelledby="contact-title">
+      <h2 id="contact-title">Prefer to talk to someone?</h2>
+      <div class="person">
+        <div class="avatar" aria-hidden="true"><%= site.contact.name.charAt(0) %></div>
+        <div><strong><%= site.contact.name %></strong><br><span class="muted"><%= site.contact.role %></span></div>
+      </div>
+      <p><a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a></p>
+      <p><%= site.contact.location %></p>
+      <p class="muted"><%= site.contact.responseTime %></p>
+      <hr>
+      <p class="muted">Foundations reviewing governance can find our documents on the <a href="/about#accountability">Accountability</a> page.</p>
+    </section>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,63 @@
+<%# impact-map.ejs: Impact Map (wireframe screen 4).
+    External API: Leaflet 1.9.4 (pinned, with SRI hashes) + OpenStreetMap tiles (IS 403 "external API" requirement).
+    Progressive enhancement: the project list below is real HTML, so the page
+    still works if JS is off or tiles can't load on a slow connection. %>
+<%- include('partials/head', {
+  title: 'Impact Map',
+  description: 'See where SRCA works across the Solomon Islands.',
+  extraHead: '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">'
+}) %>
+
+<section class="page-hero page-hero-tight">
+  <div class="container">
+    <p class="eyebrow">Impact map</p>
+    <h1>See where we work</h1>
+    <p class="lead">Projects and businesses across the Solomon Islands. Select a marker for details.</p>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container map-layout">
+    <%# Filters: real checkboxes (keyboard + screen-reader friendly). map.js listens for changes. %>
+    <fieldset class="map-filters">
+      <legend>Show</legend>
+      <% pillars.forEach((p) => { %>
+        <label class="chip chip-<%= p.color %>">
+          <input type="checkbox" name="pillar" value="<%= p.slug %>" checked>
+          <span class="dot" aria-hidden="true"></span><%= p.name %>
+        </label>
+      <% }) %>
+    </fieldset>
+
+    <div class="map-wrap">
+      <div id="map" class="map" role="region" aria-label="Map of SRCA project locations"></div>
+      <div id="map-panel" class="map-panel" aria-live="polite" hidden></div>
+    </div>
+
+    <p class="note sample-note">Locations shown are <strong>sample data</strong> for design and testing. Once live, the map shows only field entries that SRCA staff have approved.</p>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="list-title">
+  <div class="container">
+    <h2 id="list-title">All locations</h2>
+    <ul class="site-list" id="site-list">
+      <% mapSites.forEach((s) => { const p = pillars.find((x) => x.slug === s.pillar); %>
+        <li data-pillar="<%= s.pillar %>">
+          <span class="dot dot-<%= p.color %>" aria-hidden="true"></span>
+          <div><strong><%= s.name %></strong> <span class="muted">· <%= s.province %> · <%= p.name %></span><br><%= s.detail %> <em><%= s.result %></em></div>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<%# Data for map.js: JSON in a non-executing script tag (no inline JS needed). %>
+<script type="application/json" id="map-data"><%- JSON.stringify({
+  sites: mapSites,
+  pillars: pillars.map((p) => ({ slug: p.slug, name: p.name, color: p.color })),
+}).replace(/</g, '\\u003c') %></script>
+
+<%- include('partials/footer', { extraScripts:
+  '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>\n  <script src="/js/map.js" defer></script>'
+}) %>

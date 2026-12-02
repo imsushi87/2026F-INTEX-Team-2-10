@@ -1,0 +1,2 @@
+<%# Inline error message for one form field. Pass `errors` and `name`. Linked to the input with aria-describedby. %>
+<% if (errors[name]) { %><p class="field-error" id="<%= name %>-error"><%= errors[name] %></p><% } %>

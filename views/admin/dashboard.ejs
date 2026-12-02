@@ -1,0 +1,45 @@
+<%# admin/dashboard.ejs: Admin Dashboard (wireframe screen 8).
+    Design 2: coloured KPI tiles + "Needs a reply" card (IS 403 logged-in metric) + recent inquiries table. %>
+<%- include('partials/top', { title: 'Welcome back', subtitle: "Here's what needs attention today." }) %>
+
+<%# Design 2: coloured KPI tiles (left) + "Needs a reply" card (right). %>
+<div class="dash-grid">
+  <div class="kpi-grid">
+    <a class="kpi" href="/admin/inquiries"><span class="kpi-value"><%= stats.total %></span><span class="kpi-label">Total inquiries</span></a>
+    <a class="kpi" href="/admin/inquiries?status=New"><span class="kpi-value"><%= stats.fresh %></span><span class="kpi-label">New inquiries</span></a>
+    <a class="kpi" href="/admin/inquiries?status=Partner%2FDonor"><span class="kpi-value"><%= stats.partners %></span><span class="kpi-label">Active partners &amp; donors</span></a>
+    <a class="kpi" href="/admin/field-entries"><span class="kpi-value"><%= stats.pendingEntries %></span><span class="kpi-label">Field entries to review</span></a>
+  </div>
+
+  <%# IS 403 logged-in metric: inquiries with no staff reply after 5 business days. %>
+  <section class="panel reply-card" aria-labelledby="overdue-title">
+    <h2 id="overdue-title">Needs a reply</h2>
+    <p class="big-number"><%= overdue.length %></p>
+    <p class="muted">waiting more than 5 business days</p>
+    <% if (overdue.length) { %>
+      <ul class="reply-list">
+        <% overdue.forEach((o) => { %><li><a href="/admin/inquiries/<%= o.id %>"><span><%= o.name %></span><span><%= businessDays(o.createdAt) %> days</span></a></li><% }) %>
+      </ul>
+    <% } else { %><p>Every new inquiry has had a reply. Nice work.</p><% } %>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="recent-title">
+  <div class="panel-head">
+    <h2 id="recent-title">Recent inquiries</h2>
+    <a class="text-link" href="/admin/inquiries">View all <span aria-hidden="true">&rarr;</span></a>
+  </div>
+  <%- include('partials/inquiry-rows', { rows: recent, full: false }) %>
+</section>
+
+<section class="panel" aria-labelledby="qa-title">
+  <h2 id="qa-title" class="panel-head">Quick actions</h2>
+  <div class="quick-actions">
+    <a class="btn btn-dark" href="/admin/field-entries">Review field entries</a>
+    <a class="btn btn-outline" href="/admin/inquiries?status=New">Reply to new inquiries</a>
+    <a class="btn btn-outline" href="/admin/content">Edit website content</a>
+    <a class="btn btn-outline" href="/admin/inquiries.csv">Export CRM (CSV)</a>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

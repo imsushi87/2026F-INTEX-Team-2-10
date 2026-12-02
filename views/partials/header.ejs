@@ -1,0 +1,31 @@
+<%# partials/header.ejs: logo + primary nav (order from the team wireframes).
+    On small screens the nav collapses behind a Menu button (see /js/site.js). %>
+<%
+  const navItems = [
+    { href: '/', label: 'Home' },
+    { href: '/about', label: 'About' },
+    { href: '/our-work', label: 'Our Work' },
+    { href: '/impact-map', label: 'Impact Map' },
+  ];
+  const isActive = (href) => href === '/' ? currentPath === '/' : currentPath.startsWith(href);
+%>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="<%= siteName %> home">
+      <img src="/img/logo-mark.svg" alt="" width="40" height="40">
+      <span class="brand-text" aria-hidden="true"><span class="brand-name">Solomon Rise &amp; Care</span><span class="brand-sub">Association</span></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+      <span class="nav-toggle-bar" aria-hidden="true"></span>
+      <span class="nav-toggle-label">Menu</span>
+    </button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Primary">
+      <ul>
+        <% navItems.forEach((item) => { %>
+          <li><a href="<%= item.href %>"<% if (isActive(item.href)) { %> aria-current="page"<% } %>><%= item.label %></a></li>
+        <% }) %>
+        <li class="nav-cta"><a class="btn btn-primary btn-sm" href="/get-involved"<% if (currentPath.startsWith('/get-involved')) { %> aria-current="page"<% } %>>Get Involved</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,77 @@
+<%# index.ejs: Home (wireframe screen 1).
+    Design 2: full-width photo hero + mission + one primary CTA (WEB-01) -> three tall
+    pillar columns with headline stats (WEB-02) -> "a job first" story -> Get Involved band. %>
+<%- include('partials/head', { title: 'Home' }) %>
+
+<%# ===== Hero (Design 2): full-width team photo with a dark overlay, white text ===== %>
+<section class="hero-bold" aria-labelledby="hero-title">
+  <%# Client-supplied team photo, compressed WebP: phones get the 47 KB version via srcset. %>
+  <img class="hero-bold-photo"
+       src="/img/photos/team-1100.webp"
+       srcset="/img/photos/team-640.webp 640w, /img/photos/team-1100.webp 1100w"
+       sizes="100vw" width="1100" height="893" fetchpriority="high"
+       alt="About twenty members of the SRCA team in Honiara smiling together in a classroom">
+  <div class="container hero-bold-inner">
+    <p class="eyebrow">Honiara, Solomon Islands &middot; Since <%= site.founded %></p>
+    <h1 id="hero-title">Rise &amp; care for the Solomon Islands</h1>
+    <p class="mission"><%= site.mission %></p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="/get-involved">Get Involved</a>
+      <a class="text-link" href="/our-work">See our work <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</section>
+
+<%# ===== Three tall pillar columns: headline stat + pillar + link (WEB-02) ===== %>
+<section id="pillars" aria-labelledby="pillars-title">
+  <h2 id="pillars-title" class="visually-hidden">Our three pillars and results</h2>
+  <ul class="pillar-columns">
+    <% pillars.forEach((pillar) => { %>
+      <li class="pillar-col pillar-<%= pillar.color %>">
+        <span class="stat-value"><%= pillar.stat.value %></span>
+        <span class="stat-label"><%= pillar.stat.label %></span>
+        <h3 class="h-pillar"><%= pillar.name %></h3>
+        <p><%= pillar.summary %></p>
+        <%# Whole column is clickable via ::after (big tap target on phones). %>
+        <a class="card-link" href="/our-work#<%= pillar.slug %>">Learn about <%= (pillar.shortName || pillar.name).toLowerCase() %> <span aria-hidden="true">&rarr;</span></a>
+      </li>
+    <% }) %>
+  </ul>
+  <p class="stats-note">Source: <%= site.impact.source %>, as of <%= site.impact.asOf %>.</p>
+</section>
+
+<%# ===== Story band: the "job first" model ===== %>
+<section class="section section-alt" aria-labelledby="model-title">
+  <div class="container split">
+    <img class="split-photo" src="/img/photos/building.webp" width="510" height="912" loading="lazy"
+         alt="SRCA crew members laying concrete blocks for a foundation on a hillside">
+    <div>
+      <p class="eyebrow">What we learned</p>
+      <h2 id="model-title">A job first, then a business.</h2>
+      <p>After more than 600 microloans, SRCA learned that most borrowers had never held a job, and business money often went to family needs. So we changed course.</p>
+      <p>Now SRCA starts and owns small businesses, hires local people, and teaches them to hold a job before they run a business of their own. Our building crews already work this way: every WASH station and home repair is also a paycheck.</p>
+      <a class="text-link" href="/our-work#businesses">Meet our pilot businesses <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</section>
+
+<%# ===== Map teaser + Get Involved ===== %>
+<section class="section" aria-labelledby="cta-title">
+  <div class="container cta-grid">
+    <a class="map-teaser" href="/impact-map">
+      <img src="/img/map-teaser.svg" alt="" width="480" height="300" loading="lazy">
+      <span class="map-teaser-text"><strong>See where we work</strong> Explore projects across the Solomon Islands on the Impact Map <span aria-hidden="true">&rarr;</span></span>
+    </a>
+    <div class="cta-card">
+      <h2 id="cta-title">Help a family rise</h2>
+      <p>Give, partner with your university, or bring your business’s skills. Every path ends with a real person from SRCA getting back to you.</p>
+      <div class="cta-paths">
+        <a class="btn btn-primary" href="/get-involved?type=donor#inquiry">Donate</a>
+        <a class="btn btn-outline" href="/get-involved?type=university#inquiry">University partner</a>
+        <a class="btn btn-outline" href="/get-involved?type=business#inquiry">Business partner</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

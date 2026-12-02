@@ -1,0 +1,59 @@
+<%# partials/footer.ejs: closes <main>; footer with contact info, links, cookie banner and scripts. %>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-about">
+        <p class="footer-brand"><%= siteName %></p>
+        <p>A non-profit charitable association serving families in the Solomon Islands since <%= site.founded %>.</p>
+        <a class="btn btn-primary btn-sm" href="/get-involved">Get Involved</a>
+      </div>
+      <nav aria-label="Our work">
+        <h2 class="footer-heading">Our work</h2>
+        <ul class="footer-links">
+          <% pillars.forEach((p) => { %><li><a href="/our-work#<%= p.slug %>"><%= p.name %></a></li><% }) %>
+          <li><a href="/impact-map">Impact Map</a></li>
+        </ul>
+      </nav>
+      <nav aria-label="About SRCA">
+        <h2 class="footer-heading">About</h2>
+        <ul class="footer-links">
+          <li><a href="/about">About us</a></li>
+          <li><a href="/about#accountability">Accountability</a></li>
+          <li><a href="/privacy">Privacy policy</a></li>
+          <li><a href="/admin/login">Staff sign in</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h2 class="footer-heading">Contact</h2>
+        <address class="footer-contact">
+          <%= site.contact.name %><br>
+          <%= site.contact.role %><br>
+          <a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a><br>
+          <%= site.contact.location %>
+        </address>
+      </div>
+    </div>
+    <div class="container footer-legal">
+      <p>&copy; <%= year %> <%= siteName %>. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <%# Cookie banner (IS 403 cookie requirement). Shown until the visitor chooses.
+      It's a real form, so it works without JS; site.js upgrades it to a no-reload fetch. %>
+  <% if (!cookieConsent) { %>
+  <section class="cookie-banner" aria-label="Cookie choices">
+    <form method="post" action="/cookie-consent" class="container cookie-inner">
+      <p>We use one essential cookie to remember this choice. With your OK, we may also use privacy-friendly analytics to improve the site. <a href="/privacy#cookies">Learn more</a></p>
+      <div class="cookie-actions">
+        <button class="btn btn-outline btn-sm" name="choice" value="essential">Essential only</button>
+        <button class="btn btn-primary btn-sm" name="choice" value="all">Accept all</button>
+      </div>
+    </form>
+  </section>
+  <% } %>
+
+  <%# `defer` keeps the script from blocking first paint; every page works without it. %>
+  <script src="/js/site.js" defer></script>
+  <% if (typeof extraScripts !== 'undefined') { %><%- extraScripts %><% } %>
+</body>
+</html>

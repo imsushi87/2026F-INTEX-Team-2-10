@@ -1,0 +1,59 @@
+/**
+ * data/pillars.js — the three SRCA pillars of focus.
+ *
+ * One source of truth for pillar names, slugs and copy. Used by the homepage
+ * cards, the Our Work page sections, map filters, and admin dropdowns.
+ * Facts come from SRCA's presentation (SR&C program data, Nov 2026).
+ */
+module.exports = [
+  {
+    slug: 'education',
+    name: 'Education',
+    color: 'blue',
+    icon: 'education.svg',
+    photo: null, // Client photos of children need guardian consent before use, so this pillar uses its icon for now.
+    stat: { value: '977', label: 'children and youth in school this year' },
+    summary: 'Paying school fees and providing essentials so children in the Solomon Islands can stay in school.',
+    problem: 'In the Solomon Islands, families pay school fees. Without help, many children simply can’t attend.',
+    points: [
+      ['School fees', 'Nursery through Form 7, the local equivalent of K–12'],
+      ['Church funds', 'An authorized provider of Church P-13 education funds'],
+      ['Essentials', 'Uniforms, books and supplies for families with no income'],
+      ['Mentoring', 'Encouraging academic and spiritual growth, with BYU Pathway'],
+    ],
+  },
+  {
+    slug: 'basic-needs',
+    name: 'Clean Water & Shelter',
+    shortName: 'clean water & shelter',
+    color: 'green',
+    icon: 'basic-needs.svg',
+    photo: { src: '/img/photos/water.webp', alt: 'A large blue water tank installed beside a raised wooden home', width: 519, height: 867 },
+    stat: { value: '105', label: 'WASH stations built, serving 450+ people' },
+    summary: 'Building water and sanitation stations, repairing homes, and feeding families with no other support.',
+    problem: 'Safe water, a sound roof and enough food come before school or work can.',
+    points: [
+      ['Clean water', 'WASH stations at members’ homes: a water tank, toilet, shower and sink'],
+      ['Safe homes', 'Repairing homes for widows, the elderly and single parents, and reinforcing them against cyclones'],
+      ['Food support', '65 widows and single mothers with no way to earn a living and no family to help'],
+      ['Local crews', 'SRCA crews do the building, so this work also creates jobs'],
+    ],
+  },
+  {
+    slug: 'jobs',
+    name: 'Job Creation',
+    shortName: 'job creation',
+    color: 'gold',
+    icon: 'jobs.svg',
+    photo: { src: '/img/photos/building.webp', alt: 'SRCA crew members laying concrete blocks for a foundation on a hillside', width: 510, height: 912 },
+    stat: { value: '110', label: 'local employees' },
+    summary: 'A job first, then a business: SRCA starts businesses, hires locally, and teaches people to work before they run their own.',
+    problem: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',
+    points: [
+      ['What we learned', 'Most of 600+ microloans didn’t succeed: most borrowers had never held a job'],
+      ['Our new model', 'A job first, then a business'],
+      ['SRCA-owned pilots', 'Two 6-month pilots: a café / shave ice shop and farming & gardens'],
+      ['Local employees', '110 people on SRCA teams, including many local leaders'],
+    ],
+  },
+];
