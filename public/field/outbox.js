@@ -63,11 +63,13 @@ var Outbox = (function () {
       if (api._syncing) return api._syncing;
       api._syncing = api.all().then(function (list) {
         var todo = list.filter(function (e) { return e.status !== 'sent'; });
-        return todo.reduce(function (p, e) { return p.then(function () { return sendOne(e); }); }, Promise.resolve());
-      }).then(function () {
-        return api.all().then(function (list) {
-          var left = list.filter(function (e) { return e.status !== 'sent'; }).length;
-          if (!left) return api.setMeta('lastSync', Date.now());
+        if (!todo.length) return;
+        return todo.reduce(function (p, e) {
+          return p.then(function () { return sendOne(e); });
+        }, Promise.resolve()).then(function () {
+          return api.all();
+        }).then(function (updated) {
+          if (updated.every(function (e) { return e.status === 'sent'; })) return api.setMeta('lastSync', Date.now());
         });
       }).finally(function () { api._syncing = null; });
       return api._syncing;

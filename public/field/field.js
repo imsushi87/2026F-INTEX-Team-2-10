@@ -148,11 +148,15 @@
     var li = el('li', 'item');
     var top = el('div', 'item-title');
     top.appendChild(el('span', null, e.entryType + ' · ' + targetName(e)));
+    var photoPending = e.serverStatus === 'saved' && e.photo && !e.photoSent;
     var b = BADGES[e.status] || BADGES.waiting;
     top.appendChild(el('span', 'badge ' + b[0], b[1]));
     li.appendChild(top);
     var meta = e.entryDate + (e.metrics && e.metrics.length ? ' · ' + e.metrics.length + ' number' + (e.metrics.length > 1 ? 's' : '') : '') + (e.photo ? ' · photo ' + kb(e.photo.size) : '');
     li.appendChild(el('div', 'item-meta', meta));
+    if (photoPending) {
+      li.appendChild(el('div', 'item-meta', e.status === 'sending' ? 'Entry received. Sending photo…' : 'Entry received. Photo still waiting.'));
+    }
     if (withActions && e.status === 'failed' && e.error) li.appendChild(el('div', 'item-meta', 'Reason: ' + e.error));
     if (e.conflict) li.appendChild(el('p', 'conflict', 'This entry was changed in the office too. Staff will pick which version to keep.'));
     if (withActions && e.status !== 'sent' && e.status !== 'sending') {

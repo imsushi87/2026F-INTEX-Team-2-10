@@ -39,6 +39,7 @@
         </nav>
         <div class="admin-user">
           <a href="/admin/account"<% if (adminPath === '/account') { %> aria-current="page"<% } %>><%= staffUser.name %></a> (<%= staffUser.role %>) · <a href="/">Public site</a> ·
+          <% if (staffUser.canSubmitField) { %><a href="/field">Field app</a> ·<% } %>
           <form method="post" action="/admin/logout"><button class="link-button" type="submit">Sign out</button></form>
         </div>
         <%- include('../../partials/theme-toggle') %>
