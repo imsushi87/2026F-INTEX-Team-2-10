@@ -11,7 +11,7 @@
   if (typeof L === 'undefined') { mapEl.parentNode.hidden = true; return; }
 
   var data = JSON.parse(dataEl.textContent);
-  var colors = { blue: '#006de3', green: '#1a7b2d', gold: '#fcde04' };
+  var colors = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
   var pillarBySlug = {};
   data.pillars.forEach(function (p) { pillarBySlug[p.slug] = p; });
 

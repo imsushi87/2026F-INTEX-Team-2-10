@@ -28,7 +28,7 @@ const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v4';
+const APP_VERSION = 'field-v5';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', (req, res) => {
