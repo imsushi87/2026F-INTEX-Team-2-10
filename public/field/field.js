@@ -83,21 +83,42 @@
   window.addEventListener('offline', updateNet);
 
   // ---------- Screen 13: login ----------
-  // Preview only: real staff sign-in (with MFA) plugs in here. The first sign-in
-  // needs signal; after that the saved session lets the app open offline.
+  // Real staff sign-in: email + password + 6-digit code from the authenticator app,
+  // checked by the server (POST /api/field/login), which sets the session cookie.
+  // The first sign-in needs signal; after that the app opens offline, and entries
+  // sync while the 14-day session lasts. Entries are never lost if it expires.
   $('login-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var email = $('login-email').value.trim(), pw = $('login-password').value;
-    var err = $('login-error');
-    if (!navigator.onLine) { err.textContent = 'No signal. Sign in once with signal, then the app works offline.'; err.hidden = false; return; }
-    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !pw) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
+    var email = $('login-email').value.trim(), pw = $('login-password').value, code = $('login-code').value.trim();
+    var err = $('login-error'), btn = ev.submitter || $('login-form').querySelector('button');
+    function showErr(msg) { err.textContent = msg; err.hidden = false; }
+    if (!navigator.onLine) return showErr('No signal. Sign in once with signal, then the app works offline.');
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !pw) return showErr('Enter your email and password.');
+    if (!/^\d{6}$/.test(code.replace(/\s/g, ''))) return showErr('Enter the 6-digit code from your authenticator app.');
     err.hidden = true;
-    var local = email.split('@')[0].replace(/[._-]+/g, ' ');
-    var name = local.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-    store(USER_KEY, { name: name, email: email, signedInAt: Date.now() });
-    $('login-password').value = '';
-    show('home');
+    btn.disabled = true;
+    fetch('/api/field/login', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: pw, code: code }),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || 'Couldn’t sign in. Please try again.');
+        store(USER_KEY, { name: data.name, email: data.email, signedInAt: Date.now() });
+        Outbox.authRequired = false;
+        $('login-password').value = ''; $('login-code').value = '';
+        show('home'); syncNow();
+      });
+    }).catch(function (e) {
+      showErr(navigator.onLine ? e.message : 'No signal. Sign in once with signal, then the app works offline.');
+    }).finally(function () { btn.disabled = false; });
   });
+  /** Saved session expired or account switched off: keep entries, ask to sign in again. */
+  function signInAgain() {
+    store(USER_KEY, null);
+    show('login');
+    $('login-error').textContent = 'Please sign in again to send your entries. They’re safe on this phone.';
+    $('login-error').hidden = false;
+  }
   function user() { return store(USER_KEY); }
 
   // ---------- Screen 14: home ----------
@@ -164,6 +185,7 @@
     if (!navigator.onLine) { if (manual) toast('No signal. Entries are safe on this phone.'); refresh(); return Promise.resolve(); }
     refresh();
     return Outbox.sync().then(function () {
+      if (Outbox.authRequired) { signInAgain(); return; }
       return Outbox.all().then(function (list) {
         var left = list.filter(function (e) { return e.status !== 'sent'; }).length;
         if (manual) toast(left ? left + ' still waiting. Will retry.' : 'All sent ✓');
@@ -463,7 +485,14 @@
     });
   }
   updateNet();
-  if (user()) { show('home'); syncNow(); }
-  else { show('login'); updateNet(); }
+  if (user()) {
+    show('home');
+    // With signal, check the saved session still works before syncing.
+    if (navigator.onLine) {
+      fetch('/api/field/me', { credentials: 'same-origin' }).then(function (r) {
+        if (r.status === 401 || r.status === 403) signInAgain(); else syncNow();
+      }).catch(function () {});
+    }
+  } else { show('login'); updateNet(); }
   setInterval(function () { if (navigator.onLine) syncNow(); }, 30000);
 })();

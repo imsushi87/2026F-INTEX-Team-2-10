@@ -41,13 +41,13 @@
     <% } else if (tab === 'Pages') { %>
       <h2 id="edit-title" class="panel-head">Edit: <%= editing.page %>, <%= editing.section %></h2>
       <p class="muted">Live now: <%= editing.live ? 'version ' + editing.live.version : 'nothing published yet' %>. Saving creates version <%= editing.latest.version + 1 %>.</p>
-      <form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="stack-form">
+      <% if (can('editContent')) { %><form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="stack-form">
         <div class="field"><label for="content">Text</label><textarea id="content" name="content" rows="6" required><%= editing.latest.content %></textarea></div>
         <div class="button-row">
           <button class="btn btn-outline" name="action" value="draft">Save draft</button>
           <button class="btn btn-dark" name="action" value="publish">Publish</button>
         </div>
-      </form>
+      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
       <h3 class="label">Version history</h3>
       <ol class="timeline">
         <% editing.versions.forEach((v) => { %>
@@ -56,7 +56,7 @@
       </ol>
     <% } else if (tab === 'Stories') { %>
       <h2 id="edit-title" class="panel-head">Edit story</h2>
-      <form method="post" action="/admin/content/Stories/<%= editing.id %>" class="stack-form">
+      <% if (can('editContent')) { %><form method="post" action="/admin/content/Stories/<%= editing.id %>" class="stack-form">
         <div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="100" value="<%= editing.title %>" required></div>
         <div class="field">
           <label for="target">About</label>
@@ -73,10 +73,10 @@
         </div>
         <p class="note">A story is shown publicly only when it is Published and nobody in it has withdrawn consent.<% if (editing.fieldEntryId) { %> Written from field entry #<%= editing.fieldEntryId %>.<% } %></p>
         <button class="btn btn-dark" type="submit">Save story</button>
-      </form>
+      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
     <% } else { const isProject = tab === 'Projects'; %>
       <h2 id="edit-title" class="panel-head">Edit <%= isProject ? 'project' : 'business' %></h2>
-      <form method="post" action="/admin/content/<%= tab %>/<%= editing.id %>" class="stack-form">
+      <% if (can('editContent')) { %><form method="post" action="/admin/content/<%= tab %>/<%= editing.id %>" class="stack-form">
         <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="100" value="<%= editing.name %>" required></div>
         <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="5"><%= editing.description %></textarea></div>
         <div class="field">
@@ -87,7 +87,7 @@
         </div>
         <p class="note">Location: <%= programs.placeName(editing.locationId) %><%= isProject ? ' · Pillar: ' + pillarName(editing.pillar) : '' %></p>
         <button class="btn btn-dark" type="submit">Save</button>
-      </form>
+      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
     <% } %>
   </section>
 </div>

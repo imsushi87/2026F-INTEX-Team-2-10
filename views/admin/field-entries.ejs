@@ -54,10 +54,12 @@
           <% (selected.conflict.metrics || []).forEach((m) => { const t = programs.getMetricType(m.metricTypeId) || {}; %><dt><%= t.name %></dt><dd><%= m.value %> <%= t.unit %></dd><% }) %>
           <dt>Phone note</dt><dd><%= selected.conflict.note || '(none)' %></dd>
         </dl>
+        <% if (can('reviewEntries')) { %>
         <form method="post" action="/admin/field-entries/<%= selected.id %>/conflict" class="button-row">
           <button class="btn btn-dark" name="keep" value="server">Keep this version</button>
           <button class="btn btn-outline" name="keep" value="phone">Keep phone version</button>
         </form>
+        <% } %>
       </div>
     <% } %>
 
@@ -101,7 +103,8 @@
       </div>
     <% }) %>
 
-    <% if (selected.reviewStatus === 'pending') { %>
+    <% if (selected.reviewStatus === 'pending' && !can('reviewEntries')) { %><p class="note">View only: your role can’t make changes here.</p><% } %>
+    <% if (selected.reviewStatus === 'pending' && can('reviewEntries')) { %>
       <form method="post" action="/admin/field-entries/<%= selected.id %>" class="review-actions">
         <div class="field">
           <label for="reason">Reason, if rejecting <span class="optional">(shown to the field worker)</span></label>

@@ -74,7 +74,14 @@ var Outbox = (function () {
     },
   };
 
+  // 401 = the phone's sign-in has expired (or the account was switched off). Entries
+  // stay queued; field.js sees authRequired and asks the person to sign in again.
+  function checkAuth(r) {
+    if (r.status === 401 || r.status === 403) { api.authRequired = true; throw new Error('Sign in again to send'); }
+  }
+
   function sendOne(e) {
+    if (api.authRequired) return Promise.resolve(); // don't hammer the server until they sign in
     e.status = 'sending'; e.error = null;
     return api.put(e).then(function () {
       if (e.serverStatus === 'saved') return; // record already on server; maybe only the photo is left
@@ -91,6 +98,7 @@ var Outbox = (function () {
           consents: e.photo ? e.consents : [],
         }),
       }).then(function (r) {
+        checkAuth(r);
         if (!r.ok) throw new Error('Server said ' + r.status);
         return r.json();
       }).then(function (data) {
@@ -101,7 +109,7 @@ var Outbox = (function () {
       if (!e.photo || e.photoSent) return;
       return fetch('/api/field/entries/' + encodeURIComponent(e.deviceEntryId) + '/photo', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg' }, body: e.photo,
-      }).then(function (r) { if (!r.ok) throw new Error('Photo upload failed (' + r.status + ')'); e.photoSent = true; });
+      }).then(function (r) { checkAuth(r); if (!r.ok) throw new Error('Photo upload failed (' + r.status + ')'); e.photoSent = true; });
     }).then(function () {
       e.status = 'sent'; e.sentAt = Date.now();
       return api.put(e);

@@ -11,8 +11,10 @@
  * the record reaches staff even on a weak signal; the photo follows and is
  * retried on its own if the connection drops.
  *
- * Auth: PREVIEW. Real sign-in (APP-05) will protect /api/field/* with the
- * same session cookie as the admin; the field app already sends credentials.
+ * Auth (APP-07): /api/field/* needs the same staff session cookie as the admin
+ * portal (sign-in: POST /api/field/login, routes/auth.js), and the account's
+ * STAFFUSER.CanSubmitFieldEntries flag. Entries are credited to the signed-in
+ * person, not to a name the phone sends. A 401 leaves entries queued on the phone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +23,7 @@ const store = require('../services/store');
 const pillars = require('../data/pillars');
 const programs = require('../data/programs');
 const options = require('../data/options');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 const api = express.Router();
@@ -28,7 +31,7 @@ const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v6';
+const APP_VERSION = 'field-v7';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', (req, res) => {
@@ -75,6 +78,12 @@ const DEVICE_ID = /^[a-zA-Z0-9-]{8,50}$/; // FIELDENTRY.DeviceEntryID is VARCHAR
 const txt = (v, n) => String(v ?? '').trim().slice(0, n);
 const coord = (v, lim) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) || Math.abs(+v) > lim ? null : Math.round(+v * 1e6) / 1e6);
 
+// Every sync call needs a signed-in staff member allowed to submit field entries.
+api.use(requireAuth, (req, res, next) => (req.staff.canSubmitField
+  ? next() : res.status(403).json({ ok: false, error: 'Your account can’t submit field entries.' })));
+// Lets the app check, when it opens with signal, whether its saved session still works.
+api.get('/me', (req, res) => res.json({ name: req.staff.name, email: req.staff.email }));
+
 api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
   const b = req.body || {};
   const errors = [];
@@ -105,7 +114,7 @@ api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
 
   const { entry, status } = store.saveFieldEntry({
     deviceEntryId: b.deviceEntryId, version: Number(b.version) || 1, baseVersion: Number(b.baseVersion) || 1,
-    entryDate: b.entryDate, createdOnDevice: b.createdOnDevice, recordedBy: txt(b.recordedBy, 100) || 'Field staff',
+    entryDate: b.entryDate, createdOnDevice: b.createdOnDevice, recordedBy: req.staff.name,
     projectId, businessId, entryType: b.entryType, metrics, note: txt(b.note, 4000),
     latitude: coord(b.latitude, 90), longitude: coord(b.longitude, 180),
     photo: b.photo ? { caption: txt(b.photo.caption, 100), altText: txt(b.photo.altText, 100) } : null,

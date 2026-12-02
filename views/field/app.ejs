@@ -47,10 +47,12 @@
           <input id="login-email" type="email" autocomplete="username" required>
           <label for="login-password">Password</label>
           <input id="login-password" type="password" autocomplete="current-password" required>
+          <label for="login-code">6-digit code <span class="muted">(from your authenticator app)</span></label>
+          <input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
           <p class="error" id="login-error" role="alert" hidden></p>
           <button class="btn btn-primary btn-block" type="submit">Sign in</button>
         </form>
-        <p class="hint">Preview: any email and password work until staff sign-in is connected.</p>
+        <p class="hint">First time? Set up your sign-in codes once at <a href="/admin/login">the staff portal</a>, then sign in here.</p>
       </div>
     </section>
 

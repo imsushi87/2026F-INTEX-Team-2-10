@@ -1,0 +1,83 @@
+<%# admin/staff-edit.ejs: one staff member (Admin only).
+    Details and role · temporary password · sign-in codes · remove. %>
+<%- include('partials/top', { title: person.first + ' ' + person.last, subtitle: person.role + ' · ' + person.email,
+  actions: '<a class="btn btn-outline btn-sm" href="/admin/staff">&larr; All staff</a>' }) %>
+<% const self = person.id === staffUser.id; %>
+
+<div class="two-col">
+  <section class="panel" aria-labelledby="details-title">
+    <div class="panel-head"><h2 id="details-title">Details and role</h2></div>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+    <form method="post" action="/admin/staff/<%= person.id %>" class="stack-form">
+      <div class="form-row">
+        <div class="field"><label for="first">First name</label><input id="first" name="first" maxlength="50" value="<%= form.first %>" required></div>
+        <div class="field"><label for="last">Last name</label><input id="last" name="last" maxlength="50" value="<%= form.last %>" required></div>
+      </div>
+      <div class="field"><label for="email">Email (used to sign in)</label><input id="email" name="email" type="email" maxlength="254" value="<%= form.email %>" required></div>
+      <div class="field">
+        <label for="role">Role</label>
+        <% if (self) { %>
+          <input type="hidden" name="role" value="<%= person.role %>">
+          <select id="role" disabled aria-describedby="role-help"><option><%= person.role %></option></select>
+          <p class="note" id="role-help">You can’t change your own role. Another Admin can.</p>
+        <% } else { %>
+          <select id="role" name="role" required aria-describedby="role-help">
+            <% roles.forEach((r) => { %><option value="<%= r %>"<% if (r === form.role) { %> selected<% } %>><%= r %></option><% }) %>
+          </select>
+          <p class="note" id="role-help">Admin: everything, plus CSV export and staff. Editor: inquiries, field entries and content. Viewer: read-only. Changes apply on their next click.</p>
+        <% } %>
+      </div>
+      <label class="check"><input type="checkbox" name="canSubmitField" value="on"<% if (form.canSubmitField) { %> checked<% } %>> Can use the field app (submit field entries)</label>
+      <fieldset class="field">
+        <legend>Public contact</legend>
+        <label class="check"><input type="checkbox" name="publicContact" value="on"<% if (form.publicContact) { %> checked<% } %>> Show this person as a contact on the public site</label>
+        <label for="publicTitle">Public job title</label>
+        <input id="publicTitle" name="publicTitle" maxlength="100" value="<%= form.publicTitle || '' %>" placeholder="e.g. Donor Relations (US)">
+      </fieldset>
+      <button class="btn btn-dark" type="submit">Save changes</button>
+    </form>
+  </section>
+
+  <div>
+    <section class="panel" aria-labelledby="pw-title">
+      <div class="panel-head"><h2 id="pw-title">Forgotten password</h2></div>
+      <p class="note">Set a temporary password and tell them in person or by phone (not by email). They can change it under their name after signing in.</p>
+      <form method="post" action="/admin/staff/<%= person.id %>/password" class="stack-form" autocomplete="off">
+        <div class="field">
+          <label for="new-password">New temporary password</label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required>
+        </div>
+        <button class="btn btn-outline" type="submit">Set password</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="mfa-title">
+      <div class="panel-head">
+        <h2 id="mfa-title">Sign-in codes</h2>
+        <span class="badge <%= person.mfaenabled ? 'badge-approved' : 'badge-pending' %>"><%= person.mfaenabled ? 'Set up' : 'Not set up yet' %></span>
+      </div>
+      <% if (person.mfaenabled) { %>
+        <p class="note">Lost or replaced phone? Reset their codes and they’ll scan a new QR code at their next sign-in.</p>
+        <form method="post" action="/admin/staff/<%= person.id %>/reset-mfa">
+          <button class="btn btn-danger" type="submit">Reset sign-in codes</button>
+        </form>
+      <% } else { %>
+        <p class="note">They’ll set this up the first time they sign in.</p>
+      <% } %>
+      <p class="note">Last sign-in: <%= person.lastlogin ? fmtDate(person.lastlogin) : 'never' %></p>
+    </section>
+
+    <% if (!self) { %>
+    <section class="panel panel-danger" aria-labelledby="remove-title">
+      <div class="panel-head"><h2 id="remove-title">Remove access</h2></div>
+      <p class="note">They’re signed out straight away and can’t sign in again. Their open inquiries become Unassigned. Past notes and reviews stay credited to them.</p>
+      <form method="post" action="/admin/staff/<%= person.id %>/remove" class="stack-form">
+        <label class="check"><input type="checkbox" name="confirm" value="on" required> Yes, remove <%= person.first %> <%= person.last %></label>
+        <button class="btn btn-danger-solid" type="submit">Remove access</button>
+      </form>
+    </section>
+    <% } %>
+  </div>
+</div>
+
+<%- include('partials/bottom') %>

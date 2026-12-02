@@ -1,12 +1,15 @@
-<%# admin/login.ejs: Staff sign in (wireframe screen 7). Email + password, then an MFA code step.
-    Layout only for now: APP-05 adds password checks, MFA and the session cookie. %>
+<%# admin/login.ejs: Staff sign in (wireframe screen 7), three steps on one template:
+      step 'password' — email + password
+      step 'verify'   — 6-digit code from the authenticator app
+      step 'setup'    — first sign-in: scan the QR code, then confirm one code
+    Errors use one generic message so attackers can't tell which part was wrong. %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Staff sign in | SR&amp;C</title>
+  <title><%= step === 'password' ? 'Staff sign in' : step === 'verify' ? 'Enter your code' : 'Set up sign-in codes' %> | SR&amp;C</title>
   <%- include('../partials/brand-head') %>
 </head>
 <body>
@@ -16,26 +19,61 @@
         <img class="logo-for-light" src="/img/brand/logo-full-light.webp" alt="" width="124" height="140">
         <img class="logo-for-dark" src="/img/brand/logo-full-dark.webp" alt="" width="124" height="140" loading="lazy">
       </a>
-      <h1>Staff sign in</h1>
-      <%# Error area: one generic message so attackers can't tell which part was wrong. %>
-      <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
-      <form method="post" action="/admin/login" class="stack-form">
-        <div class="field">
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="username" required>
-        </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
-        </div>
-        <div class="field mfa-step">
-          <label for="code">Verification code <span class="optional">(from your authenticator app)</span></label>
-          <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code">
-        </div>
-        <button class="btn btn-dark btn-lg" type="submit">Sign in</button>
-      </form>
-      <p class="alert alert-warning login-foot"><strong>Preview:</strong> sign-in isn’t connected yet, so this button opens the dashboard.</p>
-      <p class="login-foot"><a href="/">&larr; Back to the public site</a></p>
+
+      <% if (step === 'password') { %>
+        <h1>Staff sign in</h1>
+        <% if (notice) { %><div class="alert alert-success" role="status"><%= notice %></div><% } %>
+        <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+        <form method="post" action="/admin/login" class="stack-form">
+          <% if (next) { %><input type="hidden" name="next" value="<%= next %>"><% } %>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" value="<%= email %>" required<% if (!email) { %> autofocus<% } %>>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required<% if (email) { %> autofocus<% } %>>
+          </div>
+          <button class="btn btn-dark btn-lg" type="submit">Continue</button>
+        </form>
+        <p class="login-foot">New to SR&amp;C? <a href="/admin/request-access">Request access</a> · Forgot your password? Ask an SR&amp;C admin.</p>
+
+      <% } else if (step === 'verify') { %>
+        <h1>Enter your code</h1>
+        <p class="login-foot">Open your authenticator app and enter the 6-digit code for <strong><%= email %></strong>.</p>
+        <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+        <form method="post" action="/admin/login/verify" class="stack-form">
+          <div class="field">
+            <label for="code">Verification code</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+          </div>
+          <button class="btn btn-dark btn-lg" type="submit">Sign in</button>
+        </form>
+        <p class="login-foot">Lost your phone? Ask an SR&amp;C admin to reset your sign-in codes.</p>
+
+      <% } else { %>
+        <h1>Set up sign-in codes</h1>
+        <p>SR&amp;C staff sign in with a password <strong>and</strong> a code from a phone app. This takes one minute, once.</p>
+        <ol class="plain-list">
+          <li>Install a free authenticator app, such as Google Authenticator or Microsoft Authenticator.</li>
+          <li>In the app, add an account and scan this code:</li>
+        </ol>
+        <img class="mfa-qr" src="<%= qr %>" alt="QR code for setting up SR&amp;C sign-in codes" width="220" height="220">
+        <details class="mfa-manual">
+          <summary>Can’t scan? Enter this key instead</summary>
+          <p><code class="mfa-key"><%= secret %></code><br><span class="note">Account: <%= email %> · Time-based</span></p>
+        </details>
+        <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+        <form method="post" action="/admin/login/setup" class="stack-form">
+          <div class="field">
+            <label for="code">3. Enter the 6-digit code the app shows</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+          </div>
+          <button class="btn btn-dark btn-lg" type="submit">Finish and sign in</button>
+        </form>
+      <% } %>
+
+      <p class="login-foot"><% if (step !== 'password') { %><a href="/admin/login">Start again</a> · <% } %><a href="/">&larr; Back to the public site</a></p>
     </div>
   </main>
 </body>

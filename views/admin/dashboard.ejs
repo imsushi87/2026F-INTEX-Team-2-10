@@ -38,7 +38,7 @@
     <a class="btn btn-dark" href="/admin/field-entries">Review field entries</a>
     <a class="btn btn-outline" href="/admin/inquiries?status=New">Reply to new inquiries</a>
     <a class="btn btn-outline" href="/admin/content">Edit website content</a>
-    <a class="btn btn-outline" href="/admin/inquiries.csv">Export CRM (CSV)</a>
+    <% if (can('exportCsv')) { %><a class="btn btn-outline" href="/admin/inquiries.csv">Export CRM (CSV)</a><% } %>
   </div>
 </section>
 

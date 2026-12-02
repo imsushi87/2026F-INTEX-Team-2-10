@@ -7,13 +7,17 @@
   "scripts": {
     "start": "node app.js",
     "dev": "node --watch app.js",
-    "db:check": "node scripts/db-check.js"
+    "db:check": "node scripts/db-check.js",
+    "seed:staff": "node scripts/seed-staff-passwords.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
+    "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
@@ -21,6 +25,7 @@
     "express-session": "^1.19.0",
     "helmet": "^8.3.0",
     "knex": "^3.3.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4"
   }
 }

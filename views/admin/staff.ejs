@@ -1,0 +1,122 @@
+<%# admin/staff.ejs: Staff (Admin only).
+    1. Waiting for approval — people who used "Request access": pick a role, then Approve or Decline.
+    2. Staff — everyone who can sign in; "Manage" opens their page (role, password, codes, remove).
+    3. Add a staff member — with a temporary password given in person.
+    4. Removed — accounts kept for history; can be restored. %>
+<%- include('partials/top', { title: 'Staff', subtitle: 'Who can sign in to the staff portal, and what they can do.' }) %>
+<%
+  const roleHelp = {
+    Admin: 'Everything, plus CSV export and this Staff page',
+    Editor: 'Work inquiries, approve field entries, edit and publish content',
+    Viewer: 'Read-only (plus the field app if allowed)',
+  };
+  const roleSelect = (id, selected) => `<select id="${id}" name="role" required>${roles.map((r) => `<option value="${r}"${r === selected ? ' selected' : ''}>${r}</option>`).join('')}</select>`;
+%>
+
+<% if (staff.pending.length) { %>
+<section class="panel panel-attention" aria-labelledby="pending-title">
+  <div class="panel-head">
+    <h2 id="pending-title">Waiting for approval (<%= staff.pending.length %>)</h2>
+  </div>
+  <p class="note">These people asked for access on the sign-in page. Only approve people you know work or volunteer with SR&amp;C. Check the email address carefully.</p>
+  <ul class="plain-list request-list">
+    <% staff.pending.forEach((p) => { %>
+      <li class="request-item">
+        <div>
+          <strong><%= p.first %> <%= p.last %></strong><br>
+          <a href="mailto:<%= p.email %>"><%= p.email %></a>
+        </div>
+        <form method="post" action="/admin/staff/<%= p.id %>/approve" class="inline-form">
+          <div class="field">
+            <label for="role-<%= p.id %>">Role</label>
+            <%- roleSelect(`role-${p.id}`, 'Viewer') %>
+          </div>
+          <label class="check"><input type="checkbox" name="canSubmitField" value="on"> Can use the field app</label>
+          <button class="btn btn-dark btn-sm" type="submit">Approve<span class="visually-hidden"> <%= p.first %> <%= p.last %></span></button>
+        </form>
+        <form method="post" action="/admin/staff/<%= p.id %>/decline">
+          <button class="btn btn-danger btn-sm" type="submit">Decline<span class="visually-hidden"> <%= p.first %> <%= p.last %></span></button>
+        </form>
+      </li>
+    <% }) %>
+  </ul>
+</section>
+<% } %>
+
+<section class="panel" aria-labelledby="staff-title">
+  <div class="panel-head"><h2 id="staff-title">Staff (<%= staff.active.length %>)</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Field app</th><th scope="col">Sign-in codes</th><th scope="col">Last sign-in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <% staff.active.forEach((s) => { %>
+          <tr>
+            <td><%= s.first %> <%= s.last %><% if (s.id === staffUser.id) { %> <span class="note">(you)</span><% } %></td>
+            <td><%= s.email %></td>
+            <td><%= s.role %></td>
+            <td><%= s.canSubmitField ? 'Yes' : '—' %></td>
+            <td><span class="badge <%= s.mfaenabled ? 'badge-approved' : 'badge-pending' %>"><%= s.mfaenabled ? 'Set up' : 'Not set up yet' %></span></td>
+            <td><%= s.lastlogin ? fmtDate(s.lastlogin) : 'Never' %></td>
+            <td><a class="btn btn-outline btn-sm" href="/admin/staff/<%= s.id %>">Manage<span class="visually-hidden"> <%= s.first %> <%= s.last %></span></a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <details class="role-help">
+    <summary>What can each role do?</summary>
+    <dl class="detail-list">
+      <% roles.forEach((r) => { %><dt><%= r %></dt><dd><%= roleHelp[r] %></dd><% }) %>
+    </dl>
+    <p class="note">Keep at least two Admins, so one can always help the other (for example after a lost phone).</p>
+  </details>
+</section>
+
+<section class="panel" aria-labelledby="add-title">
+  <div class="panel-head"><h2 id="add-title">Add a staff member</h2></div>
+  <p class="note">Or ask them to use <strong>Request access</strong> on the sign-in page, and approve them above.</p>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/admin/staff" class="stack-form form-narrow" autocomplete="off">
+    <div class="form-row">
+      <div class="field"><label for="add-first">First name</label><input id="add-first" name="first" maxlength="50" value="<%= form.first || '' %>" required></div>
+      <div class="field"><label for="add-last">Last name</label><input id="add-last" name="last" maxlength="50" value="<%= form.last || '' %>" required></div>
+    </div>
+    <div class="field"><label for="add-email">Email</label><input id="add-email" name="email" type="email" maxlength="254" value="<%= form.email || '' %>" required></div>
+    <div class="field">
+      <label for="add-role">Role</label>
+      <%- roleSelect('add-role', form.role || 'Viewer') %>
+    </div>
+    <label class="check"><input type="checkbox" name="canSubmitField" value="on"<% if (form.canSubmitField) { %> checked<% } %>> Can use the field app</label>
+    <div class="field">
+      <label for="add-password">Temporary password</label>
+      <input id="add-password" name="password" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required aria-describedby="add-password-help">
+      <p class="note" id="add-password-help">At least <%= passwordMin %> characters. Tell them in person, and ask them to change it under their name (top right) after signing in.</p>
+    </div>
+    <button class="btn btn-dark" type="submit">Add staff member</button>
+  </form>
+</section>
+
+<% if (staff.removed.length) { %>
+<section class="panel" aria-labelledby="removed-title">
+  <details>
+    <summary id="removed-title">Removed accounts (<%= staff.removed.length %>)</summary>
+    <p class="note">These people can’t sign in. They’re kept because past notes, reviews or audit records point to them. Restoring sets a new temporary password.</p>
+    <ul class="plain-list request-list">
+      <% staff.removed.forEach((p) => { %>
+        <li class="request-item">
+          <div><strong><%= p.first %> <%= p.last %></strong><br><%= p.email %> · was <%= p.role %></div>
+          <form method="post" action="/admin/staff/<%= p.id %>/restore" class="inline-form" autocomplete="off">
+            <div class="field"><label for="restore-role-<%= p.id %>">Role</label><%- roleSelect(`restore-role-${p.id}`, p.role) %></div>
+            <div class="field"><label for="restore-pw-<%= p.id %>">Temporary password</label><input id="restore-pw-<%= p.id %>" name="password" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required></div>
+            <button class="btn btn-outline btn-sm" type="submit">Restore<span class="visually-hidden"> <%= p.first %> <%= p.last %></span></button>
+          </form>
+        </li>
+      <% }) %>
+    </ul>
+  </details>
+</section>
+<% } %>
+
+<%- include('partials/bottom') %>

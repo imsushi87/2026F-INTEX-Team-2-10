@@ -648,6 +648,28 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .login-card h1 { font-size: 1.55rem; text-align: center; }
 .login-foot { text-align: center; font-size: 0.92rem; margin: 1.25rem 0 0; }
 .mfa-step { border-top: 1px solid var(--line); padding-top: 1rem; }
+/* MFA setup: QR on a white tile in both themes (scanners need dark-on-light). */
+.mfa-qr { margin: 0.5rem auto 1rem; background: #ffffff; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.mfa-manual { margin-bottom: 1rem; }
+.mfa-key { font-size: 1rem; letter-spacing: 0.08em; word-break: break-all; }
+.admin-user form { display: inline; }
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
+.link-button:hover { color: var(--link-hover); }
+
+/* Staff management: access requests, add/edit forms, remove */
+.nav-count { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 0.78rem; font-weight: 700; }
+.panel-attention { border-left: 6px solid var(--warn-ink); }
+.panel-danger { border-left: 6px solid var(--danger); }
+.form-narrow { max-width: 36rem; }
+.form-row { display: grid; gap: 1.15rem; }
+@media (min-width: 36rem) { .form-row { grid-template-columns: 1fr 1fr; } }
+.request-list { list-style: none; padding: 0; margin: 0; }
+.request-item { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: flex-end; justify-content: space-between; padding: 1rem 0; border-top: 1px solid var(--line); }
+.request-item > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
+.inline-form .check { padding-top: 0; align-items: center; }
+.role-help { margin-top: 1rem; }
+.hp-field { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* Database alignment: business facts + stage tracker (BUSINESSSTAGE), plain lists */
 .biz-facts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; margin: .75rem 0; }

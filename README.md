@@ -9,13 +9,51 @@ One-time database setup (each teammate builds their own copy):
 
 1. Install PostgreSQL + pgAdmin. In pgAdmin, right-click **Databases > Create > Database...** and name it `srca`.
 2. Open a Query Tool on `srca` and run `database/srca_create.sql`, then `database/srca_populate.sql`.
-3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`). Never commit `.env`.
+3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`), plus
+   `DEMO_STAFF_PASSWORD` (12+ characters) and a `SESSION_SECRET`. Never commit `.env`.
 
 ```bash
-npm install        # first time, and after package.json changes
-npm run db:check   # should print "Core tables found: 4 of 4. Inquiries: 5."
-npm run dev        # auto-restarts when you save a file
+npm install          # first time, and after package.json changes
+npm run db:check     # should print "Core tables found: 4 of 4. Inquiries: 5."
+npm run seed:staff   # gives the 5 sample staff DEMO_STAFF_PASSWORD (rerun after reloading the SQL)
+npm run dev          # auto-restarts when you save a file
+npm test             # sign-in, MFA, roles and field-app tests (uses your local database)
 ```
+
+### Staff sign-in (demo)
+
+Go to `/admin/login` and sign in with a sample email below and your `DEMO_STAFF_PASSWORD`. The first
+time, the site shows a QR code: scan it with an authenticator app (Google Authenticator, Microsoft
+Authenticator, Authy...) and enter the 6-digit code. After that, every sign-in asks for a code.
+
+| Role | Email | Can do |
+|---|---|---|
+| Admin | `gtuhaika@srca.org` | Everything, plus CSV export and the Staff page (accounts, roles, approvals) |
+| Editor | `ecarter@srca.org`, `dfiu@srca.org` | Update inquiries, review field entries, edit and publish content |
+| Viewer | `rkwaiga@srca.org`, `psade@srca.org` | Read-only |
+
+The field app (`/field`) uses the same accounts but only for staff with `CanSubmitFieldEntries`
+(Grace, Ruth, Peter). Set up the code at `/admin/login` once, then sign in on the phone with email,
+password and code. Lost phone: an Admin uses **Staff > Manage > Reset sign-in codes**.
+
+### Managing staff (Admins, no developer needed)
+
+- **New people** click *Request access* on the sign-in page. The account stays switched off until an
+  Admin approves it on **Staff** (the tab shows how many are waiting) and picks the role, or declines it.
+- **Add someone directly:** Staff > *Add a staff member*, with a temporary password given in person.
+- **Change a role, name, email, field app access or public contact listing:** Staff > *Manage*.
+  Role changes apply on the person's next click. You can't change your own role or remove yourself,
+  and there is always at least one active Admin.
+- **Forgotten password:** Staff > Manage > *Forgotten password*. Anyone can change their own password
+  by clicking their name (top right).
+- **Remove:** Staff > Manage > *Remove access*. They're signed out at once and their open inquiries
+  become Unassigned. People with history (notes, reviews, sign-ins) are kept but switched off so
+  records still say who did what, and can be restored; everyone else is deleted.
+- Every one of these actions is written to AUDITLOG.
+
+How the state is stored (no extra columns, per the database context document): *Active* is
+`Active = TRUE`; *waiting for approval* is `Active = FALSE` with a real password hash and no
+`LastLogin`; *removed* accounts have their password hash and MFA secret cleared.
 
 Rerunning `srca_populate.sql` resets your local data to the sample rows. If someone changes the
 database design, they update both SQL files in `database/` in the same pull request and everyone reruns them.
@@ -32,13 +70,14 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 4 | Impact Map | `/impact-map` | Leaflet + OpenStreetMap (external API), pillar filters, detail panel, plain list fallback |
 | 5 | Get Involved / Contact | `/get-involved` | Donate / University / Business paths, inquiry form with conditional fields, named contact |
 | 6 | Privacy Policy | `/privacy` | Plain-language policy with on-page contents |
-| 7 | Staff sign in | `/admin/login` | Email, password, MFA code (layout only) |
+| 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in). *Request access* at `/admin/request-access` |
+| – | Staff (Admin) | `/admin/staff` | Approve/decline requests, add staff, change roles, reset passwords and codes, remove/restore. My account: `/admin/account` |
 | 8 | Dashboard | `/admin` | 4 coloured KPI tiles, "Needs a reply" card (5+ business days), recent inquiries, quick actions |
 | 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/owner filters, CSV export |
 | 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
 | 11 | Field entry review | `/admin/field-entries` | Pending/Approved/Rejected tabs, consent check, approve/reject with reason |
 | 12 | Content | `/admin/content` | Pages/Projects/Businesses/Stories tabs, edit panel, Save draft / Publish, version number |
-| 13 | Field login | `/field` | Email + password (preview: any). First sign-in needs signal, then the app opens offline |
+| 13 | Field login | `/field` | Email, password and authenticator code. First sign-in needs signal, then the app opens offline (14-day session) |
 | 14 | Field home | `/field` | Big tap tiles (Visit, People served, Business metrics, Story + photo), waiting count, Sync now, recent entries |
 | 15 | New entry | `/field` | 3 short steps: what/where (project, type, date, GPS or typed place) → numbers + note → photo + consent (guardian for children) |
 | 16 | Waiting to send | `/field` | Offline queue with status badges, Edit before sending, Retry, last successful sync |
@@ -65,7 +104,6 @@ public/js/site.js           Menu, cookie banner, conditional form fields (site w
 public/js/map.js            Impact Map
 routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
 data/programs.js            Provinces, locations, projects, businesses, metric types, exchange rate (SAMPLE)
-data/staff.js               Sample staff logins and roles
 views/field/app.ejs         Field app: all 4 screens in one small page
 views/field/sw.js           Service worker (offline copy of the app + background sync)
 public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
@@ -86,8 +124,10 @@ are named after the columns they fill.
   queries on `FIELDENTRY` / `ENTRYMETRIC` / `PHOTO` and `PAGECONTENT` that return the same shapes,
   and the views don't change. The stats in `data/site.js` should become a query over approved field
   entries (WEB-03 / FIELD-08).
-- **Until login exists (APP-05):** notes and status changes are credited to the first active Admin.
-  Swap `actingStaffId()` in `services/inquiries.js` for the signed-in user's StaffID.
+- **Who did it:** notes, status changes, reviews and exports are credited to the signed-in staff
+  member (`req.staff.id` from the session). Sign-ins and CSV exports are written to `AUDITLOG`.
+- **Sessions** are stored in a `session` table that the app creates automatically on first start
+  (connect-pg-simple), so staff stay signed in across restarts and multiple Beanstalk servers.
 - Table and column names are lowercase in queries (`inquiry`, `contactfirst`): the create script
   uses unquoted names. Emails are stored lowercase (a CHECK constraint enforces it).
 - Use `db.transaction()` when one action writes several tables, and always pass user input as
@@ -96,7 +136,12 @@ are named after the columns they fill.
 ### On AWS (Elastic Beanstalk + RDS)
 
 Set Beanstalk environment properties with the same names as `.env`: `DB_HOST` (RDS endpoint),
-`DB_PORT=5432`, `DB_NAME=srca`, `DB_USER` and `DB_PASSWORD` (from Secrets Manager), `DB_SSL=true`.
+`DB_PORT=5432`, `DB_NAME=srca`, `DB_USER` and `DB_PASSWORD` (from Secrets Manager), `DB_SSL=true`,
+`NODE_ENV=production` and `SESSION_SECRET` (a long random string, also from Secrets Manager). The app
+refuses to start in production without `SESSION_SECRET`. Session cookies are HTTPS-only in production;
+set `COOKIE_SECURE=false` only while the site is on plain HTTP. The database user needs permission
+to create the `session` table on first start (or create it once with the SQL in
+`node_modules/connect-pg-simple/table.sql`).
 Run the two SQL files against RDS once. The RDS security group should allow port 5432 only from
 the Beanstalk instances' security group.
 
@@ -112,10 +157,11 @@ the Beanstalk instances' security group.
 | Inquiry saved to PostgreSQL | Complete (CONTACT, INQUIRY, INQUIRYPILLAR, INQUIRYSUPPORT, NOTE, STATUSHISTORY) |
 | Cookie consent banner sets a cookie (IS 403) | Complete |
 | External API (IS 403): Leaflet + OpenStreetMap on the Impact Map | Complete |
-| Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete (front end; needs login) |
-| Staff login, MFA, roles | Not complete (layout only, APP-05/06/07) |
+| Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete |
+| Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins and exports, `npm test` |
+| Staff management | Complete: request access + Admin approval, add/edit/remove/restore staff, role changes, password resets, all audited |
 | Impact Map shows approved field entries | Not complete (sample locations) |
-| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete (front end + sync API; real sign-in and DB still to connect) |
+| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete (front end + sync API + real sign-in; entries still in memory, DB to connect) |
 
 ## Content decisions to confirm with SRCA
 
