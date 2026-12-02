@@ -1,0 +1,111 @@
+/**
+ * outbox.js — the phone's "outbox" for field entries (IndexedDB) + sync.
+ *
+ * Used by BOTH the page (field.js) and the service worker (sw.js), so it only
+ * uses things available in both: indexedDB, fetch, Blob. No DOM.
+ *
+ * Entry states:  waiting -> sending -> sent   (or failed -> retried later)
+ * An entry with a photo is 'sent' only after BOTH the record and the photo
+ * reach the server. If the photo upload drops, only the photo is retried.
+ */
+var Outbox = (function () {
+  var DB_NAME = 'srca-field', STORE = 'entries', META = 'meta';
+
+  function open() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        db.createObjectStore(STORE, { keyPath: 'clientId' });
+        db.createObjectStore(META);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function tx(storeName, mode, fn) {
+    return open().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction(storeName, mode);
+        var result = fn(t.objectStore(storeName));
+        t.oncomplete = function () { resolve(result instanceof IDBRequest ? result.result : result); };
+        t.onerror = function () { reject(t.error); };
+      });
+    });
+  }
+
+  /** A unique ID made on the phone, so retries never create duplicates. */
+  function newId() {
+    if (self.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  var api = {
+    newId: newId,
+    put: function (entry) { return tx(STORE, 'readwrite', function (s) { return s.put(entry); }); },
+    get: function (id) { return tx(STORE, 'readonly', function (s) { return s.get(id); }); },
+    all: function () {
+      return tx(STORE, 'readonly', function (s) { return s.getAll(); }).then(function (list) {
+        return (list || []).sort(function (a, b) { return b.createdAt - a.createdAt; });
+      });
+    },
+    getMeta: function (key) { return tx(META, 'readonly', function (s) { return s.get(key); }); },
+    setMeta: function (key, val) { return tx(META, 'readwrite', function (s) { return s.put(val, key); }); },
+
+    /**
+     * Send every entry that isn't fully sent. Safe to call any time, as often
+     * as you like (on app open, when signal returns, on the Sync button, from
+     * the service worker's background sync). A simple lock stops overlaps.
+     */
+    sync: function () {
+      if (api._syncing) return api._syncing;
+      api._syncing = api.all().then(function (list) {
+        var todo = list.filter(function (e) { return e.status !== 'sent'; });
+        return todo.reduce(function (p, e) { return p.then(function () { return sendOne(e); }); }, Promise.resolve());
+      }).then(function () {
+        return api.all().then(function (list) {
+          var left = list.filter(function (e) { return e.status !== 'sent'; }).length;
+          if (!left) return api.setMeta('lastSync', Date.now());
+        });
+      }).finally(function () { api._syncing = null; });
+      return api._syncing;
+    },
+  };
+
+  function sendOne(e) {
+    e.status = 'sending'; e.error = null;
+    return api.put(e).then(function () {
+      if (e.serverStatus === 'saved') return; // record already on server; maybe only the photo is left
+      return fetch('/api/field/entries', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: e.clientId, version: e.version, baseVersion: e.baseVersion, date: e.date, worker: e.worker,
+          projectId: e.projectId, type: e.type, metrics: e.metrics, note: e.note,
+          location: e.location, locationText: e.locationText, hasPhoto: !!e.photo, consent: e.consent,
+        }),
+      }).then(function (r) {
+        if (!r.ok) throw new Error('Server said ' + r.status);
+        return r.json();
+      }).then(function (data) {
+        e.serverStatus = 'saved'; e.serverId = data.id;
+        if (data.status === 'conflict') e.conflict = true; // staff will choose a version in the admin
+      });
+    }).then(function () {
+      if (!e.photo || e.photoSent) return;
+      return fetch('/api/field/entries/' + encodeURIComponent(e.clientId) + '/photo', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'image/jpeg' }, body: e.photo,
+      }).then(function (r) { if (!r.ok) throw new Error('Photo upload failed (' + r.status + ')'); e.photoSent = true; });
+    }).then(function () {
+      e.status = 'sent'; e.sentAt = Date.now();
+      return api.put(e);
+    }).catch(function (err) {
+      // No signal or server error: leave it in the outbox for next time.
+      e.status = 'failed'; e.error = navigator.onLine === false ? 'No signal' : String(err.message || err);
+      e.attempts = (e.attempts || 0) + 1;
+      return api.put(e);
+    });
+  }
+
+  return api;
+})();

@@ -18,7 +18,7 @@
           <% rows.forEach((e) => { %>
             <tr class="<%= selected && selected.id === e.id ? 'is-selected' : '' %>">
               <td><a href="/admin/field-entries?tab=<%= tab %>&id=<%= e.id %>"<% if (selected && selected.id === e.id) { %> aria-current="true"<% } %>><%= fmtDate(e.date) %></a></td>
-              <td><%= e.worker %></td><td><%= e.project %> <span class="badge">Sample</span></td><td><%= e.type %></td>
+              <td><%= e.worker %></td><td><%= e.project %> <span class="badge"><%= e.source === 'field-app' ? 'From phone' : 'Sample' %></span><% if (e.conflict) { %> <span class="badge badge-rejected">Conflict</span><% } %></td><td><%= e.type %></td>
               <td><%= e.photo ? (e.consent.recorded ? 'Recorded' : 'Missing') : 'No photo' %></td>
             </tr>
           <% }) %>
@@ -33,6 +33,22 @@
       <h2 id="entry-title"><%= selected.project %></h2>
       <span class="badge badge-<%= selected.status %>"><%= selected.status %></span>
     </div>
+    <% if (selected.conflict) { %>
+      <div class="conflict-box" role="alert">
+        <h3>Two versions of this entry</h3>
+        <p>The field worker edited this entry on their phone after it changed here. Pick which version to keep.</p>
+        <dl class="detail-list">
+          <dt>Phone version</dt><dd><%= selected.conflict.type %>, <%= selected.conflict.project %></dd>
+          <% Object.entries(selected.conflict.metrics || {}).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
+          <dt>Phone note</dt><dd><%= selected.conflict.note || '(none)' %></dd>
+        </dl>
+        <form method="post" action="/admin/field-entries/<%= selected.id %>/conflict" class="button-row">
+          <button class="btn btn-dark" name="keep" value="server">Keep this version</button>
+          <button class="btn btn-outline" name="keep" value="phone">Keep phone version</button>
+        </form>
+      </div>
+    <% } %>
+    <% if (!selected.photo && selected.photoExpected) { %><p class="muted">Photo is still uploading from the phone.</p><% } %>
     <% if (selected.photo) { %><img class="entry-photo" src="<%= selected.photo %>" alt="Photo attached to this field entry" loading="lazy"><% } %>
     <dl class="detail-list">
       <dt>Pillar</dt><dd><%= pillarName(selected.pillar) %></dd>
@@ -41,7 +57,7 @@
       <dt>Location</dt><dd><%= selected.location %></dd>
       <% Object.entries(selected.metrics).forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %>
       <dt>Consent</dt>
-      <dd><% if (!selected.photo) { %>No photo or story to consent to<% } else if (selected.consent.recorded) { %><span class="consent-ok">✓ Given by <%= selected.consent.by %> on <%= fmtDate(selected.consent.at) %></span><% } else { %><span class="consent-missing">✗ Missing: photo can’t be published</span><% } %></dd>
+      <dd><% if (!selected.photo && !selected.photoExpected && selected.type !== 'Story') { %>No photo or story to consent to<% } else if (selected.consent.recorded) { %><span class="consent-ok">✓ Given by <%= selected.consent.by %> on <%= fmtDate(selected.consent.at) %></span><% } else { %><span class="consent-missing">✗ Missing: photo can’t be published</span><% } %></dd>
       <% if (selected.reason) { %><dt>Reject reason</dt><dd><%= selected.reason %></dd><% } %>
       <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %></dd><% } %>
     </dl>
