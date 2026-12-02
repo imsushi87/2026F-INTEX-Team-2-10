@@ -41,6 +41,7 @@ test.before(async () => {
     before[t] = (await db(t).max({ m: id }).first()).m || 0;
   }
   before.business1 = await db('business').where('businessid', 1).first();
+  before.business2 = await db('business').where('businessid', 2).first();
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -61,6 +62,7 @@ test.after(async () => {
   await db('pagecontent').where('pagecontentid', '>', before.pagecontent).del();
   await db('project').where('projectid', '>', before.project).del();
   await db('business').where('businessid', 1).update(before.business1);
+  await db('business').where('businessid', 2).update(before.business2);
   fs.readdirSync(UPLOAD_DIR).filter((f) => f.startsWith('test-')).forEach((f) => fs.unlinkSync(path.join(UPLOAD_DIR, f)));
   await restoreStaff();
   await new Promise((resolve) => server.close(resolve));
@@ -242,6 +244,26 @@ test('projects and businesses are edited (and added) without a developer', async
   assert.equal(added.status, 303);
   assert.ok((await client().get('/impact-map')).text.includes(name), 'new project pinned on the map');
   assert.ok(await db('auditlog').where({ auditaction: 'Create', audittable: 'PROJECT' }).first());
+});
+
+test('an Admin can end a pilot (hidden from the public site and field app) and restore it', async () => {
+  const admin = client();
+  await signIn(admin, STAFF.ADMIN);
+  const b = before.business2;
+  const form = { name: b.businessname, description: b.description, statusOrStage: 'Pilot', locationId: b.locationid, startDate: '2026-10-15', endDate: '2027-04-15' };
+  assert.match((await admin.get('/admin/content?tab=Businesses&edit=2')).text, /End now and hide from site/);
+  assert.ok((await client().get('/our-work')).text.includes(b.businessname));
+
+  const ended = await follow(admin, await admin.post('/admin/content/Businesses/2', { ...form, action: 'end' }));
+  assert.match(ended.flash.text, /^Ended/);
+  assert.equal((await db('business').where('businessid', 2).first('enddate')).enddate.toISOString().slice(0, 10) <= today, true);
+  assert.ok(!(await client().get('/our-work')).text.includes(b.businessname), 'hidden from Our Work');
+  assert.ok(!(await client().get('/impact-map')).text.includes(b.businessname), 'hidden from the map');
+  assert.match((await admin.get('/admin/content?tab=Businesses')).text, /Ended, hidden/);
+
+  const restored = await follow(admin, await admin.post('/admin/content/Businesses/2', { ...form, action: 'restore' }));
+  assert.match(restored.flash.text, /^Restored/);
+  assert.ok((await client().get('/our-work')).text.includes(b.businessname), 'back on Our Work');
 });
 
 test('the public inquiry form is rate limited (spam protection)', async () => {

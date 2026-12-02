@@ -247,8 +247,15 @@ router.post('/content/Stories/:id/photos', editContent, contentAction('Stories',
 for (const [tab, kind] of [['Projects', 'project'], ['Businesses', 'business']]) {
   router.post(`/content/${tab}/:id`, editContent, contentAction(tab, async (req, res) => {
     const id = req.params.id === 'new' ? null : req.params.id;
-    const saved = await content.saveProgram(kind, id, req.body, res.locals.programs, req.staff.id);
-    return { message: id ? 'Saved. The public site shows the change now.' : `New ${kind} added.`, to: contentUrl(tab, saved) };
+    // "End now" sets EndDate to today (hidden from the public site and field app); "Restore" clears it.
+    const action = id ? req.body.action : null;
+    const form = action === 'end' ? { ...req.body, endDate: res.locals.programs.today() }
+      : action === 'restore' ? { ...req.body, endDate: '' } : req.body;
+    const saved = await content.saveProgram(kind, id, form, res.locals.programs, req.staff.id);
+    const message = action === 'end' ? `Ended. This ${kind} no longer shows on the public site or in the field app.`
+      : action === 'restore' ? 'Restored. It shows on the public site again.'
+        : id ? 'Saved. The public site shows the change now.' : `New ${kind} added.`;
+    return { message, to: contentUrl(tab, saved) };
   }));
 }
 

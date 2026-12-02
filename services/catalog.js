@@ -72,6 +72,12 @@ async function load() {
   out.getProject = (id) => out.projects.find((p) => p.id === Number(id)) || null;
   out.getBusiness = (id) => out.businesses.find((b) => b.id === Number(id)) || null;
   out.getMetricType = (id) => out.metricTypes.find((m) => m.id === Number(id)) || null;
+  // A PROJECT or BUSINESS has ended once its EndDate is today or earlier. Ended programs stay
+  // in the database (field entries point to them) but the public site and field app hide them.
+  out.today = () => new Date().toISOString().slice(0, 10);
+  out.hasEnded = (item) => !!(item && item.endDate) && item.endDate <= out.today();
+  out.activeProjects = () => out.projects.filter((p) => !out.hasEnded(p));
+  out.activeBusinesses = () => out.businesses.filter((b) => !out.hasEnded(b));
   return out;
 }
 

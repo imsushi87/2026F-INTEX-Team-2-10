@@ -45,7 +45,12 @@
       <% mapSites.forEach((s) => { const p = pillars.find((x) => x.slug === s.pillar); %>
         <li data-pillar="<%= s.pillar %>">
           <span class="dot dot-<%= p.color %>" aria-hidden="true"></span>
-          <div><strong><%= s.name %></strong> <span class="muted">· <%= s.province %> · <%= p.name %></span><br><%= s.detail %> <em><%= s.result %></em></div>
+          <div class="site-body">
+            <h3><%= s.name %></h3>
+            <p class="site-meta"><%= s.province %> <span aria-hidden="true">·</span> <%= p.name %></p>
+            <p><%= s.detail %></p>
+            <p class="site-status"><%= s.result %></p>
+          </div>
         </li>
       <% }) %>
     </ul>

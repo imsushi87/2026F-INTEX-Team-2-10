@@ -28,7 +28,7 @@ module.exports = [
     shortName: 'clean water & shelter',
     color: 'green',
     icon: 'basic-needs.svg',
-    photo: { src: '/img/photos/water.webp', alt: 'A large blue water tank installed beside a raised wooden home', width: 519, height: 867 },
+    photo: { src: '/img/photos/water-tank-women.webp', alt: 'Janis Lindley with local residents beside a new water tank donated by The Church of Jesus Christ of Latter-day Saints', width: 600, height: 800 },
     stat: { value: '105', label: 'WASH stations built, serving 450+ people' },
     summary: 'Building water and sanitation stations, repairing homes, and feeding families with no other support.',
     problem: 'Safe water, a sound roof and enough food come before school or work can.',

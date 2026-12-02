@@ -228,7 +228,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .badge-proposed, .badge-contacted { background: var(--info-bg); color: var(--info-ink); }
 .badge-pilot, .badge-approved, .badge-published, .badge-partner-donor, .badge-in-conversation { background: var(--success-bg); color: var(--success); }
 .badge-rejected, .badge-overdue { background: var(--danger-bg); color: var(--danger); }
-.badge-closed { background: var(--neutral-bg); color: var(--neutral-ink); }
+.badge-closed, .badge-ended { background: var(--neutral-bg); color: var(--neutral-ink); }
 
 /* 5. Header, navigation & theme toggle ----------------------------------- */
 .site-header { background: var(--header-bg); color: var(--header-ink); border-bottom: 1px solid var(--header-line); position: sticky; top: 0; z-index: 1000; }
@@ -254,11 +254,12 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .nav-toggle-bar::after { top: 6px; }
 
 .theme-toggle {
-  display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
-  background: none; color: var(--header-ink); border: 2px solid currentColor; border-radius: 50%; cursor: pointer;
+  display: none; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+  background: none; color: var(--header-ink); border: 1.5px solid currentColor; border-radius: 50%; cursor: pointer; opacity: 0.85;
 }
+.theme-toggle .theme-icon { width: 16px; height: 16px; }
 .js .theme-toggle { display: inline-flex; }
-.theme-toggle:hover { background: var(--header-ink); color: var(--header-bg); }
+.theme-toggle:hover { background: var(--header-ink); color: var(--header-bg); opacity: 1; }
 .theme-icon-sun { display: none; }
 :root[data-theme="dark"] .theme-icon-sun { display: block; }
 :root[data-theme="dark"] .theme-icon-moon { display: none; }
@@ -335,8 +336,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 
 /* 7. Cards --------------------------------------------------------------- */
 .pillar-grid, .path-grid, .biz-grid, .people-grid, .partner-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
-@media (min-width: 48rem) { .pillar-grid, .path-grid, .biz-grid, .people-grid { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; } .partner-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 64rem) { .partner-grid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 48rem) { .people-grid { grid-template-columns: repeat(2, 1fr); } .pillar-grid, .path-grid, .biz-grid { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; } }
 
 .pillar-card, .path-card, .biz-card, .person-card, .partner-card, .form-card, .contact-card, .story-card, .cta-card {
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -359,7 +359,10 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .cta-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 56rem) { .cta-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: stretch; } }
 .map-teaser { display: flex; flex-direction: column; background: var(--brand-blue); color: var(--white); border-radius: var(--radius); overflow: hidden; text-decoration: none; box-shadow: var(--shadow); }
-.map-teaser img { width: 100%; flex: 1; object-fit: cover; min-height: 10rem; }
+.map-teaser { position: relative; }
+.map-teaser-map { display: block; width: 100%; height: auto; flex: 1; background: #aad3df; }
+.map-label { font: italic 600 26px var(--font-body, serif); fill: #4a5a63; paint-order: stroke; stroke: #f2efe9; stroke-width: 6px; }
+.map-teaser-count { position: absolute; top: 0.75rem; left: 0.75rem; background: rgb(255 255 255 / 0.92); color: #1a1a1a; font-size: 0.85rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 999px; }
 .map-teaser-text { padding: 1.25rem 1.5rem; }
 .map-teaser-text strong { display: block; font-family: var(--font-display); font-size: 1.3rem; }
 .map-teaser:hover { color: var(--white); }
@@ -385,7 +388,7 @@ details summary { cursor: pointer; font-weight: 700; color: var(--link); min-hei
 .person-card h3 { margin-bottom: 0.1rem; font-size: 1.08rem; }
 .person-role { color: var(--green-text); font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
 .person-card p:last-child { margin: 0; color: var(--muted); font-size: 0.95rem; }
-.avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--bg-alt); color: var(--heading); display: grid; place-items: center; font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; }
+.avatar { flex: none; width: 72px; height: 72px; border-radius: 50%; background: var(--bg-alt); color: var(--heading); display: grid; place-items: center; font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; }
 /* About: founders feature, values, photo avatars (Box photos, Dec 2026) */
 .motto { font-family: var(--font-display); font-style: italic; font-size: 1.2rem; color: var(--heading); border-left: 4px solid var(--brand-yellow); padding-left: 1rem; }
 .founders-split { display: grid; gap: 2rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
@@ -398,15 +401,27 @@ details summary { cursor: pointer; font-weight: 700; color: var(--link); min-hei
 .value-card h3 { font-size: 1.05rem; margin-bottom: 0.3rem; }
 .value-card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 img.avatar { object-fit: cover; }
-.team-photo { margin: 0 0 2rem; }
-.team-photo img { display: block; width: 100%; height: auto; max-height: 34rem; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); }
+.team-photo { margin: 0; }
+.team-split { margin-top: 2.5rem; }
+.h-sub { font-size: 1.35rem; margin-bottom: 0.6rem; }
+.team-photo img { display: block; width: 100%; height: auto; max-height: 26rem; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); }
 .team-photo figcaption, .gallery-grid figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.92rem; }
 .gallery-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .gallery-grid figure { margin: 0; }
 .gallery-grid img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); }
-.partner-card { padding: 1.25rem; border-left: 5px solid var(--brand-blue); }
-.partner-card h3 { font-size: 1.05rem; margin-bottom: 0.3rem; }
-.partner-card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.partner-grid { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.partner-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 1.5rem; }
+.partner-card h3 { font-size: 1.08rem; margin: 0.25rem 0 0; }
+.partner-meta { margin: 0; color: var(--muted); font-size: 0.92rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.partner-type { background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; font-weight: 700; }
+.partner-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--white); background: var(--brand-blue); }
+.partner-mark-church { background: var(--brand-green); }
+.partner-mark-foundation { background: var(--brand-black); }
+.partner-mark-ngo { background: #8a5a00; }
+.partner-link { margin-top: auto; padding-top: 0.5rem; font-weight: 700; font-size: 0.92rem; min-height: 24px; }
+.partner-note { margin: 1rem 0 0; font-size: 0.92rem; }
+.partner-note + p { margin-top: 1.5rem; }
+.person .avatar { width: 56px; height: 56px; }
 
 /* 8. Inner pages --------------------------------------------------------- */
 /* Page heading band: logo blue in both themes, white text (6.5:1). */
@@ -544,7 +559,13 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .site-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 @media (min-width: 56rem) { .site-list { grid-template-columns: 1fr 1fr; } }
 .site-list li { display: flex; gap: 0.8rem; background: var(--surface); padding: 1rem 1.1rem; border-radius: var(--radius-sm); }
-.site-list .dot { margin-top: 0.35rem; }
+.site-list .dot { margin-top: 0.45rem; flex: none; }
+.site-body h3 { font-size: 1.05rem; margin: 0 0 0.15rem; }
+.site-body p { margin: 0 0 0.45rem; }
+.site-meta { color: var(--muted); font-size: 0.9rem; margin: 0 0 0.5rem; }
+.site-status { display: inline-block; margin: 0.2rem 0 0; padding: 0.15rem 0.65rem; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: 0.82rem; font-weight: 700; }
+.map-panel .eyebrow { padding-right: 3rem; margin-bottom: 0.25rem; }
+.map-panel h2 { padding-right: 2.5rem; margin-bottom: 0.2rem; }
 .sample-note { margin: 0; }
 
 /* 11. Footer & cookie banner -------------------------------------------- */
@@ -562,7 +583,11 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .footer-links { list-style: none; padding: 0; margin: 0; }
 .footer-links a { display: inline-block; padding: 0.4rem 0; }
 .footer-contact { font-style: normal; line-height: 1.9; }
-.footer-legal { border-top: 1px solid rgb(255 255 255 / 0.15); margin-top: 2.5rem; padding-top: 1rem; font-size: 0.88rem; }
+.footer-legal { border-top: 1px solid rgb(255 255 255 / 0.15); margin-top: 2.5rem; padding-top: 1rem; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; }
+.footer-legal p { margin: 0; }
+.site-footer a.staff-btn { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 36px; padding: 0.3rem 0.9rem; border: 1.5px solid rgb(255 255 255 / 0.6); border-radius: 999px; color: var(--white); text-decoration: none; font-weight: 700; font-size: 0.85rem; }
+.site-footer a.staff-btn:hover { background: var(--white); color: var(--brand-black); }
+.staff-btn svg { width: 14px; height: 14px; }
 .cookie-banner { position: fixed; z-index: 2000; left: 0; right: 0; bottom: 0; background: var(--surface); color: var(--ink); border-top: 4px solid var(--brand-yellow); box-shadow: 0 -6px 24px rgb(0 0 0 / 0.2); padding-block: 1rem; }
 .cookie-inner { display: grid; gap: 0.75rem; align-items: center; }
 .cookie-inner p { margin: 0; font-size: 0.95rem; }

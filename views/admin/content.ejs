@@ -41,7 +41,7 @@
              meta = programs.placeName(c.locationId) + (tab === 'Projects' ? ' · ' + pillarName(c.pillar) : ' · Job creation');
            } %>
         <li class="content-item<%= edit === key ? ' is-selected' : '' %>">
-          <div><strong><%= title %></strong> <%- badge(status) %><br><span class="meta"><%= meta %></span></div>
+          <div><strong><%= title %></strong> <%- badge(status) %><% if ((tab === 'Projects' || tab === 'Businesses') && programs.hasEnded(c)) { %> <span class="badge badge-ended">Ended, hidden</span><% } %><br><span class="meta"><%= meta %></span></div>
           <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= encodeURIComponent(key) %>"><%= editable ? 'Edit' : 'View' %><span class="visually-hidden"> <%= title %></span></a>
         </li>
       <% }) %>
@@ -227,9 +227,17 @@
           </div>
           <div class="form-row">
             <div class="field"><label for="startDate">Start date</label><input id="startDate" name="startDate" type="date" value="<%= val('startDate', editing.startDate) %>"></div>
-            <div class="field"><label for="endDate">End date <span class="optional">(optional)</span></label><input id="endDate" name="endDate" type="date" value="<%= val('endDate', editing.endDate) %>"></div>
+            <div class="field"><label for="endDate">End date <span class="optional">(optional)</span></label><input id="endDate" name="endDate" type="date" value="<%= val('endDate', editing.endDate) %>" aria-describedby="endDate-hint"></div>
           </div>
-          <button class="btn btn-dark" type="submit"><%= isNew ? 'Add' : 'Save' %></button>
+          <p class="hint" id="endDate-hint">From its end date, it is hidden from the public site and field app. It stays here, with its field entries, for reports.</p>
+          <div class="actions-row">
+            <button class="btn btn-dark" type="submit"><%= isNew ? 'Add' : 'Save' %></button>
+            <% if (!isNew && programs.hasEnded(editing)) { %>
+              <button class="btn btn-outline" type="submit" name="action" value="restore">Restore to public site</button>
+            <% } else if (!isNew) { %>
+              <button class="btn btn-danger" type="submit" name="action" value="end">End now and hide from site</button>
+            <% } %>
+          </div>
         </form>
       <% } else if (!isNew) { %>
         <dl class="detail-list">

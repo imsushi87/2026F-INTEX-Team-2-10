@@ -24,7 +24,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
  * progress is BUSINESS.BusinessStageID.
  */
 async function businessProfiles(programs) {
-  return Promise.all(programs.businesses.map(async (b) => {
+  return Promise.all(programs.activeBusinesses().map(async (b) => {
     const [employees, revenue] = await Promise.all([
       fieldEntries.latestBusinessMetric(b.id, 'Employees'),
       fieldEntries.latestBusinessMetric(b.id, 'Monthly revenue'),
@@ -57,8 +57,8 @@ async function mapSites(programs) {
     };
   };
   return [
-    ...programs.projects.map((p) => pin(p, 'project', p.pillar, sites.forProject(p.id))),
-    ...programs.businesses.map((b) => pin(b, 'business', 'jobs', sites.forBusiness(b.id))),
+    ...programs.activeProjects().map((p) => pin(p, 'project', p.pillar, sites.forProject(p.id))),
+    ...programs.activeBusinesses().map((b) => pin(b, 'business', 'jobs', sites.forBusiness(b.id))),
   ];
 }
 
@@ -74,7 +74,31 @@ router.use(wrap(async (req, res, next) => {
 }));
 
 // 1. Home: hero + mission, three headline stats, pillar cards, Get Involved.
-router.get('/', wrap(async (req, res) => res.render('index', { title: 'Home', businesses: await businessProfiles(await catalog.load()) })));
+// Homepage map teaser: the same pins as the Impact Map, placed on a static basemap
+// (public/img/map-base.webp, made by scripts/make-map-base.py) with the same Web
+// Mercator projection and bounds, so the teaser always matches the real map.
+const TEASER = { w: 960, h: 643, west: 156.8, east: 162.4, north: -7.3, south: -11.0 };
+const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+const PIN_COLORS = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
+function teaserPins(sites) {
+  const colorOf = Object.fromEntries(pillars.map((p) => [p.slug, p.color]));
+  return sites.filter((s) => s.lat != null && s.lng != null).map((s) => ({
+    name: s.name,
+    x: +(((s.lng - TEASER.west) / (TEASER.east - TEASER.west)) * TEASER.w).toFixed(1),
+    y: +(((mercY(TEASER.north) - mercY(s.lat)) / (mercY(TEASER.north) - mercY(TEASER.south))) * TEASER.h).toFixed(1),
+    fill: PIN_COLORS[colorOf[s.pillar]],
+    stroke: colorOf[s.pillar] === 'gold' ? '#000' : '#fff',
+  }));
+}
+
+router.get('/', wrap(async (req, res) => {
+  const programs = await catalog.load();
+  res.render('index', {
+    title: 'Home',
+    businesses: await businessProfiles(programs),
+    teaser: { ...TEASER, pins: teaserPins(await mapSites(programs)) },
+  });
+}));
 
 // 2. About & Accountability (combined, as in the wireframes).
 router.get('/about', (req, res) => res.render('about', { title: 'About & Accountability' }));
@@ -86,7 +110,7 @@ router.get('/our-work', wrap(async (req, res) => {
   res.render('our-work', {
     title: 'Our Work',
     businesses: await businessProfiles(programs),
-    plannedProjects: programs.projects.filter((p) => p.pillar === 'jobs'),
+    plannedProjects: programs.activeProjects().filter((p) => p.pillar === 'jobs'),
     // Published, with consent, nobody withdrawn. Pillar from the story's project (businesses = jobs).
     stories: (await content.publicStories()).map((st) => ({ ...st, pillar: st.businessId ? 'jobs' : catalog.pillarSlug(st.pillarName) })),
   });
