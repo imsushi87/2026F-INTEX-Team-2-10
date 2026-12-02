@@ -87,10 +87,14 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 ```
 app.js                      Express setup: gzip, static files, cookie read, routers, 404/500
 routes/public.js            Public pages, inquiry form POST, cookie-consent POST
-routes/admin.js             Staff portal screens (preview mode: no auth yet)
+routes/admin.js             Staff portal screens (sign-in required; roles enforced per route)
+routes/auth.js              Sign-in with MFA, sign-out, request access, field app sign-in
 services/db.js              PostgreSQL connection pool (knex + pg), settings from .env / Beanstalk
 services/inquiries.js       CRM in PostgreSQL: form submissions, list/filters, details, notes, status history
-services/store.js           TEMPORARY in-memory data (field entries, content)
+services/field-entries.js   Field entries: sync (no duplicates, conflicts), review, photos, consent
+services/content.js         Site management: versioned page text, stories + consent, projects/businesses
+services/catalog.js         Projects, businesses, places, metric types, exchange rates, dropdown lists
+services/auth.js, staff.js  Staff sign-in, roles/permissions, audit log, staff management
 database/                   srca_create.sql (tables, keys, constraints) + srca_populate.sql (lookups + sample data)
 scripts/db-check.js         `npm run db:check`: confirms the database connection
 services/validate-inquiry.js Server-side form validation
@@ -103,7 +107,8 @@ public/css/styles.css       All styles, mobile first. Brand colours/fonts are va
 public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
 public/js/map.js            Impact Map
 routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
-data/programs.js            Provinces, locations, projects, businesses, metric types, exchange rate (SAMPLE)
+data/programs.js            Display-only extras with no database column: map pins per location, business photo
+data/page-sections.js       Which public text staff can edit (PAGECONTENT Page + Section) and its built-in default
 views/field/app.ejs         Field app: all 4 screens in one small page
 views/field/sw.js           Service worker (offline copy of the app + background sync)
 public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
@@ -113,19 +118,33 @@ public/img/                 Logo mark, pillar icons, map teaser, photos/ (compre
 ## Database
 
 The app follows the approved PostgreSQL design (58 tables; `database/srca_create.sql` + `srca_populate.sql`).
-Dropdowns use the lookup-table values (`data/options.js`); projects, businesses, locations, metric types and
-exchange rates in `data/programs.js` mirror the populate script; form fields and the field app's sync payload
-are named after the columns they fill.
+Projects, businesses, locations, metric types, entry types and exchange rates are read from the
+database (`services/catalog.js`); form fields and the field app's sync payload are named after the
+columns they fill.
+
+Everything staff create or change is stored in PostgreSQL (nothing is kept only in server memory):
 
 - **Connected:** the inquiry form, Inquiries list (search, filters, CSV), Inquiry details (status,
   owner, notes, history, repeat-email matching) and the dashboard numbers read and write PostgreSQL
   through `services/inquiries.js`. Owner dropdowns list active rows from `STAFFUSER`.
-- **Still in memory:** field entries and content (`services/store.js`). Replace those functions with
-  queries on `FIELDENTRY` / `ENTRYMETRIC` / `PHOTO` and `PAGECONTENT` that return the same shapes,
-  and the views don't change. The stats in `data/site.js` should become a query over approved field
-  entries (WEB-03 / FIELD-08).
+- **Field entries** (`services/field-entries.js`): the field app syncs into `FIELDENTRY`, `ENTRYMETRIC`,
+  `PHOTO`, `ENTRYPHOTO` and `PHOTOCONSENT`. A retried sync never duplicates (`DeviceEntryID`). If the
+  phone edits an entry that changed in the office, nothing is overwritten: staff pick a version, saved as
+  Version + 1. (The phone's competing copy waits in server memory, because the schema has no column for
+  it; the phone keeps its own copy, so a restart just means the next sync raises it again.) Editors and
+  Admins approve or reject; only approved entries feed business figures and the Impact Map.
+- **Site management** (`services/content.js`): page text in `PAGECONTENT` (every save is a new Version;
+  Draft until an Editor/Admin publishes; old versions can be republished or copied into a new draft);
+  stories in `STORY` with `STORYCONSENT` and `STORYPHOTO`; project and business details in `PROJECT` /
+  `BUSINESS` (add and edit). Which bits of public text are editable is listed in `data/page-sections.js`.
+- **Consent:** a story or photo is public only when everyone in it gave consent (a guardian for children)
+  and nobody has withdrawn it. Staff withdraw consent from Site management or Field entries; the row is
+  kept with who and when, and the item leaves the public site immediately.
+- **Still static:** the headline stats in `data/site.js` (SRCA's own program figures) should become a
+  sum over approved `ENTRYMETRIC` rows once real field data exists.
 - **Who did it:** notes, status changes, reviews and exports are credited to the signed-in staff
-  member (`req.staff.id` from the session). Sign-ins and CSV exports are written to `AUDITLOG`.
+  member (`req.staff.id` from the session). Every create, update, publish, approval, consent withdrawal,
+  sign-in and CSV export is written to `AUDITLOG`.
 - **Sessions** are stored in a `session` table that the app creates automatically on first start
   (connect-pg-simple), so staff stay signed in across restarts and multiple Beanstalk servers.
 - Table and column names are lowercase in queries (`inquiry`, `contactfirst`): the create script
@@ -160,8 +179,12 @@ the Beanstalk instances' security group.
 | Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete |
 | Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins and exports, `npm test` |
 | Staff management | Complete: request access + Admin approval, add/edit/remove/restore staff, role changes, password resets, all audited |
-| Impact Map shows approved field entries | Not complete (sample locations) |
-| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete (front end + sync API + real sign-in; entries still in memory, DB to connect) |
+| Impact Map shows approved field entries | Complete: pins use the GPS of each project's latest approved entry (else its town), photos only with consent |
+| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete: syncs into PostgreSQL, no duplicates, conflicts resolved by staff |
+| Site management: drafts, publishing by Editor/Admin, version history | Complete (`PAGECONTENT`, `STORY`, `PROJECT`, `BUSINESS`) |
+| Story and photo consent, guardian for children, withdrawal takes items off the site | Complete |
+| Spam protection and rate limiting on the inquiry form | Complete: honeypot + 5 submissions per hour per network |
+| Auto-reply and owner notification emails | Not started (planned with Amazon SES) |
 
 ## Content decisions to confirm with SRCA
 

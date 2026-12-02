@@ -28,7 +28,7 @@
             <tr class="<%= selected && selected.id === e.id ? 'is-selected' : '' %>">
               <td><a href="/admin/field-entries?tab=<%= tab %>&id=<%= e.id %>"<% if (selected && selected.id === e.id) { %> aria-current="true"<% } %>><%= fmtDate(e.entryDate) %></a></td>
               <td><%= e.recordedBy %></td>
-              <td><%= e.targetName %> <span class="badge"><%= e.source === 'field-app' ? 'From phone' : 'Sample' %></span><% if (e.conflict) { %> <span class="badge badge-rejected">Conflict</span><% } %></td>
+              <td><%= e.targetName %><% if (e.conflict) { %> <span class="badge badge-rejected">Conflict</span><% } %></td>
               <td><%= e.entryType %></td>
               <td><%= consentState(e) %></td>
             </tr>
@@ -65,7 +65,7 @@
 
     <dl class="detail-list">
       <dt><%= selected.targetKind %></dt><dd><%= selected.targetName %></dd>
-      <dt>Pillar</dt><dd><%= pillarName(selected.pillar) %></dd>
+      <dt>Pillar</dt><dd><%= selected.pillarName %></dd>
       <dt>Entry type</dt><dd><%= selected.entryType %></dd>
       <dt>Recorded by</dt><dd><%= selected.recordedBy %>, <%= fmtDate(selected.entryDate) %></dd>
       <dt>GPS</dt><dd><%= selected.latitude != null ? selected.latitude + ', ' + selected.longitude : 'Not captured (uses ' + selected.place + ')' %></dd>
@@ -75,7 +75,7 @@
       <% }) %>
       <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %>, <%= fmtDate(selected.reviewedDate) %></dd><% } %>
       <% if (selected.rejectionReason) { %><dt>Reject reason</dt><dd><%= selected.rejectionReason %></dd><% } %>
-      <% if (selected.deviceEntryId) { %><dt>Version</dt><dd><%= selected.version %> · synced <%= fmtDate(selected.syncedAt) %></dd><% } %>
+      <dt>Version</dt><dd><%= selected.version %> · synced <%= fmtDate(selected.syncedAt) %> · device ID <%= selected.deviceEntryId %></dd>
     </dl>
     <% if (selected.note) { %><div class="message-box"><%= selected.note %></div><% } %>
 
@@ -84,7 +84,7 @@
         <% if (ph.photoFile) { %>
           <img class="entry-photo" src="<%= ph.photoFile %>" alt="<%= ph.altText || 'Photo attached to this field entry' %>" loading="lazy">
         <% } else { %>
-          <p class="muted">Photo <%= n + 1 %> is still uploading from the phone.</p>
+          <p class="muted">Photo <%= n + 1 %> (<%= ph.file %>): <%= ph.uploadStatus === 'Pending' ? 'still uploading from the phone.' : 'file isn’t on this server (sample data).' %></p>
         <% } %>
         <% if (ph.caption) { %><p class="note"><%= ph.caption %></p><% } %>
         <h3 class="label">Photo consent</h3>
@@ -95,7 +95,13 @@
             <% ph.consents.forEach((c) => { %>
               <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>">
                 <%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (minor; guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %>,
-                <%= (c.consentMethod || '').toLowerCase() %> consent<%= c.consentDate ? ' on ' + fmtDate(c.consentDate) : '' %><%= c.withdrawn ? ', withdrawn' : '' %>
+                <%= (c.consentMethod || '').toLowerCase() %> consent<%= c.consentDate ? ' on ' + fmtDate(c.consentDate) : '' %><%= c.withdrawn ? ', withdrawn ' + fmtDate(c.withdrawnDate) + (c.withdrawnBy ? ' by ' + c.withdrawnBy : '') : '' %>
+                <% if (!c.withdrawn && can('editContent')) { %>
+                  <form method="post" action="/admin/consent/photo/<%= c.id %>/withdraw" class="inline-form">
+                    <input type="hidden" name="back" value="/admin/field-entries?tab=<%= tab %>&id=<%= selected.id %>">
+                    <button class="btn btn-danger btn-sm" type="submit">Withdraw<span class="visually-hidden"> consent for <%= c.consentFirst %> <%= c.consentLast %></span></button>
+                  </form>
+                <% } %>
               </li>
             <% }) %>
           </ul>
