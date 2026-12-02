@@ -19,11 +19,13 @@ module.exports = {
     { value: 'expertise', label: 'Expertise' },
     { value: 'in-kind', label: 'In-kind donations' },
   ],
-  givingRanges: ['Under $500', '$500 – $2,500', '$2,500 – $10,000', '$10,000 – $50,000', 'Over $50,000', 'Not sure yet'],
-  // Short list first (where most supporters are), then "Other".
+  // Must match the GIVINGRANGE lookup table exactly ("Not sure yet" is saved as blank).
+  givingRanges: ['Under $1,000', '$1,000 - $4,999', '$5,000 - $24,999', '$25,000+', 'Not sure yet'],
+  // Short list first (where most supporters are), then "Other". Each must be a COUNTRY lookup row.
   countries: ['United States', 'Solomon Islands', 'Australia', 'New Zealand', 'Canada', 'United Kingdom', 'Other'],
   statuses: ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'],
-  staff: ['Unassigned', 'Mele T.', 'John K.', 'Grace P.'], // SAMPLE staff until DATA-14 adds the staff table.
+  // Fallback only: the admin routes replace this with active STAFFUSER rows on every request.
+  staff: ['Unassigned'],
   reviewStatuses: ['pending', 'approved', 'rejected'],
   entryTypes: ['Visit', 'People served', 'Business metrics', 'Story'],
 };

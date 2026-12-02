@@ -47,7 +47,7 @@ module.exports = function validateInquiry(body) {
   if (!value.consent) errors.consent = 'Please agree so we can contact you about your inquiry.';
 
   // Only keep fields that apply to this inquiry type (collect only what SRCA needs).
-  if (!GIVING_TYPES.includes(value.type)) value.givingRange = '';
+  if (!GIVING_TYPES.includes(value.type) || !options.givingRanges.includes(value.givingRange) || value.givingRange === 'Not sure yet') value.givingRange = '';
   if (value.type !== 'university') value.university = '';
 
   return { errors, value };

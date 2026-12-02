@@ -1,6 +1,10 @@
 /**
  * services/store.js — temporary in-memory data store.
  *
+ * Inquiries (the CRM) have moved to PostgreSQL: see services/inquiries.js.
+ * Field entries and site content below are still in memory until their
+ * database versions are wired up (FIELDENTRY / PAGECONTENT tables).
+ *
  * WHY: the front end (public form + admin screens) needs real behaviour to
  * design and test against before PostgreSQL is connected (DATA-11/12/13).
  * Every route talks to these functions only, so swapping this file for SQL
@@ -13,73 +17,6 @@ const pillars = require('../data/pillars');
 
 // ---- Helpers -------------------------------------------------------------
 const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
-
-/** Count business days (Mon–Fri) between a date and now. */
-function businessDaysSince(date) {
-  let count = 0;
-  const d = new Date(date);
-  const now = new Date();
-  while (d < now) {
-    d.setDate(d.getDate() + 1);
-    const day = d.getDay();
-    if (day !== 0 && day !== 6 && d <= now) count++;
-  }
-  return count;
-}
-
-// ---- Inquiries (lite CRM) ------------------------------------------------
-let nextInquiryId = 1;
-const inquiries = [];
-
-function addInquiry(data, createdAt = new Date()) {
-  const inquiry = {
-    id: nextInquiryId++,
-    createdAt,
-    status: 'New',
-    owner: 'Unassigned',
-    notes: [],
-    lastStaffResponseAt: null,
-    ...data,
-    // Normalised email lets repeat submitters match one contact (ADM-07).
-    emailNormalized: String(data.email || '').trim().toLowerCase(),
-  };
-  inquiries.unshift(inquiry);
-  return inquiry;
-}
-
-const listInquiries = ({ q, status, type, owner } = {}) =>
-  inquiries.filter((i) => {
-    if (status && i.status !== status) return false;
-    if (type && i.type !== type) return false;
-    if (owner && i.owner !== owner) return false;
-    if (q) {
-      const hay = `${i.name} ${i.email} ${i.organization || ''} ${i.message}`.toLowerCase();
-      if (!hay.includes(q.toLowerCase())) return false;
-    }
-    return true;
-  });
-
-const getInquiry = (id) => inquiries.find((i) => i.id === Number(id));
-
-function updateInquiry(id, { status, owner, note, author = 'Preview user' }) {
-  const inquiry = getInquiry(id);
-  if (!inquiry) return null;
-  if (status && status !== inquiry.status) {
-    inquiry.notes.unshift({ at: new Date(), author, text: `Status changed from ${inquiry.status} to ${status}.`, system: true });
-    if (inquiry.status === 'New') inquiry.lastStaffResponseAt = new Date();
-    inquiry.status = status;
-  }
-  if (owner && owner !== inquiry.owner) {
-    inquiry.notes.unshift({ at: new Date(), author, text: `Owner set to ${owner}.`, system: true });
-    inquiry.owner = owner;
-  }
-  if (note && note.trim()) inquiry.notes.unshift({ at: new Date(), author, text: note.trim() });
-  return inquiry;
-}
-
-/** Inquiries still "New" after 5 business days (client requirement). */
-const overdueInquiries = () =>
-  inquiries.filter((i) => i.status === 'New' && businessDaysSince(i.createdAt) >= 5);
 
 // ---- Field entries -------------------------------------------------------
 const fieldEntries = [
@@ -203,20 +140,8 @@ function saveContent(id, { title, summary, action }, editor = 'Preview user') {
   return item;
 }
 
-// ---- Seed SAMPLE inquiries ----------------------------------------------
-[
-  [{ type: 'university', name: 'Sarah Jensen', email: 'sjensen@example.edu', organization: 'BYU Marriott School, IS faculty', country: 'United States', pillars: ['jobs'], support: ['student-projects'], message: 'Our capstone teams could help with business plans for the café pilot.' }, 1, {}],
-  [{ type: 'donor', name: 'Tom Alvarez', email: 'tom.alvarez@example.com', country: 'United States', pillars: ['education'], support: ['funding'], givingRange: '$500 – $2,500', message: 'I would like to sponsor school fees for a few students.' }, 2, { status: 'Contacted', owner: 'Mele T.' }],
-  [{ type: 'business', name: 'Lena Ward', email: 'lena@example.com', organization: 'Pacific Supply Co., Owner', country: 'Australia', pillars: ['jobs'], support: ['expertise', 'in-kind'], message: 'We supply poultry equipment and could help the farming pilot.' }, 9, {}],
-  [{ type: 'funder', name: 'David Chen', email: 'dchen@example.org', organization: 'Harbor Family Foundation, Program officer', country: 'United States', pillars: ['basic-needs', 'education'], support: ['funding'], givingRange: '$10,000 – $50,000', message: 'Please send your latest annual report and governance documents.' }, 12, { status: 'In conversation', owner: 'Grace P.' }],
-  [{ type: 'donor', name: 'Ana Fifita', email: 'ana.fifita@example.com', country: 'New Zealand', pillars: ['basic-needs'], support: ['funding'], givingRange: 'Under $500', message: 'Monthly gift toward clean water.' }, 20, { status: 'Partner/Donor', owner: 'John K.' }],
-  [{ type: 'volunteer', name: 'Mark Ruiz', email: 'mark.ruiz@example.com', country: 'United States', pillars: ['jobs'], support: ['mentoring'], message: 'Retired accountant, happy to mentor new business managers remotely.' }, 7, {}],
-].forEach(([data, ago, extra]) => Object.assign(addInquiry({ ...data, sample: true, sourcePage: '/get-involved' }, daysAgo(ago)), extra));
-
 module.exports = {
-  addInquiry, listInquiries, getInquiry, updateInquiry, overdueInquiries, businessDaysSince,
   listFieldEntries, getFieldEntry, reviewFieldEntry,
   saveFieldEntry, attachFieldPhoto, resolveFieldConflict, findFieldEntryByClientId,
   listContent, getContent, saveContent,
-  allInquiries: () => inquiries,
 };
