@@ -75,6 +75,13 @@ app.use((req, res) => {
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // The field app's sync API talks JSON: send it a JSON error with the right
+  // code (400 bad JSON, 413 photo too large) so the outbox can show the reason.
+  if (req.path.startsWith('/api/')) {
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(err);
+    return res.status(status).json({ ok: false, error: status === 413 ? 'Too large' : status === 400 ? 'Bad request' : 'Server error' });
+  }
   console.error(err);
   res.status(500).render('404', {
     title: 'Something went wrong',

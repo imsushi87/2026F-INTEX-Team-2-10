@@ -105,7 +105,13 @@ router.post('/get-involved', async (req, res, next) => {
   try {
     await inquiries.addInquiry(value); // saved to PostgreSQL (CONTACT, INQUIRY, ...)
   } catch (err) {
-    return next(err);
+    // Database unreachable or rejected the row: keep the visitor's answers on the
+    // form (instead of a blank error page) so they can try again without retyping.
+    console.error(err);
+    return res.status(503).render('get-involved', {
+      title: 'Get Involved', options, values: value,
+      errors: { form: 'Sorry, we couldn’t save your inquiry just now. Your answers are still here. Please try again in a minute.' },
+    });
   }
   // Post/Redirect/Get: refreshing the thank-you page can't submit twice.
   // (No personal data goes in the URL.)
