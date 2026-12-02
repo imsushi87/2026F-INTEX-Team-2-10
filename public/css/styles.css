@@ -3,8 +3,9 @@
     0 fonts · 1 tokens (light + dark) · 2 base · 3 layout · 4 buttons/badges
     5 header/nav/theme toggle · 6 hero & stats · 7 cards · 8 inner pages · 9 forms
    10 map · 11 footer & cookie banner · 12 admin portal
-   Brand: colours are taken exactly from the Rise + Care logo — blue #006DE3,
-   yellow #FCDE04, green #1A7B2D, black and white. Headings use DejaVu Sans Bold
+   Brand: calmer, muted versions of the Solomon Islands flag colours in the
+   Rise + Care logo — ocean blue #1d5fa6, gold #e8c547, forest green #2f6e45,
+   black and white (the logo image itself keeps the exact flag colours). Headings use DejaVu Sans Bold
    (the logo's lettering); body text uses Lora.
    Light and dark themes: the light values live on :root, the dark values are in
    the two blocks below it. The inline script in partials/brand-head.ejs sets
@@ -25,18 +26,18 @@
 
 /* 1. Design tokens ------------------------------------------------------- */
 :root {
-  /* Logo colours (exact). Use these for fills, stripes and big colour blocks. */
-  --brand-blue: #006de3;    /* white text 4.9:1 */
-  --brand-yellow: #fcde04;  /* black text 15.6:1 */
-  --brand-green: #1a7b2d;   /* white text 5.4:1 */
+  /* Flag colours, softened. Use these for fills, stripes and big colour blocks. */
+  --brand-blue: #1d5fa6;    /* white text 6.5:1 */
+  --brand-yellow: #e8c547;  /* black text 12.5:1 */
+  --brand-green: #2f6e45;   /* white text 6.1:1 */
   --brand-black: #000000;
   --white: #ffffff;
-  --blue-hover: #0057b6;    /* white text 6.6:1 */
+  --blue-hover: #174d87;    /* white text 8.6:1 */
 
   /* Light theme */
   color-scheme: light;
   --bg: #f6f8fb;            /* page background */
-  --bg-alt: #eaf1fb;        /* alternate sections (light tint of the logo blue) */
+  --bg-alt: #edf2f7;        /* alternate sections (light tint of the logo blue) */
   --surface: #ffffff;       /* cards, panels, inputs */
   --surface-2: #f2f4f7;     /* table headers, quiet boxes */
   --ink: #111111;
@@ -44,9 +45,9 @@
   --muted: #4d4f53;         /* 7.9:1 on --bg */
   --line: #d9dee6;
   --input-border: #7d828a;  /* 3.9:1 on white (form field boundary) */
-  --link: #0058b8;          /* shade of the logo blue: 6.3:1 on white, 5.5:1 on --bg-alt */
+  --link: #1a5596;          /* shade of the logo blue: 6.3:1 on white, 5.5:1 on --bg-alt */
   --link-hover: #000000;
-  --green-text: #1a7b2d;    /* 5.4:1 on white */
+  --green-text: #2f6e45;    /* 5.4:1 on white */
   --header-bg: #ffffff;
   --header-ink: #000000;
   --header-line: #d9dee6;
@@ -54,13 +55,13 @@
   --inverse-bg: #000000;
   --inverse-ink: #ffffff;
   --focus: var(--brand-blue);
-  --warn-bg: #fff6b8;  --warn-ink: #4d4200;
-  --info-bg: #e5f0fd;  --info-ink: #0049a0;
-  --success-bg: #e4f2e7; --success: #1a7b2d;
+  --warn-bg: #faf0cf;  --warn-ink: #4d4200;
+  --info-bg: #e8eff7;  --info-ink: #1a4a80;
+  --success-bg: #e4f2e7; --success: #2f6e45;
   --danger: #b3261e;   --danger-bg: #fdecea;
   --neutral-bg: #ebebeb; --neutral-ink: #444444;
   --row-hover: #f3f6fa;
-  --row-selected: #fff8cc;
+  --row-selected: #fbf3d6;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.08);
   --shadow-hover: 0 10px 28px rgb(0 0 0 / 0.14);
 
@@ -85,7 +86,7 @@
   --muted: #a8acb3;
   --line: #33363c;
   --input-border: #80858d;
-  --link: #6aaeff;          /* tint of the logo blue: 8.5:1 on --bg */
+  --link: #8db8e8;          /* tint of the logo blue: 8.5:1 on --bg */
   --link-hover: #ffffff;
   --green-text: #6fd28a;
   --header-bg: #000000;
@@ -95,7 +96,7 @@
   --inverse-bg: #ffffff;
   --inverse-ink: #000000;
   --focus: var(--brand-yellow);
-  --warn-bg: #352f00;  --warn-ink: #fcde04;
+  --warn-bg: #352f00;  --warn-ink: #e8c547;
   --info-bg: #0d2647;  --info-ink: #9cc8ff;
   --success-bg: #0f2e17; --success: #7bd48e;
   --danger: #ff8a80;   --danger-bg: #3b1412;
@@ -118,7 +119,7 @@
     --muted: #a8acb3;
     --line: #33363c;
     --input-border: #80858d;
-    --link: #6aaeff;
+    --link: #8db8e8;
     --link-hover: #ffffff;
     --green-text: #6fd28a;
     --header-bg: #000000;
@@ -128,7 +129,7 @@
     --inverse-bg: #ffffff;
     --inverse-ink: #000000;
     --focus: var(--brand-yellow);
-    --warn-bg: #352f00;  --warn-ink: #fcde04;
+    --warn-bg: #352f00;  --warn-ink: #e8c547;
     --info-bg: #0d2647;  --info-ink: #9cc8ff;
     --success-bg: #0f2e17; --success: #7bd48e;
     --danger: #ff8a80;   --danger-bg: #3b1412;

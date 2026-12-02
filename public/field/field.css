@@ -7,13 +7,13 @@
 
 :root {
   /* Logo colours (exact) */
-  --blue: #006de3; --yellow: #fcde04; --green: #1a7b2d; --black: #000;
+  --blue: #1d5fa6; --yellow: #e8c547; --green: #2f6e45; --black: #000;
   /* Light theme */
   color-scheme: light;
   --bg: #f6f8fb; --surface: #fff; --ink: #111; --heading: #000; --muted: #4d4f53; --line: #d9dee6;
-  --input-border: #7d828a; --link: #0058b8; --danger: #b3261e; --danger-bg: #fdecea; --danger-ink: #6d1a14;
-  --warn-bg: #fff6b8; --warn-ink: #4d4200; --ok-bg: #e4f2e7; --ok-ink: #145c24; --info-bg: #e5f0fd; --info-ink: #0049a0;
-  --inverse-bg: #000; --inverse-ink: #fff; --focus: #006de3; --shadow: 0 4px 16px rgb(0 0 0 / .08);
+  --input-border: #7d828a; --link: #1a5596; --danger: #b3261e; --danger-bg: #fdecea; --danger-ink: #6d1a14;
+  --warn-bg: #faf0cf; --warn-ink: #4d4200; --ok-bg: #e4f2e7; --ok-ink: #245a38; --info-bg: #e8eff7; --info-ink: #1a4a80;
+  --inverse-bg: #000; --inverse-ink: #fff; --focus: #1d5fa6; --shadow: 0 4px 16px rgb(0 0 0 / .08);
   --font-display: "DejaVu Sans", Verdana, system-ui, sans-serif;
   --font-body: "Lora", Georgia, serif;
 }
@@ -21,9 +21,9 @@
   :root {
     color-scheme: dark;
     --bg: #0b0b0c; --surface: #1a1b1f; --ink: #ececec; --heading: #fff; --muted: #a8acb3; --line: #33363c;
-    --input-border: #80858d; --link: #6aaeff; --danger: #ff8a80; --danger-bg: #3b1412; --danger-ink: #ffb4ab;
-    --warn-bg: #352f00; --warn-ink: #fcde04; --ok-bg: #0f2e17; --ok-ink: #7bd48e; --info-bg: #0d2647; --info-ink: #9cc8ff;
-    --inverse-bg: #fff; --inverse-ink: #000; --focus: #fcde04; --shadow: 0 4px 16px rgb(0 0 0 / .5);
+    --input-border: #80858d; --link: #8db8e8; --danger: #ff8a80; --danger-bg: #3b1412; --danger-ink: #ffb4ab;
+    --warn-bg: #352f00; --warn-ink: #e8c547; --ok-bg: #0f2e17; --ok-ink: #7bd48e; --info-bg: #0d2647; --info-ink: #9cc8ff;
+    --inverse-bg: #fff; --inverse-ink: #000; --focus: #e8c547; --shadow: 0 4px 16px rgb(0 0 0 / .5);
   }
 }
 * { box-sizing: border-box; }
@@ -41,7 +41,7 @@ h1 { font: 700 1.45rem/1.2 var(--font-display); letter-spacing: -.015em; margin:
 .bar :focus-visible { outline-color: var(--yellow); }
 .bar-title { font-family: var(--font-display); font-weight: 700; }
 .net { margin-left: auto; font-size: .8rem; font-weight: 700; padding: .2rem .65rem; border-radius: 99px; background: var(--yellow); color: #000; }
-.net.online { background: #e4f2e7; color: #145c24; }
+.net.online { background: #e4f2e7; color: #245a38; }
 
 main { padding: 1rem; max-width: 34rem; margin: 0 auto; }
 .card { background: var(--surface); border-radius: 14px; padding: 1.5rem; box-shadow: var(--shadow); }
