@@ -90,12 +90,13 @@ PostgreSQL queries that return the same shapes and the views don't change. Likew
 - **Named contact, leadership names and documents** are placeholders in `data/site.js` (search for `TODO(SRCA)`).
 - **Map locations** are sample points in real towns (Honiara, Auki, Kirakira, Gizo), clearly labelled as samples.
 - **Employees:** the site uses 110 (SRCA program data); the kickoff deck says about 115.
-- **Visual design:** Design 2 "Ocean Bold" (chosen in Tuesday's FigJam review): deep teal, coral and sand, full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles. Colours live in the tokens at the top of `styles.css`.
-- **Logo** is a placeholder until BRAND-03 is final.
+- **Visual design:** Design 2 layout (full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles) in the Rise + Care logo colours: blue `#006DE3`, yellow `#FCDE04`, green `#1A7B2D`, black and white. Light and dark themes (header toggle, defaulting to the device setting). Colours live in the tokens at the top of `styles.css`.
+- **Fonts:** DejaVu Sans Bold for headings (the logo's lettering) and Lora for body text, self-hosted in `public/fonts/` (DejaVu subset to Latin, about 23 KB).
+- **Logo:** the team's Rise + Care logo, in `public/img/brand/`. Black lettering on light backgrounds, white lettering on dark ones; the version without "SR&C" is used at small sizes (header, favicon, app icon) and the full version where it is large enough to read.
 
 ## How the field app works offline
 
-1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 35 KB) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
+1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 150 KB with logos and fonts) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
 2. **Every entry is saved on the phone first** in an "outbox" (IndexedDB, `public/field/outbox.js`). Nothing is lost if signal drops or the phone restarts.
 3. **When signal comes back, the outbox sends entries one at a time** to `POST /api/field/entries`: on app open, when the phone goes online, every 30 seconds, on the Sync button, and through Android Background Sync even if the app is closed.
 4. **No duplicates.** Each entry gets an ID made on the phone. If the same entry arrives twice, the server recognises it and keeps one.

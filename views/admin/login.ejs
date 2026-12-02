@@ -7,14 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Staff sign in | SRCA</title>
-  <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/styles.css">
+  <%- include('../partials/brand-head') %>
 </head>
 <body>
   <main class="login-page" id="main">
     <div class="login-card">
       <a class="brand login-logo" href="/" aria-label="SRCA public site">
-        <img src="/img/logo.svg" alt="" width="104" height="112">
+        <img class="logo-for-light" src="/img/brand/logo-full-on-light.webp" alt="" width="124" height="140">
+        <img class="logo-for-dark" src="/img/brand/logo-full-on-dark.webp" alt="" width="124" height="140" loading="lazy">
       </a>
       <h1>Staff sign in</h1>
       <%# Error area: one generic message so attackers can't tell which part was wrong. %>

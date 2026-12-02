@@ -1,0 +1,16 @@
+<%# partials/brand-head.ejs: <head> tags shared by the public site and the admin portal:
+    theme colours, favicons, font preloads, stylesheet, and the light/dark theme script. %>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <%# Small icons use the logo without "SR&C"; black lettering for light browser UI, white for dark. %>
+  <link rel="icon" href="/img/brand/favicon-light.png" type="image/png" sizes="64x64" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/img/brand/favicon-dark.png" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="/img/brand/apple-touch-icon.png">
+  <%# Preload the two fonts every page uses so headings don't flash in a fallback font. %>
+  <link rel="preload" href="/fonts/dejavu-sans-bold-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css">
+  <%# Runs before first paint: flags JS (prevents the mobile menu flashing open) and applies the
+      saved light/dark choice, falling back to the device setting. Without JS, CSS follows the device. %>
+  <script>(function(d){d.classList.add("js");var t;try{t=localStorage.getItem("srca-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t)})(document.documentElement)</script>

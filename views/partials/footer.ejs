@@ -3,7 +3,8 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-about">
-        <img class="footer-logo" src="/img/logo-light.svg" alt="Rise + Care logo" width="120" height="129" loading="lazy">
+        <%# Footer is black in both themes, so it always uses the white-lettering logo with "SR&C". %>
+        <img class="footer-logo" src="/img/brand/logo-full-on-dark.webp" alt="Rise + Care, SR&amp;C logo" width="140" height="158" loading="lazy">
         <p class="footer-brand"><%= siteName %></p>
         <p>A non-profit charitable association serving families in the Solomon Islands since <%= site.founded %>.</p>
         <a class="btn btn-primary btn-sm" href="/get-involved">Get Involved</a>
@@ -54,6 +55,7 @@
   <% } %>
 
   <%# `defer` keeps the script from blocking first paint; every page works without it. %>
+  <script src="/js/theme.js" defer></script>
   <script src="/js/site.js" defer></script>
   <% if (typeof extraScripts !== 'undefined') { %><%- extraScripts %><% } %>
 </body>

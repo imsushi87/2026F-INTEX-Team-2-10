@@ -7,11 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> | <%= siteName %></title>
   <meta name="description" content="<%= typeof description !== 'undefined' ? description : site.mission %>">
-  <meta name="theme-color" content="#10295c">
-  <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/styles.css">
-  <%# Tiny inline script so CSS knows JS is on before first paint (prevents the mobile menu flashing open). %>
-  <script>document.documentElement.classList.add("js")</script>
+  <%- include('brand-head') %>
   <% if (typeof extraHead !== 'undefined') { %><%- extraHead %><% } %>
 </head>
 <body>

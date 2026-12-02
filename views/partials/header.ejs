@@ -12,13 +12,18 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/" aria-label="<%= siteName %> home">
-      <img src="/img/logo-mark.svg" alt="" width="46" height="46">
+      <%# Small logo (no "SR&C"): black lettering on the light header, white on the dark one. %>
+      <img class="brand-logo logo-for-light" src="/img/brand/logo-mark-on-light.webp" alt="" width="50" height="56">
+      <img class="brand-logo logo-for-dark" src="/img/brand/logo-mark-on-dark.webp" alt="" width="50" height="56" loading="lazy">
       <span class="brand-text" aria-hidden="true"><span class="brand-name">Solomon Rise &amp; Care</span><span class="brand-sub">Association</span></span>
     </a>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
-      <span class="nav-toggle-bar" aria-hidden="true"></span>
-      <span class="nav-toggle-label">Menu</span>
-    </button>
+    <div class="header-tools">
+      <%- include('theme-toggle') %>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+        <span class="nav-toggle-bar" aria-hidden="true"></span>
+        <span class="nav-toggle-label">Menu</span>
+      </button>
+    </div>
     <nav id="primary-nav" class="primary-nav" aria-label="Primary">
       <ul>
         <% navItems.forEach((item) => { %>
