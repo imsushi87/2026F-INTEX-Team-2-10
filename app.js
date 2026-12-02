@@ -9,6 +9,9 @@
  *   static assets in /public. Admin, auth and field-app routers will be
  *   mounted here the same way as the public router.
  */
+// Load DB_* and other settings from .env on laptops. On AWS, Beanstalk
+// environment properties are already set, and dotenv leaves them alone.
+require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const compression = require('compression');
