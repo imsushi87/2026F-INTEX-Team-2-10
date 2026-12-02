@@ -6,7 +6,7 @@
   <div class="container">
     <p class="eyebrow">About SR&amp;C</p>
     <h1>Rooted in Honiara. Accountable to every family and donor.</h1>
-    <p class="lead"><%= site.mission %></p>
+    <p class="lead"><%= pageText('Home', 'Mission') %></p>
     <%# In-page tabs from the wireframe, built as anchor links so they work without JS and on any screen. %>
     <nav class="page-tabs" aria-label="On this page">
       <a href="#story">Our story</a><a href="#founders">Founders</a><a href="#leadership">Leadership</a><a href="#partners">Partners</a><a href="#accountability">Accountability</a>
@@ -19,7 +19,8 @@
     <div>
       <h2>Our story</h2>
       <p class="motto">“<%= site.motto %>”</p>
-      <p>Solomon Rise &amp; Care Association was founded in <%= site.founded %> by <a href="#founders"><%= site.founders.names %></a> while they were serving an 18-month mission in the Solomon Islands. They saw families who couldn’t pay school fees, homes without safe water, and young people with no path to a job.</p>
+      <%# Editable in Site management (About: History). %>
+      <% paragraphs('About', 'History').forEach((para) => { %><p><%= para %></p><% }) %>
       <p>In its first year SR&amp;C grew into a local team of more than 100 Solomon Islanders working across three pillars: education, clean water and shelter, and job creation.</p>
       <p>The need is real. About 61% of Solomon Islanders live on less than $3.65 a day, only 17% are connected to the power grid, and the country is one of 44 UN “Least Developed Countries.”</p>
     </div>

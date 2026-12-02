@@ -66,7 +66,21 @@ async function signIn(c, email, next, password = PASSWORD) {
 
 // Accounts the staff-management tests create; removed again afterwards.
 const TEST_EMAIL = /^test\.staff\.\d+\.[a-z]+@example\.org$/;
+/** Field entries the tests sync (DeviceEntryID starts with "test-"), with their metrics and photos. */
+async function removeTestEntries() {
+  const ids = await db('fieldentry').where('deviceentryid', 'like', 'test-%').pluck('fieldentryid');
+  if (!ids.length) return;
+  const photoIds = await db('entryphoto').whereIn('fieldentryid', ids).pluck('photoid');
+  await db('entrymetric').whereIn('fieldentryid', ids).del();
+  await db('entryphoto').whereIn('fieldentryid', ids).del();
+  await db('photoconsent').whereIn('photoid', photoIds).del();
+  await db('storyphoto').whereIn('photoid', photoIds).del();
+  await db('photo').whereIn('photoid', photoIds).del();
+  await db('fieldentry').whereIn('fieldentryid', ids).del();
+}
+
 async function removeTestAccounts() {
+  await removeTestEntries();
   const ids = (await db('staffuser').where('email', 'like', 'test.staff.%@example.org').select('staffid', 'email'))
     .filter((r) => TEST_EMAIL.test(r.email)).map((r) => r.staffid);
   if (!ids.length) return;
@@ -288,7 +302,7 @@ test('field sync API needs a signed-in field worker; entries are credited to the
 
   const me = await c.get('/api/field/me');
   assert.equal(me.status, 200);
-  const project = require('../data/programs').projects[0];
+  const project = { id: 1 }; // PROJECT 1 in srca_populate.sql
   const entry = await fetch(`${base}/api/field/entries`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: `srca.sid=${c.jar.get('srca.sid')}` },
@@ -296,7 +310,8 @@ test('field sync API needs a signed-in field worker; entries are credited to the
   });
   const saved = await entry.json();
   assert.ok([200, 201].includes(entry.status), JSON.stringify(saved));
-  assert.equal(require('../services/store').getFieldEntry(saved.id).recordedBy, 'Peter Sade', 'credited to the signed-in person, not the phone');
+  const row = await db('fieldentry').where('fieldentryid', saved.id).first('recordedbystaffid');
+  assert.equal(row.recordedbystaffid, (await db('staffuser').where('email', FIELD).first('staffid')).staffid, 'credited to the signed-in person, not the phone');
 });
 
 test('staff without CanSubmitFieldEntries cannot use the field app', async () => {

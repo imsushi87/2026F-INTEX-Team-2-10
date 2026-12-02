@@ -699,3 +699,16 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .stage-track li[aria-current] { font-weight: 700; }
 .plain-list { padding-left: 1.1rem; margin: 0 0 1rem; }
 .plain-list li { margin-bottom: .25rem; }
+
+/* Stories on Our Work (published STORY rows with consent) */
+.story-grid { display: grid; gap: 1.25rem; }
+@media (min-width: 48rem) { .story-grid { grid-template-columns: repeat(2, 1fr); } }
+.story-item { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.25rem; border-top: 6px solid var(--brand-blue); min-width: 0; }
+.story-item img { width: 100%; height: auto; max-height: 18rem; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 0.75rem; }
+.story-item h3 { margin: 0 0 0.5rem; }
+.story-item .meta { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
+/* Site management: version actions, consent rows */
+.version-actions { margin-top: 0.4rem; }
+.consent-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.consent-add { margin: 0.5rem 0 1.25rem; }

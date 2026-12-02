@@ -10,15 +10,17 @@
  * server (requirePermission), so hiding a button is never the only protection.
  * Notes, status changes, reviews and exports are credited to the signed-in person.
  *
- * Inquiries (CRM) are stored in PostgreSQL (services/inquiries.js). Field
- * entries and site content are still in memory (services/store.js).
+ * Everything is stored in PostgreSQL: inquiries (services/inquiries.js), field
+ * entries (services/field-entries.js), site content and stories (services/content.js),
+ * projects, businesses and dropdown lists (services/catalog.js).
  */
 const express = require('express');
-const store = require('../services/store');
+const fieldEntries = require('../services/field-entries');
+const content = require('../services/content');
+const catalog = require('../services/catalog');
 const inquiries = require('../services/inquiries');
 const options = require('../data/options');
 const pillars = require('../data/pillars');
-const programs = require('../data/programs');
 const auth = require('../services/auth');
 const staffService = require('../services/staff');
 const { requireAuth, requirePermission } = require('../middleware/auth');
@@ -28,6 +30,8 @@ const router = express.Router();
 // Express 4 doesn't catch errors from async handlers by itself; this passes
 // them to the error page instead of leaving the request hanging.
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+/** One-time message shown at the top of the next page (green success or red error). */
+const flash = (req, type, text) => { req.session.flash = { type, text }; };
 
 // Sign-in required for everything below (sets req.staff, res.locals.staffUser and res.locals.can).
 router.use(requireAuth);
@@ -37,7 +41,7 @@ router.use(wrap(async (req, res, next) => {
     // Owner dropdowns list the active staff from the STAFFUSER table.
     options: { ...options, staff: await inquiries.staffOptions() },
     pillars,
-    programs,
+    programs: await catalog.load(), // PROJECT, BUSINESS, LOCATION, METRICTYPE... (+ helpers)
     pillarName: (slug) => (pillars.find((p) => p.slug === slug) || {}).name || slug,
     typeLabel: (v) => v, // INQUIRYTYPE text is already staff-friendly
     supportLabel: (v) => v,
@@ -62,7 +66,7 @@ router.get('/', wrap(async (req, res) => {
       total: all.length,
       fresh: all.filter((i) => i.status === 'New').length,
       partners: all.filter((i) => i.status === 'Partner/Donor').length,
-      pendingEntries: store.listFieldEntries('pending').length,
+      pendingEntries: (await fieldEntries.countByStatus()).pending,
     },
     overdue: inquiries.overdueFrom(all),
     recent: all.slice(0, 5),
@@ -127,66 +131,132 @@ router.post('/inquiries/:id', requirePermission('editCrm'), wrap(async (req, res
 }));
 
 // 11. Field entry review: tabbed list + detail panel for the selected entry.
-router.get('/field-entries', (req, res) => {
+router.get('/field-entries', wrap(async (req, res) => {
   const tab = options.reviewStatuses.includes(req.query.tab) ? req.query.tab : 'pending';
-  const rows = store.listFieldEntries(tab);
-  const selected = store.getFieldEntry(req.query.id) || rows[0] || null;
-  const counts = Object.fromEntries(options.reviewStatuses.map((s) => [s, store.listFieldEntries(s).length]));
-  res.render('admin/field-entries', { title: 'Field entry review', tab, rows, selected, counts });
-});
-router.post('/field-entries/:id', requirePermission('reviewEntries'), (req, res, next) => {
-  const entry = store.reviewFieldEntry(req.params.id, req.body.decision, String(req.body.reason || '').slice(0, 300), req.staff.name);
+  const rows = await fieldEntries.listFieldEntries(tab);
+  const picked = req.query.id ? await fieldEntries.getFieldEntry(req.query.id) : null;
+  const selected = picked || rows[0] || null;
+  res.render('admin/field-entries', { title: 'Field entry review', tab, rows, selected, counts: await fieldEntries.countByStatus() });
+}));
+router.post('/field-entries/:id', requirePermission('reviewEntries'), wrap(async (req, res) => {
+  const decision = req.body.decision;
+  const done = await fieldEntries.reviewFieldEntry(req.params.id, decision, String(req.body.reason || '').trim().slice(0, 300), req.staff.id);
+  flash(req, done ? 'success' : 'error', done
+    ? `Entry ${decision === 'approved' ? 'approved: it now counts toward public results' : 'rejected'}.`
+    : 'That entry was already reviewed by someone else.');
+  res.redirect(303, '/admin/field-entries?tab=pending');
+}));
+router.post('/field-entries/:id/conflict', requirePermission('reviewEntries'), wrap(async (req, res, next) => {
+  const entry = await fieldEntries.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', req.staff.id);
   if (!entry) return next();
-  res.redirect(303, `/admin/field-entries?tab=pending`);
-});
-router.post('/field-entries/:id/conflict', requirePermission('reviewEntries'), (req, res, next) => {
-  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', req.staff.name);
-  if (!entry) return next();
+  flash(req, 'success', 'Saved. The entry now has one version.');
   res.redirect(303, `/admin/field-entries?tab=${entry.reviewStatus}&id=${entry.id}`);
+}));
+// Someone pictured changed their mind: the photo comes off the public site (row kept).
+router.post('/consent/photo/:id/withdraw', requirePermission('editContent'), wrap(async (req, res, next) => {
+  const r = await fieldEntries.withdrawPhotoConsent(req.params.id, req.staff.id);
+  if (!r) return next();
+  flash(req, 'success', 'Consent withdrawn. The photo no longer appears on the public site.');
+  res.redirect(303, String(req.body.back || '').startsWith('/admin/') ? req.body.back : `/admin/field-entries?id=${r.entryId}`);
+}));
+
+// 12. Site management: PAGECONTENT (versioned page sections), STORY (+ consent and
+//     photos), PROJECT and BUSINESS. Viewers can look; Editors and Admins change things.
+const CONTENT_TABS = ['Pages', 'Stories', 'Projects', 'Businesses'];
+const contentUrl = (tab, edit) => `/admin/content?tab=${encodeURIComponent(tab)}${edit ? `&edit=${encodeURIComponent(edit)}` : ''}`;
+const editContent = requirePermission('editContent');
+
+/** Runs a content change; a ContentError ("add consent first") becomes a red message. */
+const contentAction = (tab, fn) => wrap(async (req, res) => {
+  try {
+    const r = await fn(req, res);
+    flash(req, 'success', r.message);
+    return res.redirect(303, r.to);
+  } catch (err) {
+    if (!(err instanceof content.ContentError)) throw err;
+    flash(req, 'error', err.message);
+    req.session.contentForm = { ...req.body, at: req.path }; // keep what they typed
+    return res.redirect(303, contentUrl(tab, req.params.key || req.params.id));
+  }
 });
 
-// 12. Site management: PAGECONTENT (versioned page sections), STORY, PROJECT, BUSINESS.
-const CONTENT_TABS = ['Pages', 'Stories', 'Projects', 'Businesses'];
-router.get('/content', (req, res) => {
+router.get('/content', wrap(async (req, res) => {
   const tab = CONTENT_TABS.includes(req.query.tab) ? req.query.tab : 'Pages';
   const edit = String(req.query.edit || '');
+  const { programs } = res.locals;
   let items = [];
   let editing = null;
-  if (tab === 'Pages') { items = store.pageSections(); editing = store.getPageSection(edit); }
-  if (tab === 'Stories') { items = store.stories; editing = store.getStory(edit); }
-  if (tab === 'Projects') { items = programs.projects; editing = programs.getProject(edit); }
-  if (tab === 'Businesses') { items = programs.businesses; editing = programs.getBusiness(edit); }
-  res.render('admin/content', { title: 'Site management', tabs: CONTENT_TABS, tab, items, editing, edit, saved: req.query.saved });
-});
-router.post('/content/:tab/:id', requirePermission('editContent'), (req, res, next) => {
-  const { tab, id } = req.params;
-  const b = req.body;
-  const s = (v, n) => String(v || '').trim().slice(0, n);
-  let ok = null;
-  let saved = 'saved';
-  if (tab === 'Pages') {
-    ok = store.savePageSection(id, s(b.content, 5000), b.action, req.staff.name);
-    saved = b.action === 'publish' ? 'published' : 'draft';
-  } else if (tab === 'Stories') {
-    const status = options.storyStatuses.includes(b.status) ? b.status : null;
-    ok = store.saveStory(id, { title: s(b.title, 100), body: s(b.body, 8000), target: b.target, status }, req.staff.name);
-  } else if (tab === 'Projects') {
-    const st = options.projectStatuses.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('project', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
-  } else if (tab === 'Businesses') {
-    const st = options.businessStages.includes(b.statusOrStage) ? b.statusOrStage : null;
-    ok = store.saveProgram('business', id, { name: s(b.name, 100), description: s(b.description, 2000), statusOrStage: st }, req.staff.name);
+  let photoChoices = [];
+  if (tab === 'Pages') { items = await content.pageSections(); editing = items.find((s) => s.key === edit) || null; }
+  if (tab === 'Stories') {
+    items = await content.listStories();
+    editing = edit === 'new' ? { id: 'new' } : edit ? await content.getStory(edit) : null;
+    if (editing && editing.id !== 'new') photoChoices = await content.photoChoices();
   }
-  if (!ok) return next();
-  res.redirect(303, `/admin/content?tab=${encodeURIComponent(tab)}&edit=${encodeURIComponent(id)}&saved=${saved}`);
-});
+  if (tab === 'Projects') { items = programs.projects; editing = edit === 'new' ? { id: 'new' } : programs.getProject(edit); }
+  if (tab === 'Businesses') { items = programs.businesses; editing = edit === 'new' ? { id: 'new' } : programs.getBusiness(edit); }
+  const form = req.session.contentForm || null; // what they typed, if the last save failed
+  delete req.session.contentForm;
+  res.render('admin/content', { title: 'Site management', tabs: CONTENT_TABS, tab, items, editing, edit, form, photoChoices, today: new Date().toISOString().slice(0, 10) });
+}));
+
+router.post('/content/Pages/:key', editContent, contentAction('Pages', async (req) => {
+  const { key } = req.params;
+  if (req.body.action === 'publish-version') {
+    await content.publishVersion(key, req.body.version, req.staff.id);
+    return { message: `Version ${req.body.version} is now live.`, to: contentUrl('Pages', key) };
+  }
+  const text = req.body.action === 'restore'
+    ? ((await content.getPageSection(key)) || { versions: [] }).versions.find((v) => v.version === Number(req.body.version))?.content
+    : req.body.content;
+  const publish = req.body.action === 'publish';
+  const row = await content.savePageSection(key, text, publish ? 'publish' : 'draft', req.staff.id);
+  return {
+    message: publish ? `Published version ${row.version}. The change is live.`
+      : req.body.action === 'restore' ? `Copied version ${req.body.version} into a new draft (version ${row.version}). Publish it when ready.`
+        : `Draft saved as version ${row.version}. It isn’t public until someone publishes it.`,
+    to: contentUrl('Pages', key),
+  };
+}));
+
+router.post('/content/Stories/new', editContent, contentAction('Stories', async (req) => {
+  const id = await content.createStory(req.body, req.staff.id);
+  return { message: 'Story saved as a draft. Next: record the consent of everyone in it, then publish.', to: contentUrl('Stories', id) };
+}));
+router.post('/content/Stories/:id', editContent, contentAction('Stories', async (req) => {
+  const r = await content.saveStory(req.params.id, req.body, req.staff.id);
+  return { message: r.published ? 'Published. The story is on the Our Work page.' : 'Story saved.', to: contentUrl('Stories', r.id) };
+}));
+router.post('/content/Stories/:id/consent', editContent, contentAction('Stories', async (req) => {
+  await content.addStoryConsent(req.params.id, { ...req.body, isMinor: req.body.isMinor === 'on' }, req.staff.id);
+  return { message: 'Consent recorded.', to: contentUrl('Stories', req.params.id) };
+}));
+router.post('/content/Stories/:id/consent/:consentId/withdraw', editContent, contentAction('Stories', async (req) => {
+  const storyId = await content.withdrawStoryConsent(req.params.consentId, req.staff.id);
+  return { message: 'Consent withdrawn. The story is off the public site and can’t be published again.', to: contentUrl('Stories', storyId) };
+}));
+router.post('/content/Stories/:id/photos', editContent, contentAction('Stories', async (req) => {
+  if (req.body.remove) {
+    await content.removeStoryPhoto(req.params.id, req.body.remove, req.staff.id);
+    return { message: 'Photo removed from the story.', to: contentUrl('Stories', req.params.id) };
+  }
+  await content.addStoryPhoto(req.params.id, req.body.photoId, req.staff.id);
+  return { message: 'Photo added. It shows publicly only while everyone pictured has given consent.', to: contentUrl('Stories', req.params.id) };
+}));
+
+for (const [tab, kind] of [['Projects', 'project'], ['Businesses', 'business']]) {
+  router.post(`/content/${tab}/:id`, editContent, contentAction(tab, async (req, res) => {
+    const id = req.params.id === 'new' ? null : req.params.id;
+    const saved = await content.saveProgram(kind, id, req.body, res.locals.programs, req.staff.id);
+    return { message: id ? 'Saved. The public site shows the change now.' : `New ${kind} added.`, to: contentUrl(tab, saved) };
+  }));
+}
 
 // 13. Staff (Admin only): approve access requests, add people, change roles, reset
 //     passwords and sign-in codes, remove and restore accounts. So SR&C never needs a
 //     developer (or SQL) to manage who can sign in. Rules live in services/staff.js.
 const manage = requirePermission('manageStaff');
 const fullName = (s) => `${s.first} ${s.last}`;
-const flash = (req, type, text) => { req.session.flash = { type, text }; };
 const checked = (v) => v === 'on' || v === 'true' || v === '1';
 
 /** Runs a staff action; a StaffError (e.g. "keep one Admin") becomes a red message. */
