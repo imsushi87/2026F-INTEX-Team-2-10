@@ -265,8 +265,8 @@ INSERT INTO METRICTYPE (MetricTypeID, MetricType, Unit) VALUES
 
 -- BOARDMEMBER (3 rows)
 INSERT INTO BOARDMEMBER (BoardMemberID, MemberFirst, MemberLast, Title, Bio, Photo, DisplayOrder) VALUES
-    (1, 'Robert', 'Hansen', 'Board Chair and Co-founder', 'Founded SRCA in 2025 after serving a mission in Honiara.', 'rhansen.jpg', 1),
-    (2, 'Linda', 'Hansen', 'Vice Chair and Co-founder', 'Leads the women''s team pilots.', 'lhansen.jpg', 2),
+    (1, 'Corey', 'Lindley', 'Co-founder and funder', 'Former CFO of Nu Skin Enterprises and CFO and CEO of doTERRA International.', '/img/photos/founders-800.webp', 1),
+    (2, 'Janis', 'Lindley', 'Co-founder and funder', 'Founder and supporter of several charities, including Bridle Up Hope Mapleton.', '/img/photos/founders-800.webp', 2),
     (3, 'Emily', 'Carter', 'Board Secretary', 'Manages donor relations from the US.', 'ecarter.jpg', 3);
 
 -- STAFFUSER (5 rows)
@@ -426,7 +426,7 @@ INSERT INTO AUDITLOG (AuditLogID, StaffID, AuditDateTime, AuditAction, AuditTabl
 -- PAGECONTENT (3 rows)
 INSERT INTO PAGECONTENT (PageContentID, Page, Section, Version, Content, Status, EditedByStaffID, EditedDate, PublishedByStaffID, PublishedDate) VALUES
     (1, 'About', 'History', 1, 'SRCA was founded in 2025 by a couple serving a mission...', 'Published', 2, '2026-11-10', 1, '2026-11-11'),
-    (2, 'About', 'History', 2, 'SRCA was founded in 2025 by Robert and Linda Hansen...', 'Published', 2, '2026-11-29', 2, '2026-11-29'),
+    (2, 'About', 'History', 2, 'SRCA was founded in 2025 by Corey and Janis Lindley during an 18-month mission in the Solomon Islands.', 'Published', 2, '2026-11-29', 2, '2026-11-29'),
     (3, 'Home', 'Mission', 1, 'Uplift families in the Solomon Islands by bridging the gap...', 'Draft', 3, '2026-11-30', NULL, NULL);
 
 -- DOCUMENT (3 rows)

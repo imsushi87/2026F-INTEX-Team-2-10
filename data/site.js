@@ -69,7 +69,13 @@ module.exports = {
   // Founders' story from "SRCA Founders Bio" (Nov 2026). Shown as a feature on the About page.
   founders: {
     names: 'Corey and Janis Lindley',
-    photo: null, // set once the Box photo is optimised
+    // Client photo "WASH Station.JPG" (Box): Corey and Janis with a crew member at a new WASH station.
+    photo: {
+      src: '/img/photos/founders-800.webp',
+      srcset: '/img/photos/founders-480.webp 480w, /img/photos/founders-800.webp 800w',
+      width: 800, height: 1067,
+      alt: 'Corey and Janis Lindley standing with an SR&C crew member beside a newly built WASH station, a large blue water tank and concrete sink',
+    },
     paragraphs: [
       'Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with the support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise & Care Association to solve the complex set of humanitarian issues they saw while living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints.',
       'Corey built his career scaling billion-dollar businesses in the wellness industry, including Nu Skin Enterprises, where he was CFO, and doTERRA International, where he served as both CFO and CEO. Janis has founded and supports several charities, including Bridle Up Hope Mapleton, an equine therapy non-profit that helps girls and women build confidence and life skills.',
@@ -93,6 +99,28 @@ module.exports = {
     { memberFirst: 'Janis', memberLast: 'Lindley', title: 'Co-founder and funder', bio: 'Founder and supporter of several charities, including Bridle Up Hope Mapleton.', photo: null, displayOrder: 2 },
     { memberFirst: 'Board member', memberLast: '(to be confirmed)', title: 'Board of directors', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 3 },
     { memberFirst: 'Honiara team lead', memberLast: '(to be confirmed)', title: 'Local operations', bio: 'Profile to be supplied by SR&C.', photo: null, displayOrder: 4 },
+  ],
+
+  // Local team photo for the About page (client photo "Office Team").
+  teamPhoto: {
+    src: '/img/photos/office-team-1100.webp',
+    srcset: '/img/photos/office-team-640.webp 640w, /img/photos/office-team-1100.webp 1100w',
+    width: 1100, height: 825,
+    alt: 'About twenty members of the SR&C office team posing together in their Honiara office',
+    caption: 'The SR&C office team in Honiara.',
+  },
+
+  // "From the field" gallery on Our Work. Client photos from Box, Nov 2026, chosen without
+  // children as the subject (child photos need guardian consent first, see PHOTOCONSENT).
+  fieldGallery: [
+    { src: '/img/photos/gallery-repair-before.webp', caption: 'Before: a home of rusted, collapsing iron sheets', alt: 'A small home made of rusted, buckled corrugated iron, leaning and falling apart' },
+    { src: '/img/photos/gallery-repair-after.webp', caption: 'After: a safe, raised home built by an SR&C crew', alt: 'A newly built raised wooden home painted bright blue, with a red veranda and water tank' },
+    { src: '/img/photos/gallery-home-frame.webp', caption: 'Framing a new home on raised posts', alt: 'The timber frame of a new raised house under construction among banana trees' },
+    { src: '/img/photos/gallery-crew-concrete.webp', caption: 'Pouring a concrete foundation', alt: 'Crew members and a volunteer smoothing wet concrete for a foundation on a hillside' },
+    { src: '/img/photos/gallery-water-tank.webp', caption: 'A finished water tank and its crew', alt: 'An SR&C crew in hi-vis shirts standing in front of a new water tank' },
+    { src: '/img/photos/gallery-bathroom.webp', caption: 'A new shower and toilet room', alt: 'Inside a newly finished bathroom with a tiled floor, shower and water heater' },
+    { src: '/img/photos/gallery-crew-tank.webp', caption: 'Every build is also a paycheck for a local crew', alt: 'A building crew of about twelve men posing beside a newly built washroom and water tank' },
+    { src: '/img/photos/gallery-field-officers.webp', caption: 'SR&C field officers', alt: 'Two smiling SR&C field officers in matching blue polo shirts on a veranda' },
   ],
 
   // DOCUMENT rows (DocumentTitle, Year, DocumentType, File). `file: null` shows "Coming soon".

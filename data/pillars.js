@@ -45,7 +45,7 @@ module.exports = [
     shortName: 'job creation',
     color: 'gold',
     icon: 'jobs.svg',
-    photo: { src: '/img/photos/building.webp', alt: 'SR&C crew members laying concrete blocks for a foundation on a hillside', width: 510, height: 912 },
+    photo: { src: '/img/photos/business-class.webp', alt: 'A group of women around a table at an SR&C small business class', width: 720, height: 540 },
     stat: { value: '110', label: 'local employees' },
     summary: 'A job first, then a business: SR&C starts businesses, hires locally, and teaches people to work before they run their own.',
     problem: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',

@@ -60,6 +60,11 @@
 <section id="leadership" class="section" aria-labelledby="leadership-title">
   <div class="container">
     <h2 id="leadership-title">Leadership and board</h2>
+    <figure class="team-photo">
+      <img src="<%= site.teamPhoto.src %>" srcset="<%= site.teamPhoto.srcset %>" sizes="(min-width: 75rem) 70rem, 100vw"
+           width="<%= site.teamPhoto.width %>" height="<%= site.teamPhoto.height %>" loading="lazy" decoding="async" alt="<%= site.teamPhoto.alt %>">
+      <figcaption><%= site.teamPhoto.caption %></figcaption>
+    </figure>
     <ul class="people-grid">
       <% site.boardMembers.slice().sort((a, b) => a.displayOrder - b.displayOrder).forEach((p) => { %>
         <li class="person-card">

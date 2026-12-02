@@ -7,7 +7,7 @@
     <p class="eyebrow">Our work</p>
     <h1>Three pillars, one goal: families who can stand on their own</h1>
     <nav class="page-tabs" aria-label="Pillars">
-      <% pillars.forEach((p) => { %><a href="#<%= p.slug %>"><%= p.name %></a><% }) %><a href="#businesses">Our businesses</a>
+      <% pillars.forEach((p) => { %><a href="#<%= p.slug %>"><%= p.name %></a><% }) %><a href="#field">Photos</a><a href="#businesses">Our businesses</a>
     </nav>
   </div>
 </section>
@@ -43,6 +43,24 @@
   </div>
 </section>
 <% }) %>
+
+<section id="field" class="section section-alt" aria-labelledby="field-title">
+  <div class="container">
+    <div class="section-head">
+      <p class="eyebrow">From the field</p>
+      <h2 id="field-title">What the work looks like</h2>
+      <p>Photos from SR&amp;C crews and staff across the Solomon Islands.</p>
+    </div>
+    <ul class="gallery-grid">
+      <% site.fieldGallery.forEach((g) => { %>
+        <li><figure>
+          <img src="<%= g.src %>" alt="<%= g.alt %>" width="640" height="480" loading="lazy" decoding="async">
+          <figcaption><%= g.caption %></figcaption>
+        </figure></li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
 
 <section id="businesses" class="section" aria-labelledby="biz-title">
   <div class="container">
