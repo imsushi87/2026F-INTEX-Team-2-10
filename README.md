@@ -5,10 +5,20 @@ Public website, staff admin portal and offline field app for
 
 ## Run it locally
 
+One-time database setup (each teammate builds their own copy):
+
+1. Install PostgreSQL + pgAdmin. In pgAdmin, right-click **Databases > Create > Database...** and name it `srca`.
+2. Open a Query Tool on `srca` and run `database/srca_create.sql`, then `database/srca_populate.sql`.
+3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`). Never commit `.env`.
+
 ```bash
 npm install        # first time, and after package.json changes
+npm run db:check   # should print "Core tables found: 4 of 4. Inquiries: 5."
 npm run dev        # auto-restarts when you save a file
 ```
+
+Rerunning `srca_populate.sql` resets your local data to the sample rows. If someone changes the
+database design, they update both SQL files in `database/` in the same pull request and everyone reruns them.
 
 Open http://localhost:3000 for the public site and http://localhost:3000/admin for the staff portal.
 
@@ -39,7 +49,11 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 app.js                      Express setup: gzip, static files, cookie read, routers, 404/500
 routes/public.js            Public pages, inquiry form POST, cookie-consent POST
 routes/admin.js             Staff portal screens (preview mode: no auth yet)
-services/store.js           TEMPORARY in-memory data (inquiries, field entries, content)
+services/db.js              PostgreSQL connection pool (knex + pg), settings from .env / Beanstalk
+services/inquiries.js       CRM in PostgreSQL: form submissions, list/filters, details, notes, status history
+services/store.js           TEMPORARY in-memory data (field entries, content)
+database/                   srca_create.sql (tables, keys, constraints) + srca_populate.sql (lookups + sample data)
+scripts/db-check.js         `npm run db:check`: confirms the database connection
 services/validate-inquiry.js Server-side form validation
 data/site.js                Mission, stats (with source + as-of date), contact, partners, leaders, documents
 data/pillars.js             The three pillars (one source of truth)
@@ -58,21 +72,33 @@ public/field/               Field app CSS, screen logic (field.js), outbox/sync 
 public/img/                 Logo mark, pillar icons, map teaser, photos/ (compressed WebP)
 ```
 
-## Matches the team's database design
+## Database
 
-The app follows the approved PostgreSQL design (58 tables; spec in the team's `SRCA-Database-Context-for-AI.md`).
-Dropdowns use the lookup-table seed values (`data/options.js`), sample projects, businesses, locations, metric types and the
-exchange rate are shaped like PROJECT / BUSINESS / LOCATION / PROVINCE / METRICTYPE / EXCHANGERATE (`data/programs.js`),
-sample staff come from STAFFUSER (`data/staff.js`), and `services/store.js` is organised by table
-(CONTACT + INQUIRY + STATUSHISTORY + NOTE, FIELDENTRY + ENTRYMETRIC + PHOTO + PHOTOCONSENT, PAGECONTENT, STORY, AUDITLOG).
-Form fields and the field app's sync payload are named after the columns they fill.
+The app follows the approved PostgreSQL design (58 tables; `database/srca_create.sql` + `srca_populate.sql`).
+Dropdowns use the lookup-table values (`data/options.js`); projects, businesses, locations, metric types and
+exchange rates in `data/programs.js` mirror the populate script; form fields and the field app's sync payload
+are named after the columns they fill.
 
-## Hooking up the database later
+- **Connected:** the inquiry form, Inquiries list (search, filters, CSV), Inquiry details (status,
+  owner, notes, history, repeat-email matching) and the dashboard numbers read and write PostgreSQL
+  through `services/inquiries.js`. Owner dropdowns list active rows from `STAFFUSER`.
+- **Still in memory:** field entries and content (`services/store.js`). Replace those functions with
+  queries on `FIELDENTRY` / `ENTRYMETRIC` / `PHOTO` and `PAGECONTENT` that return the same shapes,
+  and the views don't change. The stats in `data/site.js` should become a query over approved field
+  entries (WEB-03 / FIELD-08).
+- **Until login exists (APP-05):** notes and status changes are credited to the first active Admin.
+  Swap `actingStaffId()` in `services/inquiries.js` for the signed-in user's StaffID.
+- Table and column names are lowercase in queries (`inquiry`, `contactfirst`): the create script
+  uses unquoted names. Emails are stored lowercase (a CHECK constraint enforces it).
+- Use `db.transaction()` when one action writes several tables, and always pass user input as
+  parameters (knex does this; with `db.raw` use `?` placeholders).
 
-Routes only call functions in `services/store.js` (`addInquiry`, `listInquiries`, `updateInquiry`,
-`listFieldEntries`, `reviewFieldEntry`, `listContent`, `saveContent`…). Replace that file with
-PostgreSQL queries that return the same shapes and the views don't change. Likewise, the stats in
-`data/site.js` should become a query over approved field entries (WEB-03 / FIELD-08).
+### On AWS (Elastic Beanstalk + RDS)
+
+Set Beanstalk environment properties with the same names as `.env`: `DB_HOST` (RDS endpoint),
+`DB_PORT=5432`, `DB_NAME=srca`, `DB_USER` and `DB_PASSWORD` (from Secrets Manager), `DB_SSL=true`.
+Run the two SQL files against RDS once. The RDS security group should allow port 5432 only from
+the Beanstalk instances' security group.
 
 ## Behavioral requirements
 
@@ -83,7 +109,7 @@ PostgreSQL queries that return the same shapes and the views don't change. Likew
 | Public pages share header/footer; responsive at 360px, 393px, 768px, 1280px with no sideways scroll | Complete |
 | Accessibility: axe-core scan finds no WCAG 2.2 AA violations on all 13 pages; skip link, labels, focus rings, error summary | Complete (run Lighthouse for the official score) |
 | Inquiry form validates on the server and shows a confirmation | Complete |
-| Inquiry saved to PostgreSQL | Not complete (kept in memory for now) |
+| Inquiry saved to PostgreSQL | Complete (CONTACT, INQUIRY, INQUIRYPILLAR, INQUIRYSUPPORT, NOTE, STATUSHISTORY) |
 | Cookie consent banner sets a cookie (IS 403) | Complete |
 | External API (IS 403): Leaflet + OpenStreetMap on the Impact Map | Complete |
 | Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete (front end; needs login) |
@@ -98,12 +124,13 @@ PostgreSQL queries that return the same shapes and the views don't change. Likew
 - **Named contact, leadership names and documents** are placeholders in `data/site.js` (search for `TODO(SRCA)`).
 - **Map locations** are sample points in real towns (Honiara, Auki, Kirakira, Gizo), clearly labelled as samples.
 - **Employees:** the site uses 110 (SRCA program data); the kickoff deck says about 115.
-- **Visual design:** Design 2 "Ocean Bold" (chosen in Tuesday's FigJam review): deep teal, coral and sand, full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles. Colours live in the tokens at the top of `styles.css`.
-- **Logo** is a placeholder until BRAND-03 is final.
+- **Visual design:** Design 2 layout (full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles) in the Rise + Care logo colours: blue `#006DE3`, yellow `#FCDE04`, green `#1A7B2D`, black and white. Light and dark themes (header toggle, defaulting to the device setting). Colours live in the tokens at the top of `styles.css`.
+- **Fonts:** DejaVu Sans Bold for headings (the logo's lettering) and Lora for body text, self-hosted in `public/fonts/` (DejaVu subset to Latin, about 23 KB).
+- **Logo:** the team's Rise + Care logo, in `public/img/brand/`. Black lettering on light backgrounds, white lettering on dark ones; the version without "SR&C" is used at small sizes (header, favicon, app icon) and the full version where it is large enough to read.
 
 ## How the field app works offline
 
-1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 35 KB) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
+1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 150 KB with logos and fonts) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
 2. **Every entry is saved on the phone first** in an "outbox" (IndexedDB, `public/field/outbox.js`). Nothing is lost if signal drops or the phone restarts.
 3. **When signal comes back, the outbox sends entries one at a time** to `POST /api/field/entries`: on app open, when the phone goes online, every 30 seconds, on the Sync button, and through Android Background Sync even if the app is closed.
 4. **No duplicates.** Each entry gets an ID made on the phone. If the same entry arrives twice, the server recognises it and keeps one.

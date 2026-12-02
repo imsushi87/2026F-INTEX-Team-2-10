@@ -4,10 +4,9 @@
  * (has a BUSINESSSTAGE; a business is always Job creation, so it has no pillar).
  * METRICTYPE (with Unit) and EXCHANGERATE are here too.
  *
- * SAMPLE DATA: "Honiara WASH Stations", "Rise Café & Shave Ice" and "Rise Farms"
- * come from the team's database sample data; the other projects come from SRCA's
- * presentation. Locations are real towns but not confirmed project sites.
- * Replaced by SELECTs from these tables once PostgreSQL is connected.
+ * SAMPLE DATA copied from database/srca_populate.sql (same IDs, names and dates),
+ * so the site matches the database. lat/lng are app-only map pins (approximate
+ * town centres); `photo` is display-only. Replaced by SELECTs later.
  */
 const provinces = [
   { id: 1, name: 'Guadalcanal' },
@@ -16,33 +15,29 @@ const provinces = [
 ];
 
 const locations = [
-  { id: 1, name: 'Honiara', provinceId: 1, lat: -9.4319, lng: 159.9556 },
-  { id: 2, name: 'Tenaru', provinceId: 1, lat: -9.4167, lng: 160.0667 },
-  { id: 3, name: 'Auki', provinceId: 2, lat: -8.7676, lng: 160.7034 },
-  { id: 4, name: 'Kirakira', provinceId: 3, lat: -10.4544, lng: 161.9205 },
+  { id: 1, name: 'White River', provinceId: 1, lat: -9.428, lng: 159.931 },
+  { id: 2, name: 'Point Cruz', provinceId: 1, lat: -9.431, lng: 159.952 },
+  { id: 3, name: 'Auki', provinceId: 2, lat: -8.768, lng: 160.703 },
+  { id: 4, name: 'Tenaru', provinceId: 1, lat: -9.417, lng: 160.082 },
+  { id: 5, name: 'Kirakira', provinceId: 3, lat: -10.4544, lng: 161.9205 },
 ];
 
+// PillarID 1 = Clean water & shelter (slug basic-needs), 3 = Education.
 const projects = [
-  { id: 1, name: 'Honiara WASH Stations', pillar: 'basic-needs', locationId: 1, status: 'Active', startDate: '2025-06-01',
-    description: 'Water tank, toilet, shower and sink installed at members’ homes by local SR&C crews.' },
-  { id: 2, name: 'Home Repairs & Cyclone Reinforcing', pillar: 'basic-needs', locationId: 3, status: 'Active', startDate: '2025-08-01',
-    description: 'Repairing and cyclone-proofing homes for widows, the elderly and single parents.' },
-  { id: 3, name: 'Food Support for Widows & Single Mothers', pillar: 'basic-needs', locationId: 1, status: 'Active', startDate: '2025-06-01',
-    description: 'Regular food support for 65 widows and single mothers.' },
-  { id: 4, name: 'School Fees Support', pillar: 'education', locationId: 1, status: 'Active', startDate: '2025-06-01',
-    description: 'School fees from nursery to Form 7, plus uniforms and books.' },
-  { id: 5, name: 'Student Mentoring', pillar: 'education', locationId: 3, status: 'Active', startDate: '2025-09-01',
-    description: 'Mentoring and BYU Pathway support for students.' },
-  { id: 6, name: 'HER Project', pillar: 'jobs', locationId: 4, status: 'Planned', startDate: null,
-    description: 'Proposed with World Vision: women make and sell reusable pads, paired with menstrual health education.' },
+  { id: 1, name: 'Honiara WASH Stations', pillar: 'basic-needs', locationId: 1, status: 'Active', startDate: '2026-01-15',
+    description: 'Water tanks, toilets, showers and sinks at members’ homes' },
+  { id: 2, name: 'Auki School Fees Program', pillar: 'education', locationId: 3, status: 'Active', startDate: '2025-02-01',
+    description: 'School fees, uniforms and supplies for Auki families' },
+  { id: 3, name: 'Cyclone Home Reinforcement', pillar: 'basic-needs', locationId: 5, status: 'Active', startDate: '2026-08-01',
+    description: 'Repairing and reinforcing homes for widows, the elderly and single parents' },
 ];
 
 const businesses = [
-  { id: 1, name: 'Rise Café & Shave Ice', locationId: 1, stage: 'Pilot', startDate: '2026-11-01',
-    description: 'Led by the SRCA women’s team. Looking for a location outside the hotels, such as Pematina Plaza or the port.',
+  { id: 1, name: 'Rise Café & Shave Ice', locationId: 2, stage: 'Pilot', startDate: '2026-10-01', endDate: '2027-03-31',
+    description: 'SRCA-owned café and shave ice shop run by the women’s team',
     photo: { src: '/img/photos/cafe.webp', alt: 'SRCA team members meeting around a long table in a café', width: 675, height: 1071 } },
-  { id: 2, name: 'Rise Farms', locationId: 2, stage: 'Pilot', startDate: '2026-11-01',
-    description: 'Raising chickens, pigs and crops to sell in local markets. Poultry demand is high: one supplier imports all the day-old chicks.',
+  { id: 2, name: 'Rise Farms', locationId: 4, stage: 'Pilot', startDate: '2026-10-15', endDate: '2027-04-15',
+    description: 'Chickens, pigs and crops sold at local markets',
     photo: null },
 ];
 
@@ -50,15 +45,17 @@ const businesses = [
 // each entry type); it is not a database column. Metrics stay a flexible list.
 const metricTypes = [
   { id: 1, name: 'People served', unit: 'people', showFor: ['Visit', 'People served', 'Story'] },
-  { id: 2, name: 'Households served', unit: 'households', showFor: ['Visit', 'People served'] },
-  { id: 3, name: 'Students supported', unit: 'students', showFor: ['People served'] },
-  { id: 4, name: 'Employees', unit: 'people', showFor: ['Business metrics'] },
-  { id: 5, name: 'Hours worked', unit: 'hours', showFor: ['Business metrics'] },
-  { id: 6, name: 'Monthly revenue', unit: 'SBD', showFor: ['Business metrics'] },
+  { id: 2, name: 'Students served', unit: 'students', showFor: ['People served'] },
+  { id: 3, name: 'Employees', unit: 'people', showFor: ['Business metrics'] },
+  { id: 4, name: 'Hours', unit: 'hours', showFor: ['Business metrics'] },
+  { id: 5, name: 'Monthly revenue', unit: 'SBD', showFor: ['Business metrics'] },
 ];
 
-// EXCHANGERATE (rows are only added, never overwritten). SAMPLE rate from the ERD guide example.
-const exchangeRates = [{ id: 1, effectiveDate: '2026-11-01', sbdPerUsd: 8.4, enteredBy: 'Grace Tuhaika' }];
+// EXCHANGERATE (rows are only added, never overwritten).
+const exchangeRates = [
+  { id: 1, effectiveDate: '2026-09-01', sbdPerUsd: 8.45, enteredBy: 'Grace Tuhaika' },
+  { id: 2, effectiveDate: '2026-11-01', sbdPerUsd: 8.4, enteredBy: 'Emily Carter' },
+];
 
 const location = (id) => locations.find((l) => l.id === id) || null;
 const province = (id) => provinces.find((p) => p.id === id) || null;

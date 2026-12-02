@@ -7,8 +7,6 @@
  * replaced by `SELECT ... FROM <lookup> ORDER BY <ID>` and forms post the lookup ID.
  * `label` is only friendlier wording for the public form.
  */
-const staff = require('./staff');
-
 module.exports = {
   // INQUIRYTYPE
   inquiryTypes: [
@@ -29,8 +27,8 @@ module.exports = {
   ],
   // GIVINGRANGE
   givingRanges: ['Under $1,000', '$1,000 - $4,999', '$5,000 - $24,999', '$25,000+'],
-  // COUNTRY
-  countries: ['United States', 'Australia', 'Solomon Islands', 'Other'],
+  // COUNTRY (short list first, where most supporters are; each is a COUNTRY lookup row)
+  countries: ['United States', 'Australia', 'Solomon Islands', 'New Zealand', 'Canada', 'United Kingdom', 'Other'],
   // USSTATE (only filled when the country is United States)
   usStates: ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'Florida', 'Georgia',
     'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts',
@@ -41,9 +39,8 @@ module.exports = {
   orgTypes: ['University', 'Business', 'Foundation', 'NGO', 'Church', 'Government'],
   // INQUIRYSTATUS
   statuses: ['New', 'Contacted', 'In conversation', 'Partner/Donor', 'Closed'],
-  // STAFFUSER names for owner pickers ('Unassigned' = OwnerStaffID NULL)
-  staff: ['Unassigned', ...staff.map((s) => s.name)],
-  // REVIEWSTATUS (lowercase keys are only used in admin URLs)
+  // Fallback only: the admin routes replace this with active STAFFUSER rows on every request.
+  staff: ['Unassigned'],
   reviewStatuses: ['pending', 'approved', 'rejected'],
   // ENTRYTYPE
   entryTypes: ['Visit', 'People served', 'Business metrics', 'Story'],

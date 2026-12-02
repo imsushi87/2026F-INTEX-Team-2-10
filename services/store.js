@@ -1,6 +1,10 @@
 /**
  * services/store.js — temporary in-memory data store, shaped like the team's
- * approved PostgreSQL design (see /mnt/project-files/reference/database/).
+ * approved PostgreSQL design (database/srca_create.sql).
+ *
+ * Inquiries (the CRM) live in PostgreSQL: see services/inquiries.js.
+ * Field entries and site content below are still in memory until their
+ * database versions are wired up (FIELDENTRY / PAGECONTENT tables).
  *
  * WHY: the front end (public form, admin, field app) needs real behaviour to
  * design and test against before PostgreSQL is connected. Every route talks to
@@ -33,111 +37,6 @@ const auditLog = [];
 const audit = (staff, action, table, record) =>
   auditLog.unshift({ staff, at: new Date(), action, table, record: String(record) });
 
-// ---- CONTACT + INQUIRY (+ INQUIRYPILLAR, INQUIRYSUPPORT, STATUSHISTORY, NOTE) ----
-// One CONTACT per email. Every form submission is a new INQUIRY with its own
-// status, owner, notes and status history.
-let nextContactId = 1;
-const contacts = new Map(); // email (lowercase) -> contact
-function findOrCreateContact({ email, contactFirst, contactLast, phone }) {
-  const key = String(email || '').trim().toLowerCase();
-  let c = contacts.get(key);
-  if (!c) {
-    c = { id: nextContactId++, email: key, contactFirst, contactLast, phone: phone || null };
-    contacts.set(key, c);
-  } else {
-    // ON CONFLICT (Email) DO UPDATE: keep the newest name and phone.
-    if (contactFirst) c.contactFirst = contactFirst;
-    if (contactLast) c.contactLast = contactLast;
-    if (phone) c.phone = phone;
-  }
-  return c;
-}
-
-let nextInquiryId = 1;
-const inquiries = [];
-
-function addInquiry(data, submittedAt = new Date()) {
-  const contact = findOrCreateContact(data);
-  const inquiry = {
-    id: nextInquiryId++,
-    contactId: contact.id,
-    submittedAt,
-    type: data.type,                       // INQUIRYTYPE
-    status: 'New',                         // INQUIRYSTATUS: new inquiries start as New
-    owner: 'Unassigned',                   // OwnerStaffID (NULL)
-    orgName: data.orgName || null,         // ORGANIZATION.OrgName (matched case-insensitively later)
-    orgType: data.orgName ? data.orgType || null : null,
-    role: data.role || null,
-    program: data.program || null,
-    country: data.country,
-    state: data.country === 'United States' ? data.state || null : null,
-    givingRange: data.givingRange || null,
-    pillars: data.pillars || [],           // INQUIRYPILLAR rows
-    support: data.support || [],           // INQUIRYSUPPORT rows
-    message: data.message,
-    newsletterOptIn: !!data.newsletterOptIn,
-    consentToContact: !!data.consentToContact,
-    sourcePage: data.sourcePage || '/get-involved',
-    spamFlag: false,
-    firstResponseDate: null,
-    statusHistory: [{ status: 'New', date: submittedAt, changedBy: 'Website' }],
-    notes: [],                             // NOTE rows
-    sample: !!data.sample,
-  };
-  inquiries.unshift(inquiry);
-  return inquiry;
-}
-
-/** Inquiry joined with its contact, the way the CRM list query returns it. */
-function withContact(i) {
-  const c = [...contacts.values()].find((x) => x.id === i.contactId) || {};
-  return { ...i, contact: c, name: `${c.contactFirst || ''} ${c.contactLast || ''}`.trim(), email: c.email, phone: c.phone };
-}
-
-const listInquiries = ({ q, status, type, owner, pillar, spam } = {}) =>
-  inquiries.map(withContact).filter((i) => {
-    if (!spam && i.spamFlag) return false; // spam is kept but hidden by default
-    if (status && i.status !== status) return false;
-    if (type && i.type !== type) return false;
-    if (owner && i.owner !== owner) return false;
-    if (pillar && !i.pillars.includes(pillar)) return false;
-    if (q) {
-      const hay = `${i.name} ${i.email} ${i.orgName || ''} ${i.message}`.toLowerCase();
-      if (!hay.includes(q.toLowerCase())) return false;
-    }
-    return true;
-  });
-
-const getInquiry = (id) => {
-  const i = inquiries.find((x) => x.id === Number(id));
-  return i ? withContact(i) : null;
-};
-
-function updateInquiry(id, { status, owner, note, spamFlag, replied, author = 'Grace Tuhaika' }) {
-  const inquiry = inquiries.find((x) => x.id === Number(id));
-  if (!inquiry) return null;
-  const today = new Date();
-  if (status && status !== inquiry.status) {
-    // Status change = update INQUIRY + insert STATUSHISTORY (one transaction in SQL).
-    inquiry.status = status;
-    inquiry.statusHistory.unshift({ status, date: today, changedBy: author });
-    audit(author, 'update', 'INQUIRY', inquiry.id);
-  }
-  if (owner && owner !== inquiry.owner) { inquiry.owner = owner; audit(author, 'update', 'INQUIRY', inquiry.id); }
-  if (typeof spamFlag === 'boolean' && spamFlag !== inquiry.spamFlag) { inquiry.spamFlag = spamFlag; audit(author, 'update', 'INQUIRY', inquiry.id); }
-  // FirstResponseDate: set the first time staff reply (or move it past New).
-  if (!inquiry.firstResponseDate && (replied || (status && status !== 'New'))) inquiry.firstResponseDate = today;
-  if (note && note.trim()) { inquiry.notes.unshift({ date: today, author, text: note.trim() }); audit(author, 'create', 'NOTE', inquiry.id); }
-  return withContact(inquiry);
-}
-
-/** No-response flag: FirstResponseDate IS NULL and more than 5 business days since SubmittedDateTime. */
-const overdueInquiries = () =>
-  inquiries.filter((i) => !i.spamFlag && !i.firstResponseDate && businessDaysSince(i.submittedAt) > 5).map(withContact);
-
-const otherInquiriesFromContact = (inquiry) =>
-  inquiries.filter((i) => i.contactId === inquiry.contactId && i.id !== inquiry.id).map(withContact);
-
 // ---- FIELDENTRY (+ ENTRYMETRIC, PHOTO, ENTRYPHOTO, PHOTOCONSENT) ---------------
 // An entry belongs to exactly one PROJECT or one BUSINESS. Metrics are rows of
 // { metricTypeId, value }. Each photo has its own consent rows, one per person.
@@ -145,34 +44,25 @@ const consent = (first, last, extra = {}) => ({
   consentFirst: first, consentLast: last, isMinor: false, guardianFirst: null, guardianLast: null,
   consentMethod: 'Verbal', withdrawn: false, ...extra,
 });
+// SAMPLE rows copied from database/srca_populate.sql (FIELDENTRY 1-4 with their
+// ENTRYMETRIC, PHOTO and PHOTOCONSENT rows) so the admin matches the database.
 const fieldEntries = [
-  { id: 101, entryDate: daysAgo(1), recordedBy: 'Daniel Fiu', projectId: 1, businessId: null, entryType: 'People served',
-    metrics: [{ metricTypeId: 1, value: 8 }, { metricTypeId: 2, value: 1 }], note: 'Tank and toilet finished for a family of eight in White River.',
-    latitude: -9.4319, longitude: 159.9556,
+  { id: 1, deviceEntryId: 'A7F3-0001', entryDate: new Date('2026-11-18'), recordedBy: 'Ruth Kwaiga', projectId: 1, businessId: null, entryType: 'Visit',
+    metrics: [{ metricTypeId: 1, value: 6 }], note: 'Installed tank and sink at the Tome family home.', latitude: -9.428, longitude: 159.931,
     photos: [{ photoFile: '/img/photos/water.webp', caption: 'New water tank', altText: 'A newly installed water tank beside a home', uploadStatus: 'Uploaded',
-      consents: [consent('Head of', 'household', { consentDate: daysAgo(1) })] }],
-    reviewStatus: 'pending' },
-  { id: 102, entryDate: daysAgo(2), recordedBy: 'Daniel Fiu', projectId: null, businessId: 1, entryType: 'Business metrics',
-    metrics: [{ metricTypeId: 4, value: 4 }, { metricTypeId: 5, value: 96 }, { metricTypeId: 6, value: 0 }], note: 'Visited two possible sites near the port.',
-    latitude: -9.4275, longitude: 159.959, photos: [], reviewStatus: 'pending' },
-  { id: 103, entryDate: daysAgo(3), recordedBy: 'Daniel Fiu', projectId: 2, businessId: null, entryType: 'Story',
-    metrics: [{ metricTypeId: 1, value: 1 }], note: 'Roof replaced for an elderly widow before cyclone season.', latitude: -8.7676, longitude: 160.7034,
-    photos: [{ photoFile: '/img/photos/building.webp', caption: 'Roof repair', altText: 'SR&C crew working on a building', uploadStatus: 'Uploaded',
-      consents: [consent('Homeowner', '(sample)', { consentDate: daysAgo(3), consentMethod: 'Written' })] }],
-    reviewStatus: 'pending' },
-  { id: 104, entryDate: daysAgo(6), recordedBy: 'Daniel Fiu', projectId: 4, businessId: null, entryType: 'People served',
-    metrics: [{ metricTypeId: 3, value: 42 }], note: 'Term 1 fees paid for 42 students.', latitude: null, longitude: null,
-    photos: [], reviewStatus: 'approved', reviewedBy: 'Emily Carter', reviewedDate: daysAgo(5) },
-  { id: 106, entryDate: daysAgo(9), recordedBy: 'Daniel Fiu', projectId: null, businessId: 1, entryType: 'Business metrics',
-    metrics: [{ metricTypeId: 4, value: 4 }, { metricTypeId: 5, value: 120 }, { metricTypeId: 6, value: 3200 }], note: 'Trial weekend stall at the port market.',
-    latitude: -9.4275, longitude: 159.959, photos: [], reviewStatus: 'approved', reviewedBy: 'Emily Carter', reviewedDate: daysAgo(8) },
-  { id: 107, entryDate: daysAgo(10), recordedBy: 'Daniel Fiu', projectId: null, businessId: 2, entryType: 'Business metrics',
-    metrics: [{ metricTypeId: 4, value: 3 }, { metricTypeId: 5, value: 80 }, { metricTypeId: 6, value: 1450 }], note: 'First batch of broilers sold.',
-    latitude: -9.4167, longitude: 160.0667, photos: [], reviewStatus: 'approved', reviewedBy: 'Emily Carter', reviewedDate: daysAgo(9) },
-  { id: 105, entryDate: daysAgo(8), recordedBy: 'Daniel Fiu', projectId: 1, businessId: null, entryType: 'Visit',
-    metrics: [], note: 'Duplicate of an earlier visit.', latitude: -9.43, longitude: 159.95,
-    photos: [], reviewStatus: 'rejected', rejectionReason: 'Duplicate entry', reviewedBy: 'Emily Carter', reviewedDate: daysAgo(7) },
-].map((e) => ({ deviceEntryId: null, version: 1, source: 'sample', conflict: null, createdOnDevice: e.entryDate, syncedAt: e.entryDate, ...e }));
+      consents: [consent('Mele', 'Tome', { consentDate: new Date('2026-11-18') })] }],
+    reviewStatus: 'approved', reviewedBy: 'Daniel Fiu', reviewedDate: new Date('2026-11-19') },
+  { id: 2, deviceEntryId: 'B2C9-0014', entryDate: new Date('2026-11-20'), recordedBy: 'Peter Sade', projectId: null, businessId: 1, entryType: 'Business metrics',
+    metrics: [{ metricTypeId: 3, value: 4 }, { metricTypeId: 4, value: 120 }, { metricTypeId: 5, value: 3200 }], note: 'Strong week, new shave ice flavor.',
+    latitude: -9.431, longitude: 159.952, photos: [], reviewStatus: 'pending', version: 2 },
+  { id: 3, deviceEntryId: 'A7F3-0002', entryDate: new Date('2026-11-21'), recordedBy: 'Ruth Kwaiga', projectId: 2, businessId: null, entryType: 'People served',
+    metrics: [{ metricTypeId: 2, value: 42 }], note: 'Term 3 fees paid for 42 students.', latitude: -8.768, longitude: 160.703,
+    photos: [], reviewStatus: 'approved', reviewedBy: 'Emily Carter', reviewedDate: new Date('2026-11-22') },
+  { id: 4, deviceEntryId: 'B2C9-0015', entryDate: new Date('2026-11-22'), recordedBy: 'Peter Sade', projectId: null, businessId: 2, entryType: 'Business metrics',
+    metrics: [{ metricTypeId: 3, value: 3 }, { metricTypeId: 4, value: 90 }, { metricTypeId: 5, value: 850 }], note: 'Day-old chicks arrived late.',
+    latitude: -9.417, longitude: 160.082, photos: [], reviewStatus: 'rejected', rejectionReason: 'Revenue looks off; please re-check.',
+    reviewedBy: 'Daniel Fiu', reviewedDate: new Date('2026-11-23') },
+].map((e) => ({ version: 1, source: 'sample', conflict: null, createdOnDevice: e.entryDate, syncedAt: e.entryDate, ...e }));
 
 /** Adds display values (project or business name, pillar, place) to an entry. */
 function describeEntry(e) {
@@ -318,8 +208,8 @@ function savePageSection(key, text, action, staff = 'Grace Tuhaika') {
 // STORY: written by staff, about a project or business (or neither), optionally from one field entry.
 let nextStoryId = 1;
 const stories = [
-  { title: 'A roof before cyclone season', body: 'SAMPLE story drafted from an approved field entry.', projectId: 2, businessId: null, fieldEntryId: 103, status: 'Draft', writtenBy: 'Emily Carter' },
-  { title: 'Clean water for a family of eight', body: 'SAMPLE story about a new WASH station in White River.', projectId: 1, businessId: null, fieldEntryId: 101, status: 'Published', writtenBy: 'Emily Carter', publishedDate: daysAgo(4) },
+  { title: 'A roof before cyclone season', body: 'SAMPLE story drafted from an approved field entry.', projectId: 3, businessId: null, fieldEntryId: null, status: 'Draft', writtenBy: 'Emily Carter' },
+  { title: 'Clean water for a family of eight', body: 'SAMPLE story about a new WASH station in White River.', projectId: 1, businessId: null, fieldEntryId: 1, status: 'Published', writtenBy: 'Emily Carter', publishedDate: daysAgo(4) },
 ].map((s) => ({ id: nextStoryId++, ...s }));
 const getStory = (id) => stories.find((s) => s.id === Number(id)) || null;
 function saveStory(id, { title, body, target, status }, staff = 'Grace Tuhaika') {
@@ -347,29 +237,9 @@ function saveProgram(kind, id, { name, description, statusOrStage }, staff = 'Gr
   return item;
 }
 
-// ---- Seed SAMPLE inquiries (contacts from the team's database sample data) ----
-[
-  [{ type: 'Donor', contactFirst: 'Mark', contactLast: 'Jensen', email: 'mark.jensen@example.com', country: 'United States', state: 'Utah', pillars: ['education'], support: ['Funding'], givingRange: '$1,000 - $4,999', message: 'I would like to sponsor school fees for a few students.' }, 20, { status: 'Partner/Donor', owner: 'Grace Tuhaika' }],
-  [{ type: 'Volunteer/mentor', contactFirst: 'Mark', contactLast: 'Jensen', email: 'mark.jensen@example.com', country: 'United States', state: 'Utah', pillars: ['jobs'], support: ['Mentoring'], message: 'I could also mentor the new café managers remotely.' }, 2, {}],
-  [{ type: 'University', contactFirst: 'Alisha', contactLast: 'Nguyen', email: 'anguyen@example.edu', orgName: 'BYU', orgType: 'University', role: 'Professor', program: 'Information Systems', country: 'United States', state: 'Utah', pillars: ['jobs'], support: ['Student projects'], message: 'Our capstone teams could help with business plans for the café pilot.' }, 9, {}],
-  [{ type: 'Business', contactFirst: 'Tom', contactLast: 'Riley', email: 'tom@example.com', orgName: 'Pacific Supply Co.', orgType: 'Business', role: 'Owner', country: 'Australia', pillars: ['jobs'], support: ['Expertise', 'In-kind'], message: 'We supply poultry equipment and could help the farming pilot.' }, 12, { status: 'In conversation', owner: 'Emily Carter' }],
-  [{ type: 'Funder', contactFirst: 'David', contactLast: 'Chen', email: 'dchen@example.org', orgName: 'Harbor Family Foundation', orgType: 'Foundation', role: 'Program officer', country: 'United States', state: 'California', pillars: ['basic-needs', 'education'], support: ['Funding'], givingRange: '$25,000+', message: 'Please send your latest annual report and governance documents.' }, 7, {}],
-].forEach(([data, ago, extra]) => {
-  const i = addInquiry({ ...data, newsletterOptIn: true, consentToContact: true, sample: true }, daysAgo(ago));
-  if (extra.status) {
-    i.status = extra.status;
-    i.statusHistory.unshift({ status: 'Contacted', date: daysAgo(ago - 1), changedBy: extra.owner });
-    if (extra.status !== 'Contacted') i.statusHistory.unshift({ status: extra.status, date: daysAgo(Math.max(ago - 5, 1)), changedBy: extra.owner });
-    i.firstResponseDate = daysAgo(ago - 1);
-  }
-  if (extra.owner) i.owner = extra.owner;
-});
-
 module.exports = {
-  addInquiry, listInquiries, getInquiry, updateInquiry, overdueInquiries, otherInquiriesFromContact, businessDaysSince,
   listFieldEntries, getFieldEntry, reviewFieldEntry, latestBusinessMetric,
   saveFieldEntry, attachFieldPhoto, resolveFieldConflict, findFieldEntryByDeviceId,
   pageSections, getPageSection, savePageSection, stories, getStory, saveStory, saveProgram,
   audit, auditLog,
-  allInquiries: () => inquiries.filter((i) => !i.spamFlag).map(withContact),
 };

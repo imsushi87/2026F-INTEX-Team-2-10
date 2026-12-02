@@ -7,9 +7,13 @@
  * (Admin: everything + CSV export; Editor: content, review, CRM; Viewer: read-only).
  * Until then each admin page shows a "Preview" banner and acts as the sample
  * admin Grace Tuhaika.
+ *
+ * Inquiries (CRM) are stored in PostgreSQL (services/inquiries.js). Field
+ * entries and site content are still in memory (services/store.js).
  */
 const express = require('express');
 const store = require('../services/store');
+const inquiries = require('../services/inquiries');
 const options = require('../data/options');
 const pillars = require('../data/pillars');
 const programs = require('../data/programs');
@@ -17,21 +21,26 @@ const programs = require('../data/programs');
 const router = express.Router();
 const PREVIEW_USER = { name: 'Grace Tuhaika', role: 'Admin' }; // replaced by the signed-in STAFFUSER (APP-05)
 
-router.use((req, res, next) => {
+// Express 4 doesn't catch errors from async handlers by itself; this passes
+// them to the error page instead of leaving the request hanging.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+router.use(wrap(async (req, res, next) => {
   Object.assign(res.locals, {
-    options,
+    // Owner dropdowns list the active staff from the STAFFUSER table.
+    options: { ...options, staff: await inquiries.staffOptions() },
     pillars,
     programs,
     pillarName: (slug) => (pillars.find((p) => p.slug === slug) || {}).name || slug,
     typeLabel: (v) => v, // INQUIRYTYPE text is already staff-friendly
     supportLabel: (v) => v,
     fmtDate: (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'),
-    businessDays: store.businessDaysSince,
+    businessDays: inquiries.businessDaysSince,
     staffUser: PREVIEW_USER,
     adminPath: req.path,
   });
   next();
-});
+}));
 
 // 7. Staff login (layout only for now).
 router.get('/login', (req, res) => res.render('admin/login', { title: 'Staff sign in', error: null }));
@@ -41,8 +50,8 @@ router.post('/login', (req, res) => {
 });
 
 // 8. Dashboard: four key numbers, the no-response metric, recent inquiries.
-router.get('/', (req, res) => {
-  const all = store.allInquiries();
+router.get('/', wrap(async (req, res) => {
+  const all = await inquiries.allInquiries();
   res.render('admin/dashboard', {
     title: 'Dashboard',
     stats: {
@@ -51,66 +60,67 @@ router.get('/', (req, res) => {
       partners: all.filter((i) => i.status === 'Partner/Donor').length,
       pendingEntries: store.listFieldEntries('pending').length,
     },
-    overdue: store.overdueInquiries(),
+    overdue: inquiries.overdueFrom(all),
     recent: all.slice(0, 5),
   });
-});
+}));
 
 // 9. Inquiries / CRM list. Filters (type, status, pillar, owner) are plain GET
 //    params, so they work without JS and filtered views can be bookmarked.
-router.get('/inquiries', (req, res) => {
+router.get('/inquiries', wrap(async (req, res) => {
+  const { staff } = res.locals.options;
   const filters = {
     q: String(req.query.q || '').slice(0, 100),
     status: options.statuses.includes(req.query.status) ? req.query.status : '',
     type: options.inquiryTypes.some((t) => t.value === req.query.type) ? req.query.type : '',
     pillar: pillars.some((p) => p.slug === req.query.pillar) ? req.query.pillar : '',
-    owner: options.staff.includes(req.query.owner) ? req.query.owner : '',
+    owner: staff.includes(req.query.owner) ? req.query.owner : '',
     spam: req.query.spam === '1',
   };
-  res.render('admin/inquiries', { title: 'Inquiries', filters, rows: store.listInquiries(filters) });
-});
+  res.render('admin/inquiries', { title: 'Inquiries', filters, rows: await inquiries.listInquiries(filters) });
+}));
 
 // CSV export (Admin only once roles exist; writes an AUDITLOG row). Quotes every
 // cell and neutralises leading = + - @ so the file can't run formulas in Excel.
-router.get('/inquiries.csv', (req, res) => {
+router.get('/inquiries.csv', wrap(async (req, res) => {
   const cols = [
     ['InquiryID', (i) => i.id], ['SubmittedDateTime', (i) => i.submittedAt], ['ContactFirst', (i) => i.contact.contactFirst],
     ['ContactLast', (i) => i.contact.contactLast], ['Email', (i) => i.email], ['Phone', (i) => i.phone], ['InquiryType', (i) => i.type],
     ['InquiryStatus', (i) => i.status], ['Owner', (i) => i.owner], ['OrgName', (i) => i.orgName], ['OrgType', (i) => i.orgType],
     ['Role', (i) => i.role], ['Program', (i) => i.program], ['Country', (i) => i.country], ['State', (i) => i.state],
     ['Pillars', (i) => i.pillars.map((p) => (pillars.find((x) => x.slug === p) || {}).name)], ['SupportTypes', (i) => i.support],
-    ['GivingRange', (i) => i.givingRange], ['NewsletterOptIn', (i) => i.newsletterOptIn], ['FirstResponseDate', (i) => i.firstResponseDate],
-    ['Message', (i) => i.message],
+    ['GivingRange', (i) => i.givingRange], ['NewsletterOptIn', (i) => i.newsletterOptIn], ['SpamFlag', (i) => i.spamFlag],
+    ['FirstResponseDate', (i) => i.firstResponseDate], ['Message', (i) => i.message],
   ];
   const cell = (v) => {
     let s = Array.isArray(v) ? v.join('; ') : v instanceof Date ? v.toISOString() : String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const rows = store.allInquiries();
+  const rows = await inquiries.allInquiries({ spam: true });
   const csv = [cols.map((c) => c[0]).join(','), ...rows.map((i) => cols.map((c) => cell(c[1](i))).join(','))].join('\r\n');
-  store.audit(PREVIEW_USER.name, 'export', 'INQUIRY', `${rows.length} rows`);
+  store.audit(PREVIEW_USER.name, 'export', 'INQUIRY', `${rows.length} rows`); // TODO: AUDITLOG table once login gives a StaffID
   res.attachment('srca-inquiries.csv').type('text/csv').send(csv);
-});
+}));
 
 // 10. Inquiry details + update (status -> STATUSHISTORY, owner, NOTE, spam, first reply).
-router.get('/inquiries/:id', (req, res, next) => {
-  const inquiry = store.getInquiry(req.params.id);
+router.get('/inquiries/:id', wrap(async (req, res, next) => {
+  const inquiry = await inquiries.getInquiry(req.params.id);
   if (!inquiry) return next();
-  res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others: store.otherInquiriesFromContact(inquiry), saved: req.query.saved === '1' });
-});
-router.post('/inquiries/:id', (req, res, next) => {
-  const inquiry = store.updateInquiry(req.params.id, {
+  const others = await inquiries.otherInquiries(inquiry);
+  res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1' });
+}));
+router.post('/inquiries/:id', wrap(async (req, res, next) => {
+  const inquiry = await inquiries.updateInquiry(req.params.id, {
     status: options.statuses.includes(req.body.status) ? req.body.status : null,
-    owner: options.staff.includes(req.body.owner) ? req.body.owner : null,
+    owner: res.locals.options.staff.includes(req.body.owner) ? req.body.owner : null,
     note: String(req.body.note || '').slice(0, 2000),
     spamFlag: req.body.spamFlag === 'yes',
     replied: req.body.replied === 'yes',
-    author: PREVIEW_USER.name,
   });
   if (!inquiry) return next();
   res.redirect(303, `/admin/inquiries/${inquiry.id}?saved=1`);
-});
+}));
 
 // 11. Field entry review: tabbed list + detail panel for the selected entry.
 router.get('/field-entries', (req, res) => {

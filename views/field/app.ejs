@@ -2,24 +2,27 @@
     Four screens live here as sections; field.js shows one at a time.
     Everything the app needs offline (projects list, entry types) is embedded
     below as JSON, and the service worker keeps a copy of this page on the phone.
-    Design 2 ("Ocean Bold"): deep teal bar, big coloured tap tiles, bottom nav. %>
+    Rise + Care brand: black bar, big tap tiles in the logo colours, bottom nav. %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b3c49">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#000000">
   <meta name="robots" content="noindex">
   <title>SRCA Field</title>
   <link rel="manifest" href="/field/manifest.webmanifest">
-  <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/brand/favicon-light.png" type="image/png" sizes="64x64" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="/img/brand/favicon-dark.png" type="image/png" sizes="64x64" media="(prefers-color-scheme: dark)">
   <link rel="apple-touch-icon" href="/field/icon-192.png">
   <%# Its own small stylesheet (not the website's) to keep the app tiny on costly data. %>
   <link rel="stylesheet" href="/field/field.css">
 </head>
 <body>
   <header class="bar">
-    <img src="/img/logo-mark.svg" alt="" width="28" height="28">
+    <%# The bar is black, so the small logo (no "SR&C") uses white lettering. %>
+    <img src="/img/brand/logo-mark-on-dark.webp" alt="" width="36" height="40">
     <span class="bar-title" id="bar-title">SRCA Field</span>
     <span class="net" id="net" role="status" aria-live="polite">Checking…</span>
   </header>
@@ -28,7 +31,10 @@
     <%# ---------- Screen 13: Login ---------- %>
     <section id="view-login" class="view" aria-labelledby="login-title" hidden>
       <div class="card login">
-        <img src="/img/logo.svg" alt="Rise + Care logo" width="112" height="120">
+        <picture>
+          <source srcset="/img/brand/logo-full-on-dark.webp" media="(prefers-color-scheme: dark)">
+          <img class="login-logo" src="/img/brand/logo-full-on-light.webp" alt="Rise + Care, SR&amp;C logo" width="124" height="140">
+        </picture>
         <h1 id="login-title">Field sign in</h1>
         <p class="notice" id="login-offline" hidden>You’re offline. You need signal the first time you sign in on this phone. After that, the app works without signal.</p>
         <form id="login-form" novalidate>
@@ -51,10 +57,10 @@
       </div>
       <h2 class="label">Record something</h2>
       <div class="tiles">
-        <button class="tile t-teal" data-new="Visit"><span class="tile-icon" aria-hidden="true">🏠</span>Visit</button>
-        <button class="tile t-sea" data-new="People served"><span class="tile-icon" aria-hidden="true">👥</span>People served</button>
-        <button class="tile t-sand" data-new="Business metrics"><span class="tile-icon" aria-hidden="true">📈</span>Business metrics</button>
-        <button class="tile t-coral" data-new="Story"><span class="tile-icon" aria-hidden="true">📷</span>Story + photo</button>
+        <button class="tile t-blue" data-new="Visit"><span class="tile-icon" aria-hidden="true">🏠</span>Visit</button>
+        <button class="tile t-green" data-new="People served"><span class="tile-icon" aria-hidden="true">👥</span>People served</button>
+        <button class="tile t-yellow" data-new="Business metrics"><span class="tile-icon" aria-hidden="true">📈</span>Business metrics</button>
+        <button class="tile t-black" data-new="Story"><span class="tile-icon" aria-hidden="true">📷</span>Story + photo</button>
       </div>
       <div class="sync-row">
         <div><strong id="pending-count">0</strong> waiting to send<br><span class="muted" id="last-sync">Never synced</span></div>

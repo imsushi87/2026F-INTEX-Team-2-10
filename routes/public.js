@@ -8,7 +8,8 @@ const site = require('../data/site');
 const pillars = require('../data/pillars');
 const programs = require('../data/programs');
 const options = require('../data/options');
-const store = require('../services/store');
+const store = require('../services/store'); // field entries (still in memory)
+const inquiries = require('../services/inquiries'); // CRM in PostgreSQL
 const validateInquiry = require('../services/validate-inquiry');
 
 const router = express.Router();
@@ -91,7 +92,7 @@ router.get('/get-involved', (req, res) => {
 });
 router.get('/contact', (req, res) => res.redirect(301, '/get-involved#contact'));
 
-router.post('/get-involved', (req, res) => {
+router.post('/get-involved', async (req, res, next) => {
   // Honeypot: real people never see or fill the "website" field; bots often do.
   // Pretend success so bots learn nothing. (Rate limiting comes with ADM-09.)
   if (req.body.website) return res.redirect(303, '/get-involved/thanks');
@@ -101,7 +102,11 @@ router.post('/get-involved', (req, res) => {
     // Re-show the form with the visitor's answers kept and errors listed.
     return res.status(422).render('get-involved', { title: 'Get Involved', options, values: value, errors });
   }
-  store.addInquiry(value);
+  try {
+    await inquiries.addInquiry(value); // saved to PostgreSQL (CONTACT, INQUIRY, ...)
+  } catch (err) {
+    return next(err);
+  }
   // Post/Redirect/Get: refreshing the thank-you page can't submit twice.
   // (No personal data goes in the URL.)
   res.redirect(303, '/get-involved/thanks');
