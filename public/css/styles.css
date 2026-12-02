@@ -539,3 +539,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .content-item.is-selected { border-color: var(--coral); background: #fff6f2; }
 .eyebrow { color: var(--teal); }
 .big-stat .stat-label { color: var(--white); }
+.conflict-box { border: 2px solid var(--coral); background: #fff4ef; border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem; }
+.conflict-box h3 { margin-top: 0; color: var(--coral); }
+.footer-logo { display: block; width: 120px; height: auto; margin-bottom: 0.75rem; }

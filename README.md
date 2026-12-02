@@ -1,6 +1,6 @@
 # SRCA Web App (INTEX Fall 2026)
 
-Public website, staff admin portal and (next) offline field app for
+Public website, staff admin portal and offline field app for
 **Solomon Rise & Care Association (SRCA)**. Node.js + Express + EJS.
 
 ## Run it locally
@@ -28,7 +28,10 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
 | 11 | Field entry review | `/admin/field-entries` | Pending/Approved/Rejected tabs, consent check, approve/reject with reason |
 | 12 | Content | `/admin/content` | Pages/Projects/Businesses/Stories tabs, edit panel, Save draft / Publish, version number |
-| 13–16 | Field app | — | Next step |
+| 13 | Field login | `/field` | Email + password (preview: any). First sign-in needs signal, then the app opens offline |
+| 14 | Field home | `/field` | Big tap tiles (Visit, People served, Business metrics, Story + photo), waiting count, Sync now, recent entries |
+| 15 | New entry | `/field` | 3 short steps: what/where (project, type, date, GPS or typed place) → numbers + note → photo + consent (guardian for children) |
+| 16 | Waiting to send | `/field` | Offline queue with status badges, Edit before sending, Retry, last successful sync |
 
 ## Project layout
 
@@ -48,6 +51,11 @@ views/admin/                Admin EJS pages + partials (sidebar layout, tables)
 public/css/styles.css       All styles, mobile first. Brand colours/fonts are variables at the top; section 13 = Design 2 components
 public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
 public/js/map.js            Impact Map
+routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
+data/field-projects.js      Projects/businesses a field worker can pick (SAMPLE)
+views/field/app.ejs         Field app: all 4 screens in one small page
+views/field/sw.js           Service worker (offline copy of the app + background sync)
+public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
 public/img/                 Logo mark, pillar icons, map teaser, photos/ (compressed WebP)
 ```
 
@@ -73,7 +81,7 @@ PostgreSQL queries that return the same shapes and the views don't change. Likew
 | Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete (front end; needs login) |
 | Staff login, MFA, roles | Not complete (layout only, APP-05/06/07) |
 | Impact Map shows approved field entries | Not complete (sample locations) |
-| Field app (screens 13–16) | Not complete |
+| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete (front end + sync API; real sign-in and DB still to connect) |
 
 ## Content decisions to confirm with SRCA
 
@@ -84,6 +92,18 @@ PostgreSQL queries that return the same shapes and the views don't change. Likew
 - **Employees:** the site uses 110 (SRCA program data); the kickoff deck says about 115.
 - **Visual design:** Design 2 "Ocean Bold" (chosen in Tuesday's FigJam review): deep teal, coral and sand, full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles. Colours live in the tokens at the top of `styles.css`.
 - **Logo** is a placeholder until BRAND-03 is final.
+
+## How the field app works offline
+
+1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 35 KB) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
+2. **Every entry is saved on the phone first** in an "outbox" (IndexedDB, `public/field/outbox.js`). Nothing is lost if signal drops or the phone restarts.
+3. **When signal comes back, the outbox sends entries one at a time** to `POST /api/field/entries`: on app open, when the phone goes online, every 30 seconds, on the Sync button, and through Android Background Sync even if the app is closed.
+4. **No duplicates.** Each entry gets an ID made on the phone. If the same entry arrives twice, the server recognises it and keeps one.
+5. **Photos are shrunk on the phone** (max 1024 px, about 150 KB) and sent separately after the text (`POST /api/field/entries/:id/photo`), so the record reaches staff even on weak signal.
+6. **Conflicts are kept, not overwritten.** If an entry was edited on the phone after the office already reviewed it, staff see both versions in Field entry review and choose one.
+
+To test: open `/field` in Chrome, sign in, then DevTools → Network → Offline. Record entries, switch back online, and check `/admin/field-entries`.
+Photos are saved to `uploads/field/` for now (TODO: S3 when deployed). Bump `APP_VERSION` in `routes/field.js` when field files change so phones update.
 
 ## Page weight (Solomon Islands target: under 1 MB)
 

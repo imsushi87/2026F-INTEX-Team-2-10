@@ -15,6 +15,7 @@ const compression = require('compression');
 
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
+const fieldRoutes = require('./routes/field');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -36,6 +37,7 @@ app.use(compression());
 // mobile data don't re-download CSS, JS and images.
 app.use(
   express.static(path.join(__dirname, 'public'), {
+    redirect: false, // let /field reach the field app instead of redirecting to /field/
     maxAge: process.env.NODE_ENV === 'production' ? '7d' : 0,
   })
 );
@@ -57,8 +59,11 @@ app.use((req, res, next) => {
 
 // --- Routes ---------------------------------------------------------------
 app.use('/admin', adminRoutes);
+app.use('/field', fieldRoutes.router);
+app.use('/api/field', fieldRoutes.api);
+// Uploaded field photos (moves to S3 when deployed).
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
 app.use('/', publicRoutes);
-// Later: app.use('/field', fieldRoutes);  (offline field app, FIELD-xx cards)
 
 // --- 404 and error handlers (must be last) -------------------------------
 app.use((req, res) => {

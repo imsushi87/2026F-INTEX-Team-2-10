@@ -104,6 +104,12 @@ router.post('/field-entries/:id', (req, res, next) => {
   res.redirect(303, `/admin/field-entries?tab=pending`);
 });
 
+router.post('/field-entries/:id/conflict', (req, res, next) => {
+  const entry = store.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server');
+  if (!entry) return next();
+  res.redirect(303, `/admin/field-entries?tab=${entry.status}&id=${entry.id}`);
+});
+
 // 12. Content management: tabs + edit panel, save draft or publish.
 const CONTENT_TABS = ['Pages', 'Projects', 'Businesses', 'Stories'];
 router.get('/content', (req, res) => {

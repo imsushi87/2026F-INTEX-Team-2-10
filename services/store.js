@@ -111,6 +111,71 @@ function reviewFieldEntry(id, decision, reason, reviewer = 'Preview user') {
   return entry;
 }
 
+// ---- Field app sync (offline entries) -------------------------------------
+// Each entry is created on the phone with a client-generated ID (clientId).
+// Saving is idempotent: sending the same clientId twice never creates a
+// duplicate, which is what makes "retry until it works" safe on bad networks.
+let nextFieldId = 200;
+const byClientId = new Map();
+
+/**
+ * Save an entry from the field app.
+ * Returns { entry, status } where status is:
+ *   'created'   – new entry, now pending review
+ *   'duplicate' – already had this exact version (a retried send)
+ *   'updated'   – an edit made on the phone to an entry still pending
+ *   'conflict'  – the entry changed on the server since the phone last saw it;
+ *                 both versions are kept and staff choose one in the admin.
+ */
+function saveFieldEntry(input) {
+  const existing = byClientId.get(input.clientId);
+  if (!existing) {
+    const entry = {
+      id: nextFieldId++, clientId: input.clientId, version: input.version || 1,
+      date: new Date(input.date), worker: input.worker, project: input.project, pillar: input.pillar,
+      type: input.type, metrics: input.metrics || {}, note: input.note || '', location: input.location || 'Not captured',
+      photo: null, photoExpected: !!input.hasPhoto,
+      consent: input.consent && input.consent.recorded ? { ...input.consent, at: new Date(input.consent.at || Date.now()) } : { recorded: false },
+      status: 'pending', source: 'field-app', receivedAt: new Date(), conflict: null,
+    };
+    fieldEntries.unshift(entry);
+    byClientId.set(entry.clientId, entry);
+    return { entry, status: 'created' };
+  }
+  if ((input.version || 1) === existing.version) return { entry: existing, status: 'duplicate' };
+  // The phone edited from an older copy and the server copy moved on (or was
+  // already reviewed): keep both instead of silently overwriting.
+  if (existing.status !== 'pending' || (input.baseVersion || 1) !== existing.version) {
+    existing.conflict = { receivedAt: new Date(), version: input.version, metrics: input.metrics || {}, note: input.note || '', type: input.type, project: input.project, worker: input.worker };
+    return { entry: existing, status: 'conflict' };
+  }
+  Object.assign(existing, { version: input.version, type: input.type, project: input.project, pillar: input.pillar,
+    metrics: input.metrics || {}, note: input.note || '', location: input.location || existing.location });
+  return { entry: existing, status: 'updated' };
+}
+
+function attachFieldPhoto(clientId, url) {
+  const entry = byClientId.get(clientId);
+  if (!entry) return null;
+  entry.photo = url;
+  return entry;
+}
+
+/** Staff pick which version wins after a sync conflict. */
+function resolveFieldConflict(id, keep) {
+  const entry = getFieldEntry(id);
+  if (!entry || !entry.conflict) return null;
+  if (keep === 'phone') {
+    const c = entry.conflict;
+    Object.assign(entry, { metrics: c.metrics, note: c.note, type: c.type, project: c.project, version: c.version });
+  }
+  entry.version = Math.max(entry.version, entry.conflict.version || 0); // phone's next edit builds on this
+  entry.conflict = null;
+  return entry;
+}
+
+const findFieldEntryByClientId = (clientId) => byClientId.get(clientId) || null;
+
 // ---- Content (site management) -------------------------------------------
 let nextContentId = 1;
 const content = [];
@@ -151,6 +216,7 @@ function saveContent(id, { title, summary, action }, editor = 'Preview user') {
 module.exports = {
   addInquiry, listInquiries, getInquiry, updateInquiry, overdueInquiries, businessDaysSince,
   listFieldEntries, getFieldEntry, reviewFieldEntry,
+  saveFieldEntry, attachFieldPhoto, resolveFieldConflict, findFieldEntryByClientId,
   listContent, getContent, saveContent,
   allInquiries: () => inquiries,
 };

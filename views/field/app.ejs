@@ -1,0 +1,149 @@
+<%# field/app.ejs: the whole field app in one small page (the "app shell").
+    Four screens live here as sections; field.js shows one at a time.
+    Everything the app needs offline (projects list, entry types) is embedded
+    below as JSON, and the service worker keeps a copy of this page on the phone.
+    Design 2 ("Ocean Bold"): deep teal bar, big coloured tap tiles, bottom nav. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3c49">
+  <meta name="robots" content="noindex">
+  <title>SRCA Field</title>
+  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/field/icon-192.png">
+  <%# Its own small stylesheet (not the website's) to keep the app tiny on costly data. %>
+  <link rel="stylesheet" href="/field/field.css">
+</head>
+<body>
+  <header class="bar">
+    <img src="/img/logo-mark.svg" alt="" width="28" height="28">
+    <span class="bar-title" id="bar-title">SRCA Field</span>
+    <span class="net" id="net" role="status" aria-live="polite">Checking…</span>
+  </header>
+
+  <main id="main">
+    <%# ---------- Screen 13: Login ---------- %>
+    <section id="view-login" class="view" aria-labelledby="login-title" hidden>
+      <div class="card login">
+        <img src="/img/logo.svg" alt="Rise + Care logo" width="112" height="120">
+        <h1 id="login-title">Field sign in</h1>
+        <p class="notice" id="login-offline" hidden>You’re offline. You need signal the first time you sign in on this phone. After that, the app works without signal.</p>
+        <form id="login-form" novalidate>
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" autocomplete="username" required>
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+          <p class="error" id="login-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        </form>
+        <p class="hint">Preview: any email and password work until staff sign-in is connected.</p>
+      </div>
+    </section>
+
+    <%# ---------- Screen 14: Home / dashboard ---------- %>
+    <section id="view-home" class="view" aria-labelledby="home-title" hidden>
+      <div class="hello">
+        <h1 id="home-title">Hi, <span id="user-name">there</span></h1>
+        <p id="home-summary">Loading…</p>
+      </div>
+      <h2 class="label">Record something</h2>
+      <div class="tiles">
+        <button class="tile t-teal" data-new="Visit"><span class="tile-icon" aria-hidden="true">🏠</span>Visit</button>
+        <button class="tile t-sea" data-new="People served"><span class="tile-icon" aria-hidden="true">👥</span>People served</button>
+        <button class="tile t-sand" data-new="Business metrics"><span class="tile-icon" aria-hidden="true">📈</span>Business metrics</button>
+        <button class="tile t-coral" data-new="Story"><span class="tile-icon" aria-hidden="true">📷</span>Story + photo</button>
+      </div>
+      <div class="sync-row">
+        <div><strong id="pending-count">0</strong> waiting to send<br><span class="muted" id="last-sync">Never synced</span></div>
+        <button class="btn btn-outline" id="sync-btn" type="button">Sync now</button>
+      </div>
+      <h2 class="label">Recent</h2>
+      <ul class="list" id="recent-list"></ul>
+    </section>
+
+    <%# ---------- Screen 15: New entry (3 short steps) ---------- %>
+    <section id="view-new" class="view" aria-labelledby="new-title" hidden>
+      <form id="entry-form" novalidate>
+        <div class="steps" aria-hidden="true"><span class="step-dot" data-dot="1"></span><span class="step-dot" data-dot="2"></span><span class="step-dot" data-dot="3"></span></div>
+        <p class="muted" id="step-label">Step 1 of 3</p>
+
+        <fieldset class="step" data-step="1">
+          <legend><h1 id="new-title">What and where?</h1></legend>
+          <label for="f-project">Project or business</label>
+          <select id="f-project" required></select>
+          <label for="f-type">Entry type</label>
+          <select id="f-type" required></select>
+          <label for="f-date">Date</label>
+          <input id="f-date" type="date" required>
+          <label>Location</label>
+          <div class="loc-row">
+            <span id="loc-text" class="loc-text">Not captured yet</span>
+            <button class="btn btn-outline btn-small" id="loc-btn" type="button">📍 Get location</button>
+          </div>
+          <%# Fallback when GPS is refused or times out: type a place name instead. %>
+          <div id="loc-manual" hidden>
+            <label for="f-place">Village or place name</label>
+            <input id="f-place" placeholder="e.g. White River, Honiara">
+          </div>
+        </fieldset>
+
+        <fieldset class="step" data-step="2" hidden>
+          <legend><h1>What happened?</h1></legend>
+          <div data-for="Visit,People served,Story"><label for="m-people">People served</label><input id="m-people" type="number" inputmode="numeric" min="0"></div>
+          <div data-for="Business metrics"><label for="m-employees">Employees</label><input id="m-employees" type="number" inputmode="numeric" min="0"></div>
+          <div data-for="Business metrics"><label for="m-hours">Hours worked this week</label><input id="m-hours" type="number" inputmode="numeric" min="0"></div>
+          <div data-for="Business metrics"><label for="m-revenue">Monthly revenue (SBD)</label><input id="m-revenue" type="number" inputmode="numeric" min="0"></div>
+          <label for="f-note"><span id="note-label">Short note</span></label>
+          <textarea id="f-note" rows="4" maxlength="2000"></textarea>
+        </fieldset>
+
+        <fieldset class="step" data-step="3" hidden>
+          <legend><h1>Photo and consent</h1></legend>
+          <label class="photo-pick" for="f-photo">
+            <img id="photo-preview" alt="Selected photo preview" hidden>
+            <span id="photo-label">＋ Add a photo (optional)</span>
+          </label>
+          <input id="f-photo" type="file" accept="image/*" capture="environment" class="visually-hidden">
+          <p class="muted" id="photo-size"></p>
+          <div id="consent-box" class="consent" hidden>
+            <label class="check"><input type="checkbox" id="c-recorded"> Everyone shown agreed to be photographed or have their story shared</label>
+            <label for="c-by">Name of the person who gave consent</label>
+            <input id="c-by">
+            <label class="check"><input type="checkbox" id="c-child"> A child is in the photo</label>
+            <div id="guardian-box" hidden><label for="c-guardian">Parent or guardian who gave consent</label><input id="c-guardian"></div>
+          </div>
+        </fieldset>
+
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <div class="form-nav">
+          <button class="btn btn-outline" id="back-btn" type="button">Back</button>
+          <button class="btn btn-primary" id="next-btn" type="submit">Next</button>
+        </div>
+      </form>
+    </section>
+
+    <%# ---------- Screen 16: Waiting to send (offline queue) ---------- %>
+    <section id="view-queue" class="view" aria-labelledby="queue-title" hidden>
+      <h1 id="queue-title">Waiting to send</h1>
+      <p class="muted" id="queue-sync">Last successful sync: never</p>
+      <button class="btn btn-primary btn-block" id="retry-btn" type="button">Retry sync</button>
+      <ul class="list" id="queue-list"></ul>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Field app" hidden>
+    <button data-go="home" aria-current="page">Home</button>
+    <button data-go="new" class="tab-new">＋ New</button>
+    <button data-go="queue">Waiting (<span id="tab-count">0</span>)</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="application/json" id="boot"><%- JSON.stringify(bootData).replace(/</g, '\\u003c') %></script>
+  <script src="/field/outbox.js"></script>
+  <script src="/field/field.js"></script>
+</body>
+</html>
