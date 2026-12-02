@@ -3,6 +3,9 @@
 -- PostgreSQL 13 or newer. Repeatable: running it again drops and
 -- rebuilds every SRCA table, so ALL DATA IN THESE TABLES IS DELETED.
 -- 58 tables (42 data + 16 lookup), 85 foreign keys.
+-- Plus 1 app-infrastructure table, USERSESSION (login sessions for
+-- express-session / connect-pg-simple). It is not business data and is
+-- not part of the ERD or the 58-table count.
 -- Identifiers are unquoted, so PostgreSQL stores them in lowercase.
 -- Generated from the approved ERD ('3rd Normal Form w IDs').
 -- Run in psql:  \i srca_create.sql   or paste into pgAdmin / DBeaver.
@@ -13,6 +16,7 @@ BEGIN;
 -- ---------------------------------------------------------------------
 -- 1. Drop existing tables (children first; CASCADE removes their FKs)
 -- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS USERSESSION CASCADE;
 DROP TABLE IF EXISTS DONORUPDATESOURCE CASCADE;
 DROP TABLE IF EXISTS DONORUPDATE CASCADE;
 DROP TABLE IF EXISTS MILESTONE CASCADE;
@@ -862,6 +866,18 @@ CREATE INDEX ix_applicationscore_reviewerstaffid ON APPLICATIONSCORE (ReviewerSt
 CREATE INDEX ix_milestone_releasedbystaffid ON MILESTONE (ReleasedByStaffID);
 CREATE INDEX ix_donorupdate_approvedbystaffid ON DONORUPDATE (ApprovedByStaffID);
 CREATE INDEX ix_donorupdatesource_fieldentryid ON DONORUPDATESOURCE (FieldEntryID);
+
+-- ---------------------------------------------------------------------
+-- App infrastructure: login sessions (not part of the ERD)
+-- One row per signed-in browser, written by connect-pg-simple. Layout is
+-- the one that library expects. Rows delete themselves after they expire.
+-- ---------------------------------------------------------------------
+CREATE TABLE USERSESSION (
+    sid     VARCHAR NOT NULL PRIMARY KEY,
+    sess    JSON NOT NULL,
+    expire  TIMESTAMP(6) NOT NULL
+);
+CREATE INDEX ix_usersession_expire ON USERSESSION (expire);
 
 COMMIT;
 

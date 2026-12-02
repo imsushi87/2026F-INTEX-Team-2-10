@@ -17,6 +17,7 @@ const path = require('path');
 const express = require('express');
 const compression = require('compression');
 const helmet = require('helmet');
+const { sessionMiddleware } = require('./services/session');
 
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
@@ -24,6 +25,12 @@ const fieldRoutes = require('./routes/field');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// On AWS, HTTPS ends at the load balancer, which forwards plain HTTP to this
+// server. Trusting the first proxy lets Express see the original https://
+// (X-Forwarded-Proto) so secure session cookies are sent, and see visitors'
+// real IPs for rate limiting instead of the load balancer's.
+app.set('trust proxy', 1);
 
 // --- View engine ----------------------------------------------------------
 app.set('view engine', 'ejs');
@@ -107,6 +114,12 @@ app.use((req, res, next) => {
   res.locals.year = new Date().getFullYear();
   next();
 });
+
+// --- Sessions (sign-in) ---------------------------------------------------
+// Only the staff portal and field app use sign-in, so public pages never
+// touch the session table. Sessions live in PostgreSQL (services/session.js)
+// so they work across multiple AWS servers and survive deploys.
+app.use(['/admin', '/field', '/api/field'], sessionMiddleware);
 
 // --- Routes ---------------------------------------------------------------
 app.use('/admin', adminRoutes);

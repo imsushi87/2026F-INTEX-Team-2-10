@@ -9,7 +9,7 @@ One-time database setup (each teammate builds their own copy):
 
 1. Install PostgreSQL + pgAdmin. In pgAdmin, right-click **Databases > Create > Database...** and name it `srca`.
 2. Open a Query Tool on `srca` and run `database/srca_create.sql`, then `database/srca_populate.sql`.
-3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`). Never commit `.env`.
+3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`) and a random `SESSION_SECRET`. Never commit `.env`.
 
 ```bash
 npm install        # first time, and after package.json changes
@@ -50,6 +50,7 @@ app.js                      Express setup: gzip, static files, cookie read, rout
 routes/public.js            Public pages, inquiry form POST, cookie-consent POST
 routes/admin.js             Staff portal screens (preview mode: no auth yet)
 services/db.js              PostgreSQL connection pool (knex + pg), settings from .env / Beanstalk
+services/session.js         Sign-in sessions stored in PostgreSQL (USERSESSION table), works across AWS servers
 services/inquiries.js       CRM in PostgreSQL: form submissions, list/filters, details, notes, status history
 services/store.js           TEMPORARY in-memory data (field entries, content)
 database/                   srca_create.sql (tables, keys, constraints) + srca_populate.sql (lookups + sample data)
