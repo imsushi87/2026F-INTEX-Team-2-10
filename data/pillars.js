@@ -36,7 +36,7 @@ module.exports = [
       ['Clean water', 'WASH stations at members’ homes: a water tank, toilet, shower and sink'],
       ['Safe homes', 'Repairing homes for widows, the elderly and single parents, and reinforcing them against cyclones'],
       ['Food support', '65 widows and single mothers with no way to earn a living and no family to help'],
-      ['Local crews', 'SRCA crews do the building, so this work also creates jobs'],
+      ['Local crews', 'SR&C crews do the building, so this work also creates jobs'],
     ],
   },
   {
@@ -45,15 +45,15 @@ module.exports = [
     shortName: 'job creation',
     color: 'gold',
     icon: 'jobs.svg',
-    photo: { src: '/img/photos/building.webp', alt: 'SRCA crew members laying concrete blocks for a foundation on a hillside', width: 510, height: 912 },
+    photo: { src: '/img/photos/building.webp', alt: 'SR&C crew members laying concrete blocks for a foundation on a hillside', width: 510, height: 912 },
     stat: { value: '110', label: 'local employees' },
-    summary: 'A job first, then a business: SRCA starts businesses, hires locally, and teaches people to work before they run their own.',
+    summary: 'A job first, then a business: SR&C starts businesses, hires locally, and teaches people to work before they run their own.',
     problem: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',
     points: [
       ['What we learned', 'Most of 600+ microloans didn’t succeed: most borrowers had never held a job'],
       ['Our new model', 'A job first, then a business'],
-      ['SRCA-owned pilots', 'Two 6-month pilots: a café / shave ice shop and farming & gardens'],
-      ['Local employees', '110 people on SRCA teams, including many local leaders'],
+      ['SR&C-owned pilots', 'Two 6-month pilots: a café / shave ice shop and farming & gardens'],
+      ['Local employees', '110 people on SR&C teams, including many local leaders'],
     ],
   },
 ];

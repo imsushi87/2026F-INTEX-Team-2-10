@@ -9,17 +9,17 @@
   const errorCount = Object.keys(errors).length;
   const paths = [
     { type: 'Donor', title: 'Donate', text: 'Pay school fees, build a WASH station, or fund a new business. Tell us what you’d like to support and we’ll follow up personally.', cta: 'Start as a donor' },
-    { type: 'University', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SRCA.', cta: 'Start as a university' },
-    { type: 'Business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SRCA’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
+    { type: 'University', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SR&C.', cta: 'Start as a university' },
+    { type: 'Business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SR&C’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
   ];
 %>
-<%- include('partials/head', { title: 'Get Involved', description: 'Donate, partner as a university or business, or contact SRCA.' }) %>
+<%- include('partials/head', { title: 'Get Involved', description: 'Donate, partner as a university or business, or contact SR&C.' }) %>
 
 <section class="page-hero">
   <div class="container">
     <p class="eyebrow">Get involved</p>
     <h1>Help families in the Solomon Islands rise</h1>
-    <p class="lead">Choose a path, tell us a little about yourself, and a real person from SRCA will reply within 5 business days.</p>
+    <p class="lead">Choose a path, tell us a little about yourself, and a real person from SR&amp;C will reply within 5 business days.</p>
   </div>
 </section>
 
@@ -177,11 +177,11 @@
           <%- include('partials/field-error', { errors, name: 'message' }) %>
         </div>
 
-        <label class="check"><input type="checkbox" name="newsletterOptIn" value="yes"<%= values.newsletterOptIn ? ' checked' : '' %>> Send me occasional updates about SRCA’s work</label>
+        <label class="check"><input type="checkbox" name="newsletterOptIn" value="yes"<%= values.newsletterOptIn ? ' checked' : '' %>> Send me occasional updates about SR&amp;C’s work</label>
 
         <div class="field consent">
           <label class="check"><input type="checkbox" id="consentToContact" name="consentToContact" value="yes" required<%= values.consentToContact ? ' checked' : '' %> <%- attrs('consentToContact') %>>
-            <span>I agree that SRCA may store my details and contact me about this inquiry, as described in the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+            <span>I agree that SR&amp;C may store my details and contact me about this inquiry, as described in the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
           <%- include('partials/field-error', { errors, name: 'consentToContact' }) %>
         </div>
 
