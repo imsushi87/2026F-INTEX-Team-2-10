@@ -1,34 +1,48 @@
-<%# admin/content.ejs: Site management (wireframe screen 12).
-    Pages  = PAGECONTENT: one row per version of a page section. Saving adds a new Draft version;
-             Publish makes it live. The public site shows the highest published version.
-    Stories = STORY (Draft / Published / Withdrawn), about a project or business.
-    Projects / Businesses = PROJECT (status) and BUSINESS (stage). %>
-<%- include('partials/top', { title: 'Site management', subtitle: 'Edit website text without a developer. Drafts stay private until an editor publishes them.' }) %>
+<%# admin/content.ejs: Site management (wireframe screen 12). All of it is stored in PostgreSQL.
+    Pages      = PAGECONTENT: one row per version of a page section. Saving adds a new Draft version;
+                 Publish makes it live. The public site shows the highest published version.
+    Stories    = STORY (Draft / Published / Withdrawn) + STORYCONSENT (one row per person) + STORYPHOTO.
+                 Public only when Published, consent recorded, and nobody has withdrawn it.
+    Projects / Businesses = PROJECT (pillar, status) and BUSINESS (stage), with place and dates. %>
+<%- include('partials/top', { title: 'Site management', subtitle: 'Edit the public website without a developer. Drafts stay private until an Editor or Admin publishes them.' }) %>
 
 <nav class="tabs" aria-label="Content type">
   <% tabs.forEach((t) => { %><a href="/admin/content?tab=<%= t %>"<% if (tab === t) { %> aria-current="page"<% } %>><%= t %></a><% }) %>
 </nav>
 
-<% if (saved) { %><div class="alert alert-success" role="status"><%= saved === 'published' ? 'Published. The change is live.' : saved === 'draft' ? 'Draft saved as a new version. Publish when it’s ready.' : saved === 'ended' ? 'Ended. It no longer shows on the public site or in the field app.' : saved === 'restored' ? 'Restored. It shows on the public site again.' : 'Saved.' %></div><% } %>
-
 <%
   const badge = (s) => `<span class="badge badge-${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${s}</span>`;
   const targetOf = (x) => x.projectId ? 'project:' + x.projectId : x.businessId ? 'business:' + x.businessId : '';
-  const targetName = (x) => x.projectId ? (programs.getProject(x.projectId) || {}).name : x.businessId ? (programs.getBusiness(x.businessId) || {}).name : 'General';
+  const editable = can('editContent');
+  // After a failed save, show what they typed instead of the saved values.
+  const typed = form || {};
+  const val = (name, saved) => (form && form[name] !== undefined ? form[name] : saved == null ? '' : saved);
+  const isNew = editing && editing.id === 'new';
+  const addLabel = { Stories: 'New story', Projects: 'New project', Businesses: 'New business' }[tab];
+  const viewOnly = '<p class="note">View only: your role can’t make changes here.</p>';
 %>
 <div class="two-col">
   <section class="panel" aria-label="<%= tab %>">
+    <% if (addLabel && editable) { %><p><a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=new">+ <%= addLabel %></a></p><% } %>
     <ul class="content-list">
+      <% if (!items.length) { %><li class="muted">Nothing here yet.</li><% } %>
       <% items.forEach((c) => {
            const key = tab === 'Pages' ? c.key : String(c.id);
-           const title = tab === 'Pages' ? c.page + ': ' + c.section : tab === 'Stories' ? c.title : c.name;
-           const status = tab === 'Pages' ? c.latest.status : tab === 'Stories' ? c.status : tab === 'Projects' ? c.status : c.stage;
-           const meta = tab === 'Pages' ? 'Version ' + c.latest.version + ' · ' + c.latest.editedBy + ' · ' + fmtDate(c.latest.editedDate)
-                      : tab === 'Stories' ? targetName(c) + ' · by ' + c.writtenBy
-                      : programs.placeName(c.locationId) + (tab === 'Projects' ? ' · ' + pillarName(c.pillar) : ' · Job creation'); %>
+           let title, status, meta;
+           if (tab === 'Pages') {
+             title = c.page + ': ' + c.section;
+             status = c.latest ? (c.hasDraft ? 'Draft' : c.latest.status) : 'Built-in text';
+             meta = c.latest ? 'Version ' + c.latest.version + ' · ' + (c.latest.editedBy || '—') + ' · ' + fmtDate(c.latest.editedDate) : c.where;
+           } else if (tab === 'Stories') {
+             title = c.title; status = c.status;
+             meta = c.targetName + ' · by ' + (c.writtenBy || '—') + ' · ' + (c.withdrawnCount ? 'consent withdrawn' : c.consentCount ? c.consentCount + ' consent' + (c.consentCount === 1 ? '' : 's') : 'no consent yet');
+           } else {
+             title = c.name; status = tab === 'Projects' ? c.status : c.stage;
+             meta = programs.placeName(c.locationId) + (tab === 'Projects' ? ' · ' + pillarName(c.pillar) : ' · Job creation');
+           } %>
         <li class="content-item<%= edit === key ? ' is-selected' : '' %>">
           <div><strong><%= title %></strong> <%- badge(status) %><% if ((tab === 'Projects' || tab === 'Businesses') && programs.hasEnded(c)) { %> <span class="badge badge-ended">Ended, hidden</span><% } %><br><span class="meta"><%= meta %></span></div>
-          <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= encodeURIComponent(key) %>">Edit<span class="visually-hidden"> <%= title %></span></a>
+          <a class="btn btn-outline btn-sm" href="/admin/content?tab=<%= tab %>&edit=<%= encodeURIComponent(key) %>"><%= editable ? 'Edit' : 'View' %><span class="visually-hidden"> <%= title %></span></a>
         </li>
       <% }) %>
     </ul>
@@ -36,70 +50,204 @@
 
   <section class="panel" aria-labelledby="edit-title">
     <% if (!editing) { %>
-      <h2 id="edit-title" class="panel-head">Choose something to edit</h2>
-      <p class="muted">Select <strong>Edit</strong> next to any item.</p>
+      <h2 id="edit-title" class="panel-head">Choose something to <%= editable ? 'edit' : 'view' %></h2>
+      <p class="muted">Select <strong><%= editable ? 'Edit' : 'View' %></strong> next to any item.</p>
+
     <% } else if (tab === 'Pages') { %>
-      <h2 id="edit-title" class="panel-head">Edit: <%= editing.page %>, <%= editing.section %></h2>
-      <p class="muted">Live now: <%= editing.live ? 'version ' + editing.live.version : 'nothing published yet' %>. Saving creates version <%= editing.latest.version + 1 %>.</p>
-      <% if (can('editContent')) { %><form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="stack-form">
-        <div class="field"><label for="content">Text</label><textarea id="content" name="content" rows="6" required><%= editing.latest.content %></textarea></div>
-        <div class="button-row">
-          <button class="btn btn-outline" name="action" value="draft">Save draft</button>
-          <button class="btn btn-dark" name="action" value="publish">Publish</button>
-        </div>
-      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
+      <h2 id="edit-title" class="panel-head"><%= editing.page %>: <%= editing.section %></h2>
+      <p class="note">Shown on: <%= editing.where %>.<br>
+        Live now: <%= editing.live ? 'version ' + editing.live.version + ' (published by ' + editing.live.publishedBy + ', ' + fmtDate(editing.live.publishedDate) + ')' : 'the built-in text (nothing published yet)' %>.</p>
+      <% if (editable) { %>
+        <form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="stack-form">
+          <div class="field">
+            <label for="content">Text</label>
+            <textarea id="content" name="content" rows="6" maxlength="5000" required aria-describedby="content-help"><%= val('content', editing.current) %></textarea>
+            <p class="note" id="content-help">Leave a blank line to start a new paragraph. Saving creates version <%= (editing.latest ? editing.latest.version : 0) + 1 %>.</p>
+          </div>
+          <div class="button-row">
+            <button class="btn btn-outline" name="action" value="draft">Save draft</button>
+            <button class="btn btn-dark" name="action" value="publish">Publish</button>
+          </div>
+        </form>
+      <% } else { %><%- viewOnly %><% } %>
       <h3 class="label">Version history</h3>
+      <% if (!editing.versions.length) { %><p class="muted">No saved versions yet. The site shows the built-in text.</p><% } %>
       <ol class="timeline">
         <% editing.versions.forEach((v) => { %>
-          <li><span class="meta">Version <%= v.version %> · <%= v.editedBy %> · <%= fmtDate(v.editedDate) %></span> <%- badge(v.status) %><br><%= v.content.slice(0, 120) %><%= v.content.length > 120 ? '…' : '' %></li>
+          <li>
+            <span class="meta">Version <%= v.version %> · <%= v.editedBy || '—' %> · <%= fmtDate(v.editedDate) %></span> <%- badge(v.status) %><% if (editing.live && editing.live.version === v.version) { %> <span class="badge badge-approved">Live</span><% } %><br>
+            <%= v.content.slice(0, 160) %><%= v.content.length > 160 ? '…' : '' %>
+            <% if (editable) { %>
+              <form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="button-row version-actions">
+                <input type="hidden" name="version" value="<%= v.version %>">
+                <% if (v.status === 'Draft') { %><button class="btn btn-dark btn-sm" name="action" value="publish-version">Publish version <%= v.version %></button><% } %>
+                <% if (!(editing.latest && editing.latest.version === v.version)) { %><button class="btn btn-outline btn-sm" name="action" value="restore">Copy into a new draft</button><% } %>
+              </form>
+            <% } %>
+          </li>
         <% }) %>
       </ol>
+
     <% } else if (tab === 'Stories') { %>
-      <h2 id="edit-title" class="panel-head">Edit story</h2>
-      <% if (can('editContent')) { %><form method="post" action="/admin/content/Stories/<%= editing.id %>" class="stack-form">
-        <div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="100" value="<%= editing.title %>" required></div>
-        <div class="field">
-          <label for="target">About</label>
-          <select id="target" name="target">
-            <option value="">General (no project or business)</option>
-            <optgroup label="Projects"><% programs.projects.forEach((p) => { %><option value="project:<%= p.id %>"<%= targetOf(editing) === 'project:' + p.id ? ' selected' : '' %>><%= p.name %></option><% }) %></optgroup>
-            <optgroup label="Businesses"><% programs.businesses.forEach((b) => { %><option value="business:<%= b.id %>"<%= targetOf(editing) === 'business:' + b.id ? ' selected' : '' %>><%= b.name %></option><% }) %></optgroup>
-          </select>
-        </div>
-        <div class="field"><label for="body">Story</label><textarea id="body" name="body" rows="7"><%= editing.body %></textarea></div>
-        <div class="field">
-          <label for="status">Status</label>
-          <select id="status" name="status"><% options.storyStatuses.forEach((s) => { %><option<%= editing.status === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
-        </div>
-        <p class="note">A story is shown publicly only when it is Published and nobody in it has withdrawn consent.<% if (editing.fieldEntryId) { %> Written from field entry #<%= editing.fieldEntryId %>.<% } %></p>
-        <button class="btn btn-dark" type="submit">Save story</button>
-      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
-    <% } else { const isProject = tab === 'Projects'; %>
-      <h2 id="edit-title" class="panel-head">Edit <%= isProject ? 'project' : 'business' %></h2>
-      <% if (can('editContent')) { %><form method="post" action="/admin/content/<%= tab %>/<%= editing.id %>" class="stack-form">
-        <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="100" value="<%= editing.name %>" required></div>
-        <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="5"><%= editing.description %></textarea></div>
-        <div class="field">
-          <label for="statusOrStage"><%= isProject ? 'Project status' : 'Business stage' %></label>
-          <select id="statusOrStage" name="statusOrStage">
-            <% (isProject ? options.projectStatuses : options.businessStages).forEach((s) => { %><option<%= (isProject ? editing.status : editing.stage) === s ? ' selected' : '' %>><%= s %></option><% }) %>
-          </select>
-        </div>
-        <div class="field">
-          <label for="endDate">End date <span class="hint-inline">(optional)</span></label>
-          <input id="endDate" name="endDate" type="date" value="<%= editing.endDate || '' %>"<% if (editing.startDate) { %> min="<%= editing.startDate %>"<% } %> aria-describedby="endDate-hint">
-          <p class="hint" id="endDate-hint">After this date it is hidden from the public site and field app. It is kept, with its field entries, for reports.</p>
-        </div>
-        <p class="note">Location: <%= programs.placeName(editing.locationId) %><%= isProject ? ' · Pillar: ' + pillarName(editing.pillar) : '' %></p>
-        <div class="actions-row">
-          <button class="btn btn-dark" type="submit">Save</button>
-          <% if (programs.hasEnded(editing)) { %>
-            <button class="btn btn-outline" type="submit" name="action" value="restore">Restore to public site</button>
-          <% } else { %>
-            <button class="btn btn-danger" type="submit" name="action" value="end">End now and hide from site</button>
+      <h2 id="edit-title" class="panel-head"><%= isNew ? 'New story' : editing.title %><% if (!isNew) { %> <%- badge(editing.status) %><% } %></h2>
+      <% if (editable) { %>
+        <form method="post" action="/admin/content/Stories/<%= editing.id %>" class="stack-form">
+          <div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="100" value="<%= val('title', editing.title) %>" required></div>
+          <div class="field">
+            <label for="target">About</label>
+            <% const t = val('target', targetOf(editing)); %>
+            <select id="target" name="target">
+              <option value="">General (no project or business)</option>
+              <optgroup label="Projects"><% programs.projects.forEach((p) => { %><option value="project:<%= p.id %>"<%= t === 'project:' + p.id ? ' selected' : '' %>><%= p.name %></option><% }) %></optgroup>
+              <optgroup label="Businesses"><% programs.businesses.forEach((b) => { %><option value="business:<%= b.id %>"<%= t === 'business:' + b.id ? ' selected' : '' %>><%= b.name %></option><% }) %></optgroup>
+            </select>
+          </div>
+          <div class="field"><label for="body">Story</label><textarea id="body" name="body" rows="8" maxlength="8000" required><%= val('body', editing.body) %></textarea></div>
+          <% if (!isNew) { %>
+            <div class="field">
+              <label for="status">Status</label>
+              <select id="status" name="status" aria-describedby="status-help">
+                <% options.storyStatuses.forEach((s) => { %><option<%= val('status', editing.status) === s ? ' selected' : '' %>><%= s %></option><% }) %>
+              </select>
+              <p class="note" id="status-help">Published stories appear on the Our Work page. Choose Withdrawn to take one down.</p>
+            </div>
           <% } %>
-        </div>
-      </form><% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
+          <button class="btn btn-dark" type="submit"><%= isNew ? 'Save draft' : 'Save story' %></button>
+        </form>
+      <% } else if (!isNew) { %>
+        <p><strong>About:</strong> <%= editing.targetName %></p>
+        <div class="message-box"><%= editing.body %></div>
+        <%- viewOnly %>
+      <% } %>
+
+      <% if (!isNew) { %>
+        <h3 class="label">Consent (one row per person in the story)</h3>
+        <% if (!editing.consents.length) { %><p class="consent-missing">✗ No consent recorded: this story can’t be published.</p><% } %>
+        <ul class="plain-list consent-list">
+          <% editing.consents.forEach((c) => { %>
+            <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>">
+              <%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (child; consent from guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %>,
+              <%= c.consentMethod.toLowerCase() %> consent on <%= fmtDate(c.consentDate) %><%= c.withdrawn ? ', withdrawn ' + fmtDate(c.withdrawnDate) + (c.withdrawnBy ? ' by ' + c.withdrawnBy : '') : '' %>
+              <% if (editable && !c.withdrawn) { %>
+                <form method="post" action="/admin/content/Stories/<%= editing.id %>/consent/<%= c.id %>/withdraw" class="inline-form">
+                  <button class="btn btn-danger btn-sm" type="submit">Withdraw<span class="visually-hidden"> consent for <%= c.consentFirst %> <%= c.consentLast %></span></button>
+                </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+        <% if (editable) { %>
+          <details class="consent-add"<% if (form && form.consentFirst !== undefined) { %> open<% } %>>
+            <summary>Record someone’s consent</summary>
+            <form method="post" action="/admin/content/Stories/<%= editing.id %>/consent" class="stack-form">
+              <div class="form-row">
+                <div class="field"><label for="c-first">First name</label><input id="c-first" name="consentFirst" maxlength="50" value="<%= typed.consentFirst || '' %>" required></div>
+                <div class="field"><label for="c-last">Last name</label><input id="c-last" name="consentLast" maxlength="50" value="<%= typed.consentLast || '' %>" required></div>
+              </div>
+              <label class="check"><input type="checkbox" name="isMinor"<%= typed.isMinor ? ' checked' : '' %>> This person is a child (under 18): a parent or guardian gives consent</label>
+              <div class="form-row">
+                <div class="field"><label for="c-gfirst">Guardian first name <span class="optional">(children only)</span></label><input id="c-gfirst" name="guardianFirst" maxlength="50" value="<%= typed.guardianFirst || '' %>"></div>
+                <div class="field"><label for="c-glast">Guardian last name <span class="optional">(children only)</span></label><input id="c-glast" name="guardianLast" maxlength="50" value="<%= typed.guardianLast || '' %>"></div>
+              </div>
+              <div class="form-row">
+                <div class="field"><label for="c-method">How</label><select id="c-method" name="consentMethod"><% options.consentMethods.forEach((m) => { %><option<%= typed.consentMethod === m ? ' selected' : '' %>><%= m %></option><% }) %></select></div>
+                <div class="field"><label for="c-date">Date given</label><input id="c-date" name="consentDate" type="date" max="<%= today %>" value="<%= typed.consentDate || today %>" required></div>
+              </div>
+              <button class="btn btn-outline" type="submit">Save consent</button>
+            </form>
+          </details>
+        <% } %>
+
+        <h3 class="label">Photos</h3>
+        <% if (!editing.photos.length) { %><p class="muted">No photos.</p><% } %>
+        <% editing.photos.forEach((ph) => { %>
+          <div class="entry-photo-block">
+            <% if (ph.photoFile) { %><img class="entry-photo" src="<%= ph.photoFile %>" alt="<%= ph.altText %>" loading="lazy"><% } else { %><p class="muted">Photo file “<%= ph.file %>” isn’t on this server (sample data or still uploading).</p><% } %>
+            <p class="note"><%= ph.caption || ph.altText %> · <%= ph.isPublic ? 'Shown publicly' : 'Not shown publicly (needs upload and consent from everyone pictured)' %></p>
+            <ul class="plain-list">
+              <% if (!ph.consents.length) { %><li class="consent-missing">✗ No consent recorded for this photo.</li><% } %>
+              <% ph.consents.forEach((c) => { %>
+                <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>"><%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (child; guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %><%= c.withdrawn ? ', withdrawn' : '' %>
+                  <% if (editable && !c.withdrawn) { %>
+                    <form method="post" action="/admin/consent/photo/<%= c.id %>/withdraw" class="inline-form">
+                      <input type="hidden" name="back" value="/admin/content?tab=Stories&edit=<%= editing.id %>">
+                      <button class="btn btn-danger btn-sm" type="submit">Withdraw<span class="visually-hidden"> photo consent for <%= c.consentFirst %> <%= c.consentLast %></span></button>
+                    </form>
+                  <% } %>
+                </li>
+              <% }) %>
+            </ul>
+            <% if (editable) { %>
+              <form method="post" action="/admin/content/Stories/<%= editing.id %>/photos">
+                <input type="hidden" name="remove" value="<%= ph.id %>">
+                <button class="btn btn-outline btn-sm" type="submit">Remove from story</button>
+              </form>
+            <% } %>
+          </div>
+        <% }) %>
+        <% if (editable && photoChoices.length) { %>
+          <form method="post" action="/admin/content/Stories/<%= editing.id %>/photos" class="inline-form">
+            <div class="field">
+              <label for="photoId">Add a photo from an approved field entry</label>
+              <select id="photoId" name="photoId" required>
+                <% photoChoices.filter((p) => !editing.photos.some((x) => x.id === p.id)).forEach((p) => { %><option value="<%= p.id %>"><%= p.caption || p.altText %> (<%= fmtDate(p.entryDate) %>)</option><% }) %>
+              </select>
+            </div>
+            <button class="btn btn-outline btn-sm" type="submit">Add photo</button>
+          </form>
+        <% } %>
+        <% if (editing.fieldEntryId) { %><p class="note">Written from <a href="/admin/field-entries?id=<%= editing.fieldEntryId %>">field entry #<%= editing.fieldEntryId %></a>.</p><% } %>
+      <% } %>
+
+    <% } else { const isProject = tab === 'Projects'; %>
+      <h2 id="edit-title" class="panel-head"><%= isNew ? 'New ' + (isProject ? 'project' : 'business') : editing.name %></h2>
+      <% if (editable) { %>
+        <form method="post" action="/admin/content/<%= tab %>/<%= editing.id %>" class="stack-form">
+          <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="100" value="<%= val('name', editing.name) %>" required></div>
+          <div class="field"><label for="description">Description <span class="optional">(shown on the public site)</span></label><textarea id="description" name="description" rows="4" maxlength="2000"><%= val('description', editing.description) %></textarea></div>
+          <% if (isProject) { %>
+            <div class="field">
+              <label for="pillar">Pillar</label>
+              <select id="pillar" name="pillar" required>
+                <% programs.pillarRows.filter((p) => p.slug !== 'jobs').forEach((p) => { %><option value="<%= p.slug %>"<%= val('pillar', editing.pillar) === p.slug ? ' selected' : '' %>><%= p.name %></option><% }) %>
+              </select>
+            </div>
+          <% } %>
+          <div class="field">
+            <label for="statusOrStage"><%= isProject ? 'Project status' : 'Business stage' %></label>
+            <select id="statusOrStage" name="statusOrStage">
+              <% (isProject ? programs.projectStatuses : programs.businessStages).forEach((s) => { %><option<%= val('statusOrStage', isProject ? editing.status : editing.stage) === s ? ' selected' : '' %>><%= s %></option><% }) %>
+            </select>
+          </div>
+          <div class="field">
+            <label for="locationId">Location</label>
+            <select id="locationId" name="locationId" required>
+              <% programs.locations.forEach((l) => { %><option value="<%= l.id %>"<%= String(val('locationId', editing.locationId)) === String(l.id) ? ' selected' : '' %>><%= programs.placeName(l.id) %></option><% }) %>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="field"><label for="startDate">Start date</label><input id="startDate" name="startDate" type="date" value="<%= val('startDate', editing.startDate) %>"></div>
+            <div class="field"><label for="endDate">End date <span class="optional">(optional)</span></label><input id="endDate" name="endDate" type="date" value="<%= val('endDate', editing.endDate) %>" aria-describedby="endDate-hint"></div>
+          </div>
+          <p class="hint" id="endDate-hint">From its end date, it is hidden from the public site and field app. It stays here, with its field entries, for reports.</p>
+          <div class="actions-row">
+            <button class="btn btn-dark" type="submit"><%= isNew ? 'Add' : 'Save' %></button>
+            <% if (!isNew && programs.hasEnded(editing)) { %>
+              <button class="btn btn-outline" type="submit" name="action" value="restore">Restore to public site</button>
+            <% } else if (!isNew) { %>
+              <button class="btn btn-danger" type="submit" name="action" value="end">End now and hide from site</button>
+            <% } %>
+          </div>
+        </form>
+      <% } else if (!isNew) { %>
+        <dl class="detail-list">
+          <dt>Place</dt><dd><%= programs.placeName(editing.locationId) %></dd>
+          <% if (isProject) { %><dt>Pillar</dt><dd><%= pillarName(editing.pillar) %></dd><% } %>
+          <dt><%= isProject ? 'Status' : 'Stage' %></dt><dd><%= isProject ? editing.status : editing.stage %></dd>
+        </dl>
+        <div class="message-box"><%= editing.description %></div>
+        <%- viewOnly %>
+      <% } %>
     <% } %>
   </section>
 </div>

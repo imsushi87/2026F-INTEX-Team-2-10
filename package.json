@@ -9,7 +9,7 @@
     "dev": "node --watch app.js",
     "db:check": "node scripts/db-check.js",
     "seed:staff": "node scripts/seed-staff-passwords.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   },
   "engines": {
     "node": ">=20"

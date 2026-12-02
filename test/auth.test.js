@@ -66,7 +66,21 @@ async function signIn(c, email, next, password = PASSWORD) {
 
 // Accounts the staff-management tests create; removed again afterwards.
 const TEST_EMAIL = /^test\.staff\.\d+\.[a-z]+@example\.org$/;
+/** Field entries the tests sync (DeviceEntryID starts with "test-"), with their metrics and photos. */
+async function removeTestEntries() {
+  const ids = await db('fieldentry').where('deviceentryid', 'like', 'test-%').pluck('fieldentryid');
+  if (!ids.length) return;
+  const photoIds = await db('entryphoto').whereIn('fieldentryid', ids).pluck('photoid');
+  await db('entrymetric').whereIn('fieldentryid', ids).del();
+  await db('entryphoto').whereIn('fieldentryid', ids).del();
+  await db('photoconsent').whereIn('photoid', photoIds).del();
+  await db('storyphoto').whereIn('photoid', photoIds).del();
+  await db('photo').whereIn('photoid', photoIds).del();
+  await db('fieldentry').whereIn('fieldentryid', ids).del();
+}
+
 async function removeTestAccounts() {
+  await removeTestEntries();
   const ids = (await db('staffuser').where('email', 'like', 'test.staff.%@example.org').select('staffid', 'email'))
     .filter((r) => TEST_EMAIL.test(r.email)).map((r) => r.staffid);
   if (!ids.length) return;
@@ -193,31 +207,6 @@ test('Viewer is read-only', async () => {
   assert.equal((await c.get('/admin/staff')).status, 403);
 });
 
-test('Admin can end a pilot business: hidden from the public site and field app, then restored', async () => {
-  const c = client();
-  await signIn(c, ADMIN);
-  const page = await c.get('/admin/content?tab=Businesses&edit=2');
-  assert.match(page.text, /End now and hide from site/);
-  assert.match((await c.get('/our-work')).text, /Rise Farms/);
-
-  const end = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'Chickens, pigs and crops sold at local markets', statusOrStage: 'Pilot', endDate: '', action: 'end' });
-  assert.equal(end.status, 303);
-  assert.match(end.location, /saved=ended/);
-  assert.doesNotMatch((await c.get('/our-work')).text, /Rise Farms/);
-  assert.doesNotMatch((await c.get('/impact-map')).text, /Rise Farms/);
-  assert.match((await c.get('/admin/content?tab=Businesses')).text, /Ended, hidden/);
-
-  const restore = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'Chickens, pigs and crops sold at local markets', statusOrStage: 'Pilot', endDate: '', action: 'restore' });
-  assert.match(restore.location, /saved=restored/);
-  assert.match((await c.get('/our-work')).text, /Rise Farms/);
-
-  // An end date before the start date is refused with a message, not saved.
-  const bad = await c.post('/admin/content/Businesses/2', { name: 'Rise Farms', description: 'x', statusOrStage: 'Pilot', endDate: '2020-01-01' });
-  assert.equal(bad.status, 303);
-  assert.match((await c.get(bad.location)).text, /End date must be/);
-  assert.match((await c.get('/our-work')).text, /Rise Farms/);
-});
-
 test('Editor can update the CRM (credited to them) but cannot export or manage staff', async () => {
   const c = client();
   await signIn(c, EDITOR);
@@ -313,7 +302,7 @@ test('field sync API needs a signed-in field worker; entries are credited to the
 
   const me = await c.get('/api/field/me');
   assert.equal(me.status, 200);
-  const project = require('../data/programs').projects[0];
+  const project = { id: 1 }; // PROJECT 1 in srca_populate.sql
   const entry = await fetch(`${base}/api/field/entries`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: `srca.sid=${c.jar.get('srca.sid')}` },
@@ -321,7 +310,8 @@ test('field sync API needs a signed-in field worker; entries are credited to the
   });
   const saved = await entry.json();
   assert.ok([200, 201].includes(entry.status), JSON.stringify(saved));
-  assert.equal(require('../services/store').getFieldEntry(saved.id).recordedBy, 'Peter Sade', 'credited to the signed-in person, not the phone');
+  const row = await db('fieldentry').where('fieldentryid', saved.id).first('recordedbystaffid');
+  assert.equal(row.recordedbystaffid, (await db('staffuser').where('email', FIELD).first('staffid')).staffid, 'credited to the signed-in person, not the phone');
 });
 
 test('staff without CanSubmitFieldEntries cannot use the field app', async () => {

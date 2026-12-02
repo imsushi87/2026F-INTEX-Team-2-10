@@ -19,22 +19,24 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const store = require('../services/store');
+const fieldEntries = require('../services/field-entries');
+const catalog = require('../services/catalog');
 const pillars = require('../data/pillars');
-const programs = require('../data/programs');
 const options = require('../data/options');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 const api = express.Router();
-const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
+const { UPLOAD_DIR } = fieldEntries;
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Bump when field files change so phones download the new version.
 const APP_VERSION = 'field-v7';
 
 // ---- App shell -------------------------------------------------------------
-router.get('/', (req, res) => {
+router.get('/', wrap(async (req, res) => {
+  const programs = await catalog.load();
   res.render('field/app', {
     appVersion: APP_VERSION,
     // Everything the forms need offline: PROJECT and BUSINESS pickers, ENTRYTYPE and
@@ -43,12 +45,12 @@ router.get('/', (req, res) => {
       projects: programs.activeProjects().filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId) })),
       businesses: programs.activeBusinesses().map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId) })),
       pillars: pillars.map((p) => ({ slug: p.slug, name: p.name })),
-      entryTypes: options.entryTypes,
+      entryTypes: programs.entryTypes,
       metricTypes: programs.metricTypes,
       consentMethods: options.consentMethods,
     },
   });
-});
+}));
 
 // The service worker must be served from /field/ so it can control /field pages.
 router.get('/sw.js', (req, res) => {
@@ -84,8 +86,9 @@ api.use(requireAuth, (req, res, next) => (req.staff.canSubmitField
 // Lets the app check, when it opens with signal, whether its saved session still works.
 api.get('/me', (req, res) => res.json({ name: req.staff.name, email: req.staff.email }));
 
-api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
+api.post('/entries', express.json({ limit: '50kb' }), wrap(async (req, res) => {
   const b = req.body || {};
+  const programs = await catalog.load();
   const errors = [];
   // Exactly one of ProjectID / BusinessID (database CHECK).
   const projectId = b.projectId != null && b.projectId !== '' ? Number(b.projectId) : null;
@@ -93,8 +96,9 @@ api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
   if (!DEVICE_ID.test(b.deviceEntryId || '')) errors.push('deviceEntryId');
   if ((projectId === null) === (businessId === null)) errors.push('projectOrBusiness');
   else if (projectId !== null ? !programs.getProject(projectId) : !programs.getBusiness(businessId)) errors.push('projectOrBusiness');
-  if (!options.entryTypes.includes(b.entryType)) errors.push('entryType');
-  if (!b.entryDate || isNaN(new Date(b.entryDate))) errors.push('entryDate');
+  if (!programs.entryTypes.includes(b.entryType)) errors.push('entryType');
+  const entryDate = /^\d{4}-\d{2}-\d{2}/.test(String(b.entryDate || '')) && !isNaN(new Date(b.entryDate)) ? String(b.entryDate).slice(0, 10) : null;
+  if (!entryDate) errors.push('entryDate');
 
   // ENTRYMETRIC rows: known METRICTYPE ids only, numbers >= 0.
   const metrics = (Array.isArray(b.metrics) ? b.metrics : [])
@@ -105,36 +109,38 @@ api.post('/entries', express.json({ limit: '50kb' }), (req, res) => {
   const consents = (Array.isArray(b.consents) ? b.consents : []).slice(0, 20).map((c) => ({
     consentFirst: txt(c.consentFirst, 50), consentLast: txt(c.consentLast, 50), isMinor: !!c.isMinor,
     guardianFirst: c.isMinor ? txt(c.guardianFirst, 50) : null, guardianLast: c.isMinor ? txt(c.guardianLast, 50) : null,
-    consentDate: c.consentDate && !isNaN(new Date(c.consentDate)) ? new Date(c.consentDate) : new Date(),
+    consentDate: (c.consentDate && !isNaN(new Date(c.consentDate)) ? new Date(c.consentDate) : new Date()).toISOString().slice(0, 10),
     consentMethod: options.consentMethods.includes(c.consentMethod) ? c.consentMethod : 'Verbal', withdrawn: false,
   }));
   if (consents.some((c) => !c.consentFirst || !c.consentLast || (c.isMinor && (!c.guardianFirst || !c.guardianLast)))) errors.push('consents');
   if (b.photo && !consents.length) errors.push('consents');
   if (errors.length) return res.status(422).json({ ok: false, errors });
 
-  const { entry, status } = store.saveFieldEntry({
-    deviceEntryId: b.deviceEntryId, version: Number(b.version) || 1, baseVersion: Number(b.baseVersion) || 1,
-    entryDate: b.entryDate, createdOnDevice: b.createdOnDevice, recordedBy: req.staff.name,
+  const created = b.createdOnDevice && !isNaN(new Date(b.createdOnDevice)) ? new Date(b.createdOnDevice) : new Date();
+  const { entry, status } = await fieldEntries.saveFieldEntry({
+    deviceEntryId: b.deviceEntryId, version: Math.max(1, Number(b.version) || 1), baseVersion: Number(b.baseVersion) || 1,
+    entryDate, createdOnDevice: created > new Date() ? new Date() : created,
     projectId, businessId, entryType: b.entryType, metrics, note: txt(b.note, 4000),
     latitude: coord(b.latitude, 90), longitude: coord(b.longitude, 180),
     photo: b.photo ? { caption: txt(b.photo.caption, 100), altText: txt(b.photo.altText, 100) } : null,
     consents,
-  });
-  res.status(status === 'created' ? 201 : 200).json({ ok: true, status, id: entry.id, version: entry.version });
-});
+  }, req.staff.id); // credited to the signed-in person, never a name the phone sends
+  if (status === 'forbidden') return res.status(409).json({ ok: false, error: 'That entry ID belongs to someone else.' }); // not 403: the phone treats 403 as "sign in again"
+  res.status(status === 'created' ? 201 : 200).json({ ok: true, status, id: entry && entry.id, version: entry && entry.version });
+}));
 
 // Photo arrives as a JPEG body (already shrunk to ~150 KB on the phone).
 // PHOTO.PhotoFile must be unique, so the file is named after the entry's DeviceEntryID.
-api.post('/entries/:deviceEntryId/photo', express.raw({ type: 'image/jpeg', limit: '1mb' }), (req, res) => {
+api.post('/entries/:deviceEntryId/photo', express.raw({ type: 'image/jpeg', limit: '1mb' }), wrap(async (req, res) => {
   const { deviceEntryId } = req.params;
-  if (!DEVICE_ID.test(deviceEntryId) || !store.findFieldEntryByDeviceId(deviceEntryId)) return res.status(404).json({ ok: false });
+  if (!DEVICE_ID.test(deviceEntryId) || !(await fieldEntries.ownsDeviceEntry(deviceEntryId, req.staff.id))) return res.status(404).json({ ok: false });
   if (!Buffer.isBuffer(req.body) || req.body.length < 100 || req.body[0] !== 0xff || req.body[1] !== 0xd8) {
     return res.status(415).json({ ok: false, error: 'Expected a JPEG image' });
   }
   // TODO(AWS): store in S3 instead of local disk (Beanstalk disks are temporary) and make PhotoThumbnail.
-  fs.writeFileSync(path.join(UPLOAD_DIR, `${deviceEntryId}-1.jpg`), req.body);
-  store.attachFieldPhoto(deviceEntryId, `/uploads/field/${deviceEntryId}-1.jpg`);
+  fs.writeFileSync(path.join(UPLOAD_DIR, fieldEntries.photoFileName(deviceEntryId)), req.body);
+  await fieldEntries.attachFieldPhoto(deviceEntryId, req.staff.id);
   res.json({ ok: true });
-});
+}));
 
 module.exports = { router, api };
