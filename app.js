@@ -12,9 +12,11 @@
 // Load DB_* and other settings from .env on laptops. On AWS, Beanstalk
 // environment properties are already set, and dotenv leaves them alone.
 require('dotenv').config();
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const compression = require('compression');
+const helmet = require('helmet');
 
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
@@ -30,6 +32,52 @@ app.set('views', path.join(__dirname, 'views'));
 // Organisation facts and pillars are available to every template (incl. 404s).
 app.locals.site = require('./data/site');
 app.locals.pillars = require('./data/pillars');
+
+// --- Health check ---------------------------------------------------------
+// For Elastic Beanstalk / load balancer health checks and quick "is it up?"
+// tests. Answers before any other middleware and never touches the database,
+// so a slow or briefly unavailable DB doesn't make AWS replace the instance
+// (use `npm run db:check` to test the database).
+app.get('/health', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ status: 'ok', uptime: Math.round(process.uptime()) });
+});
+
+// --- Security headers (helmet) -------------------------------------------
+// A fresh random nonce per response lets the one inline script we need (the
+// light/dark theme flash-preventer in partials/brand-head.ejs) run, while any
+// injected inline script is blocked. Templates use it as <%= cspNonce %>.
+app.use((req, res, next) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
+  next();
+});
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        // unpkg.com: Leaflet JS/CSS (pinned with SRI) and its marker images, Impact Map only.
+        scriptSrc: ["'self'", 'https://unpkg.com', (req, res) => `'nonce-${res.locals.cspNonce}'`],
+        styleSrc: ["'self'", 'https://unpkg.com'],
+        // tile.openstreetmap.org: map tiles. blob:: field-app photo previews. data:: Leaflet icons.
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://unpkg.com', 'https://*.tile.openstreetmap.org'],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        // Off until the site is served over HTTPS (AWS cert); on plain HTTP it
+        // would make browsers request every asset over https:// and fail.
+        upgradeInsecureRequests: null,
+      },
+    },
+    // OpenStreetMap's tile policy requires a Referer header, which helmet's
+    // default ("no-referrer") would strip. This sends only our origin to other sites.
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 
 // --- Middleware -----------------------------------------------------------
 // Gzip every response: cuts HTML/CSS/JS by about 70%, which matters most
