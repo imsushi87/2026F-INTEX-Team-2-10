@@ -32,7 +32,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v8';
+const APP_VERSION = 'field-v9';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', wrap(async (req, res) => {
