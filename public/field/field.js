@@ -103,7 +103,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (!r.ok) throw new Error(data.error || 'Couldn’t sign in. Please try again.');
-        store(USER_KEY, { name: data.name, email: data.email, signedInAt: Date.now() });
+        store(USER_KEY, { name: data.name, email: data.email });
         Outbox.authRequired = false;
         $('login-password').value = ''; $('login-code').value = '';
         show('home'); syncNow();
@@ -514,14 +514,33 @@
     });
   }
   updateNet();
-  if (user()) {
-    show('home');
-    // With signal, check the saved session still works before syncing.
-    if (navigator.onLine) {
-      fetch('/api/field/me', { credentials: 'same-origin' }).then(function (r) {
-        if (r.status === 401 || r.status === 403) signInAgain(); else syncNow();
-      }).catch(function () {});
-    }
-  } else { show('login'); updateNet(); }
+  function openSavedView() {
+    show(user() ? 'home' : 'login');
+    updateNet();
+  }
+
+  if (navigator.onLine) {
+    // The portal and field app share a session. Keep the cached app shell free
+    // of staff data and check the live session before showing the field home.
+    var sessionCheck = new AbortController();
+    var sessionTimeout = setTimeout(function () { sessionCheck.abort(); }, 5000);
+    fetch('/api/field/me', {
+      credentials: 'same-origin', cache: 'no-store', signal: sessionCheck.signal,
+    }).then(function (response) {
+      if (response.status === 401 || response.status === 403) {
+        if (user()) signInAgain(); else openSavedView();
+        return;
+      }
+      if (!response.ok) throw new Error('Couldn’t check the staff session');
+      return response.json().then(function (staff) {
+        store(USER_KEY, { name: staff.name, email: staff.email });
+        Outbox.authRequired = false;
+        show('home');
+        syncNow();
+      });
+    }).catch(openSavedView).finally(function () { clearTimeout(sessionTimeout); });
+  } else {
+    openSavedView();
+  }
   setInterval(function () { if (navigator.onLine) syncNow(); }, 30000);
 })();
