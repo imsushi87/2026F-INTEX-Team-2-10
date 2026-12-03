@@ -1,0 +1,122 @@
+# Test every pull request, and deploy main to AWS Elastic Beanstalk after each merge.
+#
+# Decisions:
+# - Tests run against a throwaway PostgreSQL 16 built from database/*.sql, so a PR
+#   that breaks the app or the SQL scripts is caught before it reaches the live site.
+# - AWS sign-in is keyless (GitHub OIDC): GitHub proves "this run is main of this
+#   repo" and AWS hands back short-lived credentials for the srca-github-deploy role.
+#   No AWS access keys are stored in GitHub, and other branches/forks can't deploy.
+# - Only the app code is deployed. The live RDS database is never touched here:
+#   srca_create.sql drops every table, so schema changes are applied by hand.
+name: Test and deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button: redeploy main by hand
+
+env:
+  AWS_REGION: us-east-2
+  EB_APPLICATION: srca
+  EB_ENVIRONMENT: srca-env
+  DEPLOY_BUCKET: srca-2-10-deploy
+  DEPLOY_ROLE_ARN: arn:aws:iam::896305835279:role/srca-github-deploy
+  SITE_URL: https://srca.2-10.is404.net
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: srca
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway values for the CI database only (deleted when the job ends).
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: srca
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      PGPASSWORD: postgres
+      DEMO_STAFF_PASSWORD: ci-only-test-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the test database from the SQL scripts
+        run: |
+          psql -h localhost -U postgres -d srca -q -v ON_ERROR_STOP=1 -f database/srca_create.sql
+          psql -h localhost -U postgres -d srca -q -v ON_ERROR_STOP=1 -f database/srca_populate.sql
+          npm run seed:staff
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-srca-env # one deploy at a time; a newer merge waits its turn
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # lets this job ask GitHub for the OIDC token AWS checks
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Package the app
+        # git archive = exactly what's committed: no node_modules, .env or local files.
+        # Beanstalk runs npm install on the server.
+        run: |
+          echo "LABEL=v-${GITHUB_SHA::7}-run${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          git archive --format=zip -o deploy.zip HEAD
+
+      - name: Upload and register the new version
+        run: |
+          aws s3 cp deploy.zip "s3://$DEPLOY_BUCKET/app-versions/$LABEL.zip"
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APPLICATION" --version-label "$LABEL" \
+            --description "main at ${GITHUB_SHA::7}" \
+            --source-bundle "S3Bucket=$DEPLOY_BUCKET,S3Key=app-versions/$LABEL.zip"
+
+      - name: Deploy to srca-env
+        run: |
+          aws elasticbeanstalk update-environment \
+            --environment-name "$EB_ENVIRONMENT" --version-label "$LABEL"
+          aws elasticbeanstalk wait environment-updated --environment-names "$EB_ENVIRONMENT"
+
+      - name: Check the live site
+        run: |
+          read -r VERSION HEALTH < <(aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENVIRONMENT" \
+            --query 'Environments[0].[VersionLabel,Health]' --output text)
+          echo "Running $VERSION, health $HEALTH"
+          if [ "$VERSION" != "$LABEL" ]; then
+            echo "::error::Beanstalk is running $VERSION, not $LABEL (deploy failed or was rolled back). See Beanstalk > Events."
+            exit 1
+          fi
+          for i in $(seq 1 12); do
+            if curl -fsS "$SITE_URL/health"; then echo; echo "Live site is up."; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$SITE_URL/health did not answer after 2 minutes."
+          exit 1
