@@ -110,6 +110,28 @@ test('field entries sync into the database once, even when the phone retries', a
   assert.equal((await phone.postJpeg(`/api/field/entries/${deviceId('nobody')}/photo`, JPEG)).status, 404);
 });
 
+test('each entry type gets what it needs, and a rejected entry says what to fix in plain words', async () => {
+  const phone = await fieldSession();
+  const base = { version: 1, entryDate: today, createdOnDevice: new Date().toISOString(), note: '' };
+  const send = (tag, body) => phone.postJson('/api/field/entries', { ...base, deviceEntryId: deviceId(tag), ...body });
+
+  const bizOnProject = await send('bizproj', { projectId: 1, entryType: 'Business metrics', metrics: [{ metricTypeId: 3, value: 4 }] });
+  assert.equal(bizOnProject.status, 422, 'business metrics belong to a business');
+  assert.deepEqual(bizOnProject.json.errors, ['businessOnly']);
+  assert.match(bizOnProject.json.message, /must be for a business/);
+
+  const noNumbers = await send('nonum', { businessId: 1, entryType: 'Business metrics', metrics: [] });
+  assert.equal(noNumbers.status, 422);
+  assert.match(noNumbers.json.message, /at least one number/);
+  assert.equal((await send('ppl0', { projectId: 1, entryType: 'People served', metrics: [] })).status, 422, 'people served needs a number');
+  assert.equal((await send('ppl1', { projectId: 1, entryType: 'People served', metrics: [{ metricTypeId: 2, value: 12 }] })).status, 201);
+  assert.equal((await send('pplbiz', { businessId: 1, entryType: 'People served', metrics: [{ metricTypeId: 1, value: 3 }] })).status, 201, 'people served can be at a business');
+
+  assert.equal((await send('story0', { projectId: 1, entryType: 'Story', note: 'Too short' })).status, 422, 'a story needs words');
+  assert.equal((await send('story1', { businessId: 2, entryType: 'Story', note: 'Mary opened her stall and now employs two cousins.' })).status, 201, 'stories need no photo');
+  assert.equal((await send('visit', { projectId: 1, entryType: 'Visit' })).status, 201, 'a visit can be just a check-in');
+});
+
 test('Editors approve entries (audited); approved results reach the public site; phone edits after review become a conflict', async () => {
   const phone = await fieldSession();
   const id = deviceId('review');

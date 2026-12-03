@@ -1,17 +1,30 @@
 /**
- * field.js — the field app's screens (login, home, new entry, waiting to send).
+ * field.js — the field app's screens (login, home, choose, new entry, saved, not sent yet).
  *
  * How it works, simply:
  *  1. Everything a worker records is saved on the phone first (Outbox, IndexedDB).
  *  2. When there's signal, the outbox sends entries to the server one by one.
  *  3. Each entry has an ID made on the phone, so sending twice never makes duplicates.
  *  4. Photos are shrunk on the phone (about 150 KB) before they're saved or sent.
+ *
+ * The four Home tiles (and "+ New", via a chooser) open the SAME 3-step form with the
+ * entry type already chosen. A coloured banner shows that type on every step, and the
+ * form adapts to it (which targets can be picked, which numbers show, what's required).
  */
 (function () {
   'use strict';
   var boot = JSON.parse(document.getElementById('boot').textContent);
   var USER_KEY = 'srca-field-user';
   var $ = function (id) { return document.getElementById(id); };
+
+  // What each kind of entry looks like and needs. The server checks the same rules (routes/field.js).
+  var TYPES = {
+    Visit: { icon: '🏠', tone: 't-blue', step2: 'What happened on the visit?' },
+    'People served': { icon: '👥', tone: 't-green', step2: 'How many people?', needsNumber: true },
+    'Business metrics': { icon: '📈', tone: 't-yellow', step2: 'The business’s numbers', needsNumber: true, businessOnly: true },
+    Story: { icon: '💬', tone: 't-black', step2: 'Tell the story', needsStory: true },
+  };
+  function typeInfo(t) { return TYPES[t] || { icon: '📝', tone: 't-blue', step2: 'What happened?' }; }
 
   // ---------- small helpers ----------
   function store(key, val) {
@@ -30,6 +43,10 @@
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  function niceDate(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    return isNaN(d) ? iso : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
   function ago(ts) {
     if (!ts) return 'never';
     var s = Math.round((Date.now() - ts) / 1000);
@@ -39,10 +56,20 @@
     return new Date(ts).toLocaleDateString();
   }
   function kb(bytes) { return Math.round(bytes / 1024) + ' KB'; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  /** "project:1" / "business:2" -> the project or business it names (with its pillar). */
+  function findTarget(value) {
+    var parts = String(value || '').split(':');
+    var list = parts[0] === 'project' ? boot.projects : parts[0] === 'business' ? boot.businesses : [];
+    return list.filter(function (t) { return t.id === Number(parts[1]); })[0] || null;
+  }
   function targetName(e) {
-    var list = e.projectId ? boot.projects : boot.businesses, id = e.projectId || e.businessId;
-    var x = list.filter(function (t) { return t.id === id; })[0];
+    var x = findTarget(e.projectId ? 'project:' + e.projectId : 'business:' + e.businessId);
     return x ? x.name : (e.targetName || '');
+  }
+  function pillarName(slug) {
+    var p = (boot.pillars || []).filter(function (x) { return x.slug === slug; })[0];
+    return p ? p.name : '';
   }
   var toastTimer;
   function toast(msg) {
@@ -51,33 +78,70 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
   }
+  function user() { return store(USER_KEY); }
+  function myEmail() { var u = user(); return u ? u.email : null; }
 
   // ---------- screens ----------
-  var current = null;
+  // Android's back button: every screen except Home/sign-in adds one history step, so
+  // back goes to the previous form step (or Home) instead of closing the app and the entry.
+  var current = null, ignorePop = false;
+  var VIEWS = ['login', 'home', 'choose', 'new', 'saved', 'queue'];
   function show(name) {
     current = name;
-    ['login', 'home', 'new', 'queue'].forEach(function (v) { $('view-' + v).hidden = v !== name; });
+    VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
     $('tabbar').hidden = name === 'login';
     $('field-sign-out').hidden = name === 'login';
+    var tab = name === 'choose' || name === 'saved' ? 'new' : name;
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) {
-      if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    var inApp = history.state && history.state.fieldApp;
+    if (name === 'home' || name === 'login') {
+      if (inApp) { ignorePop = true; history.back(); }
+    } else if (!inApp) {
+      history.pushState({ fieldApp: true }, '');
+    }
     window.scrollTo(0, 0);
+    updateTabCount();
     if (name === 'home') renderHome();
     if (name === 'queue') renderQueue();
+    if (name === 'saved') renderSaved();
+  }
+  window.addEventListener('popstate', function () {
+    if (ignorePop) { ignorePop = false; return; }
+    if (current === 'choose' && chooseMode === 'change') { show('new'); history.pushState({ fieldApp: true }, ''); return; }
+    if (current === 'new' && step > 1) { goStep(step - 1); history.pushState({ fieldApp: true }, ''); return; }
+    if (current === 'new' && !confirmLeave()) { history.pushState({ fieldApp: true }, ''); return; }
+    if (current !== 'home' && current !== 'login') show('home');
+  });
+
+  // Leaving a half-filled entry asks first, so a stray tap doesn't throw away work.
+  var dirty = false;
+  function inForm() { return current === 'new' || (current === 'choose' && chooseMode === 'change'); }
+  function confirmLeave() {
+    if (!inForm() || !dirty) return true;
+    if (!window.confirm('Discard this entry? It hasn’t been saved.')) return false;
+    dirty = false;
+    return true;
   }
   document.querySelectorAll('#tabbar [data-go]').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.go === 'new') return startEntry();
+      if (!confirmLeave()) return;
+      if (b.dataset.go === 'new') return openChooser('new');
       show(b.dataset.go);
     });
   });
+  $('needs-fix').addEventListener('click', function () { show('queue'); });
 
-  // ---------- signal badge ----------
+  // ---------- connection badge ----------
+  // "Online" only once the office server has actually answered. A phone can have a
+  // network (weak 2G, Wi-Fi without internet) and still be unable to send anything.
   function updateNet() {
-    var on = navigator.onLine;
-    $('net').textContent = on ? 'Online' : 'Offline';
-    $('net').classList.toggle('online', on);
+    var net = $('net'), on = navigator.onLine;
+    var weak = on && Outbox.lastUnreachable > Outbox.lastReached;
+    net.textContent = !on ? 'Offline' : weak ? 'Weak signal' : 'Online';
+    net.classList.toggle('online', on && !weak);
+    net.title = !on ? 'No signal. Entries are saved on this phone.' : weak ? 'The office can’t be reached right now. Entries are saved on this phone.' : 'Connected to the office.';
     if (current === 'login') $('login-offline').hidden = on;
   }
   window.addEventListener('online', function () { updateNet(); syncNow(); });
@@ -106,8 +170,9 @@
         if (!r.ok) throw new Error(data.error || 'Couldn’t sign in. Please try again.');
         store(USER_KEY, { name: data.name, email: data.email });
         Outbox.authRequired = false;
+        Outbox.lastReached = Date.now();
         $('login-password').value = ''; $('login-code').value = '';
-        show('home'); syncNow();
+        return Outbox.setOwner(data.email).then(function () { show('home'); syncNow(); });
       });
     }).catch(function (e) {
       showErr(navigator.onLine ? e.message : 'No signal. Sign in once with signal, then the app works offline.');
@@ -116,100 +181,171 @@
   /** Saved session expired or account switched off: keep entries, ask to sign in again. */
   function signInAgain() {
     store(USER_KEY, null);
+    Outbox.setOwner(null);
     show('login');
     $('login-error').textContent = 'Please sign in again to send your entries. They’re safe on this phone.';
     $('login-error').hidden = false;
   }
-  function user() { return store(USER_KEY); }
 
-  // ---------- Screen 14: home ----------
-  function renderHome() {
-    var u = user();
-    $('user-name').textContent = u ? u.name.split(' ')[0] : 'there';
-    Outbox.all().then(function (list) {
-      var waiting = list.filter(function (e) { return e.status !== 'sent'; }).length;
-      var todayCount = list.filter(function (e) { return e.entryDate === today(); }).length;
-      $('pending-count').textContent = waiting;
-      $('tab-count').textContent = waiting;
-      $('home-summary').textContent = todayCount ? todayCount + ' recorded today. Nice work.' : 'Nothing recorded today yet.';
-      var ul = $('recent-list'); ul.textContent = '';
-      if (!list.length) ul.appendChild(el('li', 'empty', 'Your entries will show here.'));
-      list.slice(0, 3).forEach(function (e) { ul.appendChild(itemRow(e, false)); });
-    });
-    Outbox.getMeta('lastSync').then(function (ts) { $('last-sync').textContent = 'Last sync: ' + ago(ts); });
-  }
-  document.querySelectorAll('[data-new]').forEach(function (b) {
-    b.addEventListener('click', function () { startEntry(b.dataset.new); });
-  });
-  $('sync-btn').addEventListener('click', function () { syncNow(true); });
   $('field-sign-out').addEventListener('click', function () {
     var button = this;
     if (!navigator.onLine) {
       toast('Connect to the internet to sign out.');
       return;
     }
-    button.disabled = true;
-    fetch('/api/field/logout', { method: 'POST', credentials: 'same-origin' })
-      .then(function (response) {
-        if (!response.ok) throw new Error('Sign-out failed');
-        store(USER_KEY, null);
-        Outbox.authRequired = true;
-        $('login-form').reset();
-        $('login-error').hidden = true;
-        show('login');
-        updateNet();
-        $('login-email').focus();
-        toast('Signed out');
-      }).catch(function () {
-        toast('Couldn’t sign out. Check your connection and try again.');
-      }).finally(function () {
-        button.disabled = false;
-      });
+    if (!confirmLeave()) return;
+    var me = myEmail();
+    Outbox.all().then(function (list) {
+      var unsent = list.filter(function (e) { return e.status !== 'sent' && e.ownerEmail === me; }).length;
+      // Unsent entries stay on the phone and send the next time this person signs in here.
+      if (unsent && !window.confirm(plural(unsent, 'entry hasn’t', 'entries haven’t') + ' been sent yet. ' +
+        'They’ll stay on this phone and send the next time you sign in here. Sign out anyway?')) return;
+      button.disabled = true;
+      return fetch('/api/field/logout', { method: 'POST', credentials: 'same-origin' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('Sign-out failed');
+          store(USER_KEY, null);
+          Outbox.authRequired = true;
+          return Outbox.setOwner(null);
+        }).then(function () {
+          $('login-form').reset();
+          $('login-error').hidden = true;
+          show('login');
+          updateNet();
+          $('login-email').focus();
+          toast('Signed out');
+        }).catch(function () {
+          toast('Couldn’t sign out. Check your connection and try again.');
+        }).finally(function () {
+          button.disabled = false;
+        });
+    });
   });
 
-  // One row in the Recent / Waiting lists.
-  var BADGES = { waiting: ['b-waiting', 'Waiting'], sending: ['b-sending', 'Sending…'], sent: ['b-sent', 'Sent ✓'], failed: ['b-failed', 'Will retry'] };
+  // ---------- Screen 14: home ----------
+  function counts(list) {
+    var me = myEmail();
+    var mine = list.filter(function (e) { return Outbox.mine(e, me); });
+    var notSent = mine.filter(function (e) { return e.status !== 'sent'; });
+    return {
+      mine: mine,
+      notSent: notSent,
+      needsFix: notSent.filter(function (e) { return e.status === 'rejected'; }),
+      sendable: notSent.filter(function (e) { return e.status !== 'rejected'; }),
+      allUnsent: list.filter(function (e) { return e.status !== 'sent'; }),
+    };
+  }
+  function renderHome() {
+    var u = user();
+    $('user-name').textContent = u ? u.name.split(' ')[0] : 'there';
+    Promise.all([Outbox.all(), Outbox.getMeta('lastSync')]).then(function (r) {
+      var list = r[0], last = r[1], c = counts(list);
+      var todayCount = c.mine.filter(function (e) { return e.entryDate === today(); }).length;
+      $('home-summary').textContent = todayCount ? todayCount + ' recorded today. Nice work.' : 'Nothing recorded today yet.';
+      $('tab-count').textContent = c.allUnsent.length;
+
+      $('sync-headline').textContent = c.notSent.length ? plural(c.notSent.length, 'entry', 'entries') + ' not sent yet'
+        : c.mine.length ? 'All sent to the office ✓' : 'Nothing recorded yet';
+      var when = last ? 'Last sent to the office ' + ago(last) + '.' : 'Nothing sent to the office yet.';
+      $('last-sync').textContent = (c.sendable.length && !navigator.onLine ? 'Saved on this phone. They’ll send by themselves when there’s signal. ' : '') + when;
+      $('needs-fix').hidden = !c.needsFix.length;
+      $('needs-fix').textContent = c.needsFix.length ? plural(c.needsFix.length, 'entry needs', 'entries need') + ' fixing. Open' : '';
+      $('sync-btn').hidden = !c.sendable.length;
+
+      var ul = $('recent-list'); ul.textContent = '';
+      if (!list.length) ul.appendChild(el('li', 'empty', 'Your entries will show here.'));
+      list.slice(0, 3).forEach(function (e) { ul.appendChild(itemRow(e, false)); });
+    });
+  }
+  document.querySelectorAll('[data-new]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (current === 'choose' && chooseMode === 'change') {
+        var was = step;
+        setType(b.dataset.new); dirty = true; show('new'); goStep(1);
+        if (was > 1 && !$('f-project').value) toast('Check the project or business for ' + b.dataset.new + '.');
+        return;
+      }
+      startEntry(b.dataset.new);
+    });
+  });
+  $('sync-btn').addEventListener('click', function () { syncNow(true); });
+
+  // ---------- "+ New": choose the type first (no silent default) ----------
+  var chooseMode = 'new';
+  function openChooser(mode) {
+    chooseMode = mode;
+    $('choose-cancel').textContent = mode === 'change' ? 'Keep ' + entryType : 'Cancel';
+    show('choose');
+  }
+  $('choose-cancel').addEventListener('click', function () {
+    if (chooseMode === 'change') show('new'); else show('home');
+  });
+
+  // One row in the Recent / Not sent lists.
+  var BADGES = {
+    waiting: ['b-waiting', 'Not sent yet'], sending: ['b-sending', 'Sending…'], sent: ['b-sent', 'Sent ✓'],
+    failed: ['b-waiting', 'Will retry'], rejected: ['b-failed', 'Needs fixing'],
+  };
   function itemRow(e, withActions) {
     var li = el('li', 'item');
     var top = el('div', 'item-title');
+    var mine = Outbox.mine(e, myEmail());
     top.appendChild(el('span', null, e.entryType + ' · ' + targetName(e)));
     var photoPending = e.serverStatus === 'saved' && e.photo && !e.photoSent;
-    var b = BADGES[e.status] || BADGES.waiting;
+    var b = !mine && e.status !== 'sent' ? ['b-waiting', 'Another person’s'] : (BADGES[e.status] || BADGES.waiting);
     top.appendChild(el('span', 'badge ' + b[0], b[1]));
     li.appendChild(top);
-    var meta = e.entryDate + (e.metrics && e.metrics.length ? ' · ' + e.metrics.length + ' number' + (e.metrics.length > 1 ? 's' : '') : '') + (e.photo ? ' · photo ' + kb(e.photo.size) : '');
+    var meta = e.entryDate + (e.metrics && e.metrics.length ? ' · ' + plural(e.metrics.length, 'number', 'numbers') : '') + (e.photo ? ' · photo ' + kb(e.photo.size) : '');
     li.appendChild(el('div', 'item-meta', meta));
+    if (!mine && e.status !== 'sent') {
+      li.appendChild(el('div', 'item-meta', 'Recorded by ' + (e.recordedBy || 'someone else') + '. It sends when they sign in on this phone.'));
+    }
     if (photoPending) {
       li.appendChild(el('div', 'item-meta', e.status === 'sending' ? 'Entry received. Sending photo…' : 'Entry received. Photo still waiting.'));
     }
-    if (withActions && e.status === 'failed' && e.error) li.appendChild(el('div', 'item-meta', 'Reason: ' + e.error));
+    if (withActions && mine && (e.status === 'failed' || e.status === 'rejected') && e.error) {
+      li.appendChild(el('div', 'item-meta' + (e.status === 'rejected' ? ' item-problem' : ''), e.error));
+    }
     if (e.conflict) li.appendChild(el('p', 'conflict', 'This entry was changed in the office too. Staff will pick which version to keep.'));
-    if (withActions && e.status !== 'sent' && e.status !== 'sending') {
-      var edit = el('button', 'btn btn-outline btn-small', 'Edit');
+    if (withActions && mine && e.status !== 'sent' && e.status !== 'sending') {
+      var edit = el('button', 'btn btn-outline btn-small', e.status === 'rejected' ? 'Fix' : 'Edit');
       edit.type = 'button';
-      edit.setAttribute('aria-label', 'Edit ' + e.entryType + ' entry from ' + e.entryDate);
+      edit.setAttribute('aria-label', (e.status === 'rejected' ? 'Fix ' : 'Edit ') + e.entryType + ' entry from ' + e.entryDate);
       edit.addEventListener('click', function () { startEntry(null, e); });
       li.appendChild(edit);
     }
     return li;
   }
 
-  // ---------- Screen 16: waiting to send ----------
+  // ---------- Screen 16: not sent yet ----------
   function renderQueue() {
-    Outbox.all().then(function (list) {
-      var todo = list.filter(function (e) { return e.status !== 'sent'; });
+    Promise.all([Outbox.all(), Outbox.getMeta('lastSync')]).then(function (r) {
+      var c = counts(r[0]);
+      var rank = function (e) { return !Outbox.mine(e, myEmail()) ? 2 : e.status === 'rejected' ? 0 : 1; };
+      var todo = c.allUnsent.slice().sort(function (a, b) { return rank(a) - rank(b); });
       var ul = $('queue-list'); ul.textContent = '';
-      if (!todo.length) ul.appendChild(el('li', 'empty', 'All caught up. Everything has been sent.'));
+      if (!todo.length) ul.appendChild(el('li', 'empty', 'All caught up. The office has everything.'));
       todo.forEach(function (e) { ul.appendChild(itemRow(e, true)); });
       $('tab-count').textContent = todo.length;
-      $('retry-btn').hidden = !todo.length;
+      $('retry-btn').hidden = !c.sendable.length;
+      $('queue-sync').textContent = (r[1] ? 'Last sent to the office ' + ago(r[1]) + '.' : 'Nothing sent to the office yet.') +
+        (c.sendable.length && !navigator.onLine ? ' These will send by themselves when there’s signal.' : '');
     });
-    Outbox.getMeta('lastSync').then(function (ts) { $('queue-sync').textContent = 'Last successful sync: ' + ago(ts); });
   }
   $('retry-btn').addEventListener('click', function () { syncNow(true); });
 
   // ---------- syncing ----------
-  function refresh() { if (current === 'home') renderHome(); if (current === 'queue') renderQueue(); }
+  /** "Not sent (n)" in the bottom bar: everything on this phone the office doesn't have yet. */
+  function updateTabCount() {
+    Outbox.all().then(function (list) { $('tab-count').textContent = counts(list).allUnsent.length; }).catch(function () {});
+  }
+  function refresh() {
+    updateNet();
+    updateTabCount();
+    if (current === 'home') renderHome();
+    if (current === 'queue') renderQueue();
+    if (current === 'saved') renderSaved();
+  }
   function syncNow(manual) {
     if (!user() || $('field-sign-out').disabled) return Promise.resolve();
     if (!navigator.onLine) { if (manual) toast('No signal. Entries are safe on this phone.'); refresh(); return Promise.resolve(); }
@@ -217,8 +353,11 @@
     return Outbox.sync().then(function () {
       if (Outbox.authRequired) { signInAgain(); return; }
       return Outbox.all().then(function (list) {
-        var left = list.filter(function (e) { return e.status !== 'sent'; }).length;
-        if (manual) toast(left ? left + ' still waiting. Will retry.' : 'All sent ✓');
+        var c = counts(list);
+        if (manual) {
+          toast(c.sendable.length ? plural(c.sendable.length, 'entry', 'entries') + ' not sent yet. Will try again.'
+            : c.needsFix.length ? plural(c.needsFix.length, 'entry needs', 'entries need') + ' fixing before it can send.' : 'All sent ✓');
+        }
         refresh();
       });
     });
@@ -232,22 +371,59 @@
   }
 
   // ---------- Screen 15: new entry ----------
-  var step = 1, editing = null, photoBlob = null, coords = null;
+  var step = 1, editing = null, photoBlob = null, coords = null, entryType = 'Visit';
   var form = $('entry-form');
+  form.addEventListener('input', function () { dirty = true; });
+  form.addEventListener('change', function () { dirty = true; });
 
-  // Project or business picker: one dropdown, two groups. The value says which
-  // FIELDENTRY column it fills ("project:1" -> ProjectID 1, "business:2" -> BusinessID 2).
-  (function fillPicker() {
-    var sel = $('f-project');
-    sel.appendChild(Object.assign(el('option', null, 'Choose…'), { value: '' }));
-    [['Projects', 'project', boot.projects], ['Businesses', 'business', boot.businesses]].forEach(function (g) {
+  boot.consentMethods.forEach(function (m) { var o = el('option', null, m); o.value = m; $('c-method').appendChild(o); });
+
+  // Project or business picker: one dropdown. The value says which FIELDENTRY column
+  // it fills ("project:1" -> ProjectID 1, "business:2" -> BusinessID 2).
+  // Business metrics list businesses only; everything else lists projects, then businesses.
+  function fillTargets(type, wanted) {
+    var sel = $('f-project'), info = typeInfo(type);
+    sel.textContent = '';
+    sel.appendChild(Object.assign(el('option', null, info.businessOnly ? 'Choose the business…' : 'Choose…'), { value: '' }));
+    var groups = info.businessOnly ? [['Businesses', 'business', boot.businesses]]
+      : [['Projects', 'project', boot.projects], ['Businesses', 'business', boot.businesses]];
+    groups.forEach(function (g) {
       var og = document.createElement('optgroup'); og.label = g[0];
       g[2].forEach(function (x) { var o = el('option', null, x.name); o.value = g[1] + ':' + x.id; og.appendChild(o); });
       sel.appendChild(og);
     });
-    boot.entryTypes.forEach(function (t) { var o = el('option', null, t); o.value = t; $('f-type').appendChild(o); });
-    boot.consentMethods.forEach(function (m) { var o = el('option', null, m); o.value = m; $('c-method').appendChild(o); });
-  })();
+    $('f-project-label').textContent = info.businessOnly ? 'Which business?' : 'Which project or business?';
+    sel.value = wanted || '';
+    if (sel.value !== (wanted || '')) sel.value = ''; // not allowed for this type (or no longer active)
+    showTargetInfo(wanted && !sel.value && info.businessOnly ? 'Business metrics are for a business. Choose one.' : '');
+  }
+  /** Under the picker: which pillar this counts toward, and where it is. */
+  function showTargetInfo(note) {
+    var t = findTarget($('f-project').value);
+    var text = note || (t ? 'Pillar: ' + (pillarName(t.pillar) || '—') + (t.place ? ' · ' + t.place : '') : '');
+    $('f-project-info').textContent = text;
+    $('f-project-info').hidden = !text;
+  }
+  $('f-project').addEventListener('change', function () { showTargetInfo(); });
+
+  /** Show the chosen type everywhere it matters; keeps what's already been typed.
+   *  wanted = the project/business to pick (if this type allows it). */
+  function setType(type, values, wanted) {
+    entryType = type;
+    var info = typeInfo(type);
+    $('type-banner').className = 'type-banner ' + info.tone;
+    $('type-icon').textContent = info.icon;
+    $('type-name').textContent = type;
+    $('step2-title').textContent = info.step2;
+    $('metric-rule').hidden = !info.needsNumber;
+    if (!values) {
+      values = {};
+      form.querySelectorAll('[data-metric]').forEach(function (i) { if (i.value !== '') values[i.dataset.metric] = i.value; });
+    }
+    fillTargets(type, wanted === undefined ? $('f-project').value : wanted);
+    buildMetrics(type, values);
+  }
+  $('type-change').addEventListener('click', function () { openChooser('change'); });
 
   // Number boxes come from the METRICTYPE list, each labelled with its Unit.
   // Metrics suggested for the entry type show first; the rest sit under "Add another number".
@@ -267,6 +443,7 @@
     var main = $('metric-boxes'), more = $('metric-more');
     main.textContent = ''; more.textContent = '';
     var extra = 0;
+    $('more-metrics').open = false;
     boot.metricTypes.forEach(function (mt) {
       var box = metricBox(mt);
       var v = values && values[mt.id];
@@ -306,12 +483,12 @@
     if (n > 1) {
       var rm = el('button', 'btn btn-outline btn-small', 'Remove person ' + n);
       rm.type = 'button';
-      rm.addEventListener('click', function () { box.remove(); });
+      rm.addEventListener('click', function () { box.remove(); renderSummary(); });
       box.appendChild(rm);
     }
     $('people').appendChild(box);
   }
-  $('add-person').addEventListener('click', function () { addPerson(); $('people').lastChild.querySelector('input').focus(); });
+  $('add-person').addEventListener('click', function () { addPerson(); $('people').lastChild.querySelector('input').focus(); renderSummary(); });
   function readPeople() {
     return Array.prototype.map.call($('people').querySelectorAll('.person'), function (box) {
       var p = {};
@@ -324,9 +501,6 @@
   function startEntry(type, existing) {
     form.reset();
     editing = existing || null; photoBlob = null; coords = null;
-    var target = existing ? (existing.projectId ? 'project:' + existing.projectId : 'business:' + existing.businessId) : (store('srca-last-target') || '');
-    $('f-project').value = target;
-    $('f-type').value = existing ? existing.entryType : (type || 'Visit');
     $('f-date').value = existing ? existing.entryDate : today();
     $('f-date').max = today();
     $('loc-text').textContent = 'Not captured yet';
@@ -340,18 +514,20 @@
       $('c-method').value = (existing.consents && existing.consents[0] && existing.consents[0].consentMethod) || boot.consentMethods[0];
       $('c-recorded').checked = !!(existing.consents && existing.consents.length);
     }
-    buildMetrics($('f-type').value, values);
+    var wanted = existing ? (existing.projectId ? 'project:' + existing.projectId : 'business:' + existing.businessId) : store('srca-last-target');
+    setType(existing ? existing.entryType : (type || 'Visit'), values, wanted || '');
     $('people').textContent = ''; personCount = 0;
     ((existing && existing.consents && existing.consents.length) ? existing.consents : [null]).forEach(addPerson);
     showPhoto();
     goStep(1);
+    dirty = false;
     show('new');
+    // Fixing an entry the office couldn't accept: say what to change, right at the top.
+    if (existing && existing.status === 'rejected' && existing.error) {
+      $('form-error').textContent = 'Needs fixing: ' + existing.error;
+      $('form-error').hidden = false;
+    }
   }
-  $('f-type').addEventListener('change', function () {
-    var values = {};
-    form.querySelectorAll('[data-metric]').forEach(function (i) { if (i.value !== '') values[i.dataset.metric] = i.value; });
-    buildMetrics(this.value, values);
-  });
 
   function goStep(n) {
     step = n;
@@ -359,10 +535,11 @@
     form.querySelectorAll('[data-dot]').forEach(function (d) { d.classList.toggle('on', Number(d.dataset.dot) <= n); });
     $('step-label').textContent = 'Step ' + n + ' of 3';
     $('back-btn').textContent = n === 1 ? 'Cancel' : 'Back';
-    $('next-btn').textContent = n === 3 ? (editing ? 'Save changes' : 'Save entry') : 'Next';
+    $('next-btn').textContent = n === 3 ? (editing ? 'Save changes on phone' : 'Save on phone') : 'Next';
     $('form-error').hidden = true;
-    if (n === 2) $('note-label').textContent = $('f-type').value === 'Story' ? 'The story (required)' : 'Short note (optional)';
-    if (n === 3) updateConsent();
+    if (n === 2) $('note-label').textContent = typeInfo(entryType).needsStory ? 'The story (required)' : 'Short note (optional)';
+    if (n === 3) { updateConsent(); renderSummary(); }
+    window.scrollTo(0, 0);
   }
 
   function fail(msg, focusEl) {
@@ -370,16 +547,23 @@
     if (focusEl) (typeof focusEl === 'string' ? $(focusEl) : focusEl).focus();
     return false;
   }
+  function metricInputs() { return Array.prototype.slice.call(form.querySelectorAll('[data-metric]')); }
   function validStep(n) {
+    var info = typeInfo(entryType);
     if (n === 1) {
-      if (!$('f-project').value) return fail('Choose a project or business.', 'f-project');
+      if (!$('f-project').value) return fail(info.businessOnly ? 'Choose the business.' : 'Choose a project or business.', 'f-project');
+      if (info.businessOnly && $('f-project').value.indexOf('business:') !== 0) return fail('Business metrics are for a business. Choose one.', 'f-project');
       if (!$('f-date').value) return fail('Pick the date.', 'f-date');
       if ($('f-date').value > today()) return fail('The date can’t be in the future.', 'f-date');
     }
     if (n === 2) {
-      var bad = Array.prototype.filter.call(form.querySelectorAll('[data-metric]'), function (i) { return i.value !== '' && !(Number(i.value) >= 0); })[0];
+      var inputs = metricInputs();
+      var bad = inputs.filter(function (i) { return i.value !== '' && !(Number(i.value) >= 0); })[0];
       if (bad) return fail('Numbers must be 0 or more.', bad);
-      if ($('f-type').value === 'Story' && $('f-note').value.trim().length < 10) return fail('Write a few words about the story.', 'f-note');
+      if (info.needsNumber && !inputs.some(function (i) { return i.value !== ''; })) {
+        return fail('Fill in at least one number.', $('metric-boxes').querySelector('input') || inputs[0]);
+      }
+      if (info.needsStory && $('f-note').value.trim().length < 10) return fail('Write a few words about the story.', 'f-note');
     }
     if (n === 3 && photoBlob) {
       if (!$('f-caption').value.trim()) return fail('Describe the photo in a few words.', 'f-caption');
@@ -400,8 +584,33 @@
     $('photo-extra').hidden = !photoBlob;
   }
 
+  /** "Check before saving": everything that will be saved, in plain words. */
+  function renderSummary() {
+    var dl = $('summary'); dl.textContent = '';
+    var t = findTarget($('f-project').value);
+    var numbers = metricInputs().filter(function (i) { return i.value !== ''; }).map(function (i) {
+      var mt = boot.metricTypes.filter(function (m) { return String(m.id) === i.dataset.metric; })[0];
+      return mt ? mt.name + ': ' + i.value + ' ' + mt.unit : i.value;
+    });
+    var note = $('f-note').value.trim();
+    var place = t && t.pillar === 'jobs' && $('f-project').value.indexOf('business:') === 0 ? 'the business’s location' : 'the project’s location';
+    [
+      ['What', entryType],
+      ['For', t ? t.name + (pillarName(t.pillar) ? ' (' + pillarName(t.pillar) + ')' : '') : '—'],
+      ['Date', niceDate($('f-date').value)],
+      ['Location', coords ? 'GPS captured' : 'No GPS: uses ' + place],
+      ['Numbers', numbers.length ? numbers.join(', ') : 'None'],
+      [typeInfo(entryType).needsStory ? 'Story' : 'Note', note ? (note.length > 80 ? note.slice(0, 80) + '…' : note) : 'None'],
+      ['Photo', photoBlob ? 'Yes, ' + plural(readPeople().length, 'person', 'people') + ' named' : 'No photo'],
+    ].forEach(function (row) {
+      dl.appendChild(el('dt', null, row[0]));
+      dl.appendChild(el('dd', null, row[1]));
+    });
+  }
+
   $('back-btn').addEventListener('click', function () {
-    if (step === 1) show('home'); else goStep(step - 1);
+    if (step > 1) return goStep(step - 1);
+    if (confirmLeave()) show('home');
   });
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -416,7 +625,8 @@
     $('loc-text').textContent = 'Finding you…';
     navigator.geolocation.getCurrentPosition(function (pos) {
       coords = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
-      $('loc-text').textContent = coords.lat + ', ' + coords.lng + ' (±' + Math.round(pos.coords.accuracy) + ' m)';
+      dirty = true;
+      $('loc-text').textContent = 'Captured ✓ (within ' + Math.round(pos.coords.accuracy) + ' m)';
     }, function () { noGps('Couldn’t get GPS'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
   });
   function noGps(why) {
@@ -430,9 +640,9 @@
     if (!file) return;
     $('photo-size').textContent = 'Shrinking photo…';
     shrink(file).then(function (blob) {
-      photoBlob = blob; showPhoto();
+      photoBlob = blob; dirty = true; showPhoto();
       $('photo-size').textContent = 'Photo ready: ' + kb(file.size) + ' → ' + kb(blob.size);
-      updateConsent();
+      updateConsent(); renderSummary();
     }).catch(function () { $('photo-size').textContent = 'That photo couldn’t be read. Try another.'; });
   });
   function showPhoto() {
@@ -465,12 +675,13 @@
     });
   }
 
+  var savedId = null, savedEdit = false;
   function saveEntry() {
     var u = user() || {};
     var target = $('f-project').value.split(':');
     // ENTRYMETRIC rows: one per number filled in.
     var metrics = [];
-    form.querySelectorAll('[data-metric]').forEach(function (i) {
+    metricInputs().forEach(function (i) {
       if (i.value !== '') metrics.push({ metricTypeId: Number(i.dataset.metric), value: Number(i.value) });
     });
     var method = $('c-method').value;
@@ -487,10 +698,11 @@
       serverStatus: null,
       createdOnDevice: base.createdOnDevice || new Date(base.createdAt).toISOString(),
       entryDate: $('f-date').value, recordedBy: u.name || 'Field staff',
+      ownerEmail: base.ownerEmail || u.email || null, // only this person's sign-in sends it
       projectId: target[0] === 'project' ? Number(target[1]) : null,
       businessId: target[0] === 'business' ? Number(target[1]) : null,
       targetName: $('f-project').selectedOptions[0].textContent,
-      entryType: $('f-type').value,
+      entryType: entryType,
       metrics: metrics, note: $('f-note').value.trim(),
       latitude: coords ? coords.lat : null, longitude: coords ? coords.lng : null,
       photo: photoBlob, photoCaption: photoBlob ? $('f-caption').value.trim() : '',
@@ -499,13 +711,35 @@
     });
     store('srca-last-target', $('f-project').value);
     Outbox.put(entry).then(function () {
-      toast(editing ? 'Changes saved on phone' : 'Saved on phone ✓');
-      editing = null;
+      savedId = entry.deviceEntryId; savedEdit = !!editing;
+      editing = null; dirty = false;
       askBackgroundSync();
-      show('home');
+      show('saved');
+      $('saved-title').focus();
       syncNow();
     }).catch(function () { fail('Couldn’t save on this phone. Is storage full?'); });
   }
+
+  // ---------- Saved: stays on screen and follows the entry until it reaches the office ----------
+  function renderSaved() {
+    if (!savedId) return;
+    Outbox.get(savedId).then(function (e) {
+      if (!e) return;
+      $('saved-title').textContent = savedEdit ? 'Changes saved on this phone' : 'Saved on this phone';
+      $('saved-what').textContent = e.entryType + ' · ' + targetName(e) + ' · ' + niceDate(e.entryDate);
+      var s = $('saved-status');
+      s.className = 'saved-status s-' + e.status;
+      s.textContent = e.status === 'sent' ? '✓ Sent. The office has it.'
+        : e.status === 'sending' ? 'Sending to the office…'
+        : e.status === 'rejected' ? 'Needs fixing before it can send: ' + e.error
+        : e.status === 'failed' ? 'Not sent yet. ' + e.error + ' It’s safe on this phone.'
+        : !navigator.onLine ? 'Not sent yet. It will send by itself when there’s signal.' : 'Sending soon…';
+      $('saved-again').textContent = 'Record another ' + (e.entryType === 'Business metrics' ? 'business metrics entry' : e.entryType.toLowerCase());
+      $('saved-again').dataset.type = e.entryType;
+    });
+  }
+  $('saved-again').addEventListener('click', function () { startEntry(this.dataset.type); });
+  $('saved-home').addEventListener('click', function () { show('home'); });
 
   // ---------- start up ----------
   if ('serviceWorker' in navigator) {
@@ -516,8 +750,11 @@
   }
   updateNet();
   function openSavedView() {
-    show(user() ? 'home' : 'login');
-    updateNet();
+    var u = user();
+    (u ? Outbox.setOwner(u.email) : Promise.resolve()).then(function () {
+      show(u ? 'home' : 'login');
+      updateNet();
+    });
   }
 
   if (navigator.onLine) {
@@ -528,6 +765,7 @@
     fetch('/api/field/me', {
       credentials: 'same-origin', cache: 'no-store', signal: sessionCheck.signal,
     }).then(function (response) {
+      Outbox.lastReached = Date.now();
       if (response.status === 401 || response.status === 403) {
         if (user()) signInAgain(); else openSavedView();
         return;
@@ -536,10 +774,15 @@
       return response.json().then(function (staff) {
         store(USER_KEY, { name: staff.name, email: staff.email });
         Outbox.authRequired = false;
+        return Outbox.setOwner(staff.email);
+      }).then(function () {
         show('home');
         syncNow();
       });
-    }).catch(openSavedView).finally(function () { clearTimeout(sessionTimeout); });
+    }).catch(function () {
+      Outbox.lastUnreachable = Date.now();
+      openSavedView();
+    }).finally(function () { clearTimeout(sessionTimeout); });
   } else {
     openSavedView();
   }

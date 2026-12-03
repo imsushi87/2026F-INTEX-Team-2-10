@@ -1,5 +1,5 @@
 <%# field/app.ejs: the whole field app in one small page (the "app shell").
-    Four screens live here as sections; field.js shows one at a time.
+    Its screens live here as sections; field.js shows one at a time.
     Everything the app needs offline (projects list, entry types) is embedded
     below as JSON, and the service worker keeps a copy of this page on the phone.
     Rise + Care brand: same header, colours, fonts and light/dark themes as the
@@ -64,33 +64,46 @@
         <p id="home-summary">Loading…</p>
       </div>
       <h2 class="label">Record something</h2>
-      <div class="tiles">
-        <button class="tile t-blue" data-new="Visit"><span class="tile-icon" aria-hidden="true">🏠</span>Visit</button>
-        <button class="tile t-green" data-new="People served"><span class="tile-icon" aria-hidden="true">👥</span>People served</button>
-        <button class="tile t-yellow" data-new="Business metrics"><span class="tile-icon" aria-hidden="true">📈</span>Business metrics</button>
-        <button class="tile t-black" data-new="Story"><span class="tile-icon" aria-hidden="true">📷</span>Story + photo</button>
-      </div>
-      <div class="sync-row">
-        <div><strong id="pending-count">0</strong> waiting to send<br><span class="muted" id="last-sync">Never synced</span></div>
-        <button class="btn btn-outline" id="sync-btn" type="button">Sync now</button>
+      <%- include('tiles') %>
+      <%# Sync status: plain words for what is on this phone and what the office has. %>
+      <div class="sync-row" id="sync-row">
+        <div>
+          <strong id="sync-headline">Checking…</strong><br>
+          <span class="muted" id="last-sync">Nothing sent yet</span>
+          <button class="link-btn" id="needs-fix" type="button" data-go="queue" hidden></button>
+        </div>
+        <button class="btn btn-outline" id="sync-btn" type="button">Send now</button>
       </div>
       <h2 class="label">Recent</h2>
       <ul class="list" id="recent-list"></ul>
     </section>
 
-    <%# ---------- Screen 15: New entry (3 short steps) ---------- %>
+    <%# ---------- "+ New": choose the kind of entry first (same four tiles as Home) ---------- %>
+    <section id="view-choose" class="view" aria-labelledby="choose-title" hidden>
+      <h1 id="choose-title">What are you recording?</h1>
+      <%- include('tiles') %>
+      <button class="btn btn-outline btn-block" id="choose-cancel" type="button">Cancel</button>
+    </section>
+
+    <%# ---------- Screen 15: New entry (3 short steps, the same form for every type) ---------- %>
     <section id="view-new" class="view" aria-labelledby="new-title" hidden>
       <form id="entry-form" novalidate>
+        <%# The kind of entry, in its tile's colour, on every step, so staff always know what they're recording. %>
+        <div class="type-banner" id="type-banner">
+          <span class="type-icon" id="type-icon" aria-hidden="true"></span>
+          <span class="type-text"><span class="type-kicker">Recording</span> <strong id="type-name"></strong></span>
+          <button class="btn btn-small type-change" id="type-change" type="button" aria-label="Change what you're recording">Change</button>
+        </div>
         <div class="steps" aria-hidden="true"><span class="step-dot" data-dot="1"></span><span class="step-dot" data-dot="2"></span><span class="step-dot" data-dot="3"></span></div>
         <p class="muted" id="step-label">Step 1 of 3</p>
 
         <fieldset class="step" data-step="1">
-          <legend><h1 id="new-title">What and where?</h1></legend>
-          <%# One picker that fills FIELDENTRY.ProjectID or FIELDENTRY.BusinessID (exactly one). %>
-          <label for="f-project">Project or business</label>
-          <select id="f-project" required></select>
-          <label for="f-type">Entry type</label>
-          <select id="f-type" required></select>
+          <legend><h1 id="new-title">Where and when?</h1></legend>
+          <%# One picker that fills FIELDENTRY.ProjectID or FIELDENTRY.BusinessID (exactly one).
+              Business metrics only list businesses. %>
+          <label for="f-project" id="f-project-label">Project or business</label>
+          <select id="f-project" required aria-describedby="f-project-info"></select>
+          <p class="hint target-info" id="f-project-info" aria-live="polite"></p>
           <label for="f-date">Date</label>
           <input id="f-date" type="date" required>
           <label>Location</label>
@@ -103,7 +116,8 @@
         </fieldset>
 
         <fieldset class="step" data-step="2" hidden>
-          <legend><h1>What happened?</h1></legend>
+          <legend><h1 id="step2-title">What happened?</h1></legend>
+          <p class="hint" id="metric-rule" hidden>Fill in at least one number.</p>
           <%# Number boxes are built from the METRICTYPE list (each becomes one ENTRYMETRIC row), with its Unit. %>
           <div id="metric-boxes"></div>
           <details class="more-metrics" id="more-metrics" hidden>
@@ -115,7 +129,7 @@
         </fieldset>
 
         <fieldset class="step" data-step="3" hidden>
-          <legend><h1>Photo and consent</h1></legend>
+          <legend><h1>Photo <span class="muted">(optional)</span> and check</h1></legend>
           <label class="photo-pick" for="f-photo">
             <img id="photo-preview" alt="Selected photo preview" hidden>
             <span id="photo-label">＋ Add a photo (optional)</span>
@@ -136,6 +150,11 @@
             <select id="c-method"></select>
             <label class="check"><input type="checkbox" id="c-recorded"> Everyone listed agreed to be photographed and shared by SR&amp;C</label>
           </div>
+          <%# Last look before saving: catches the wrong project, type or date. %>
+          <section class="summary" aria-labelledby="summary-title">
+            <h2 class="label" id="summary-title">Check before saving</h2>
+            <dl id="summary"></dl>
+          </section>
         </fieldset>
 
         <p class="error" id="form-error" role="alert" hidden></p>
@@ -146,11 +165,23 @@
       </form>
     </section>
 
+    <%# ---------- Saved: stays until the person moves on, and shows whether it has reached the office ---------- %>
+    <section id="view-saved" class="view" aria-labelledby="saved-title" hidden>
+      <div class="card saved">
+        <p class="saved-tick" aria-hidden="true">✓</p>
+        <h1 id="saved-title" tabindex="-1">Saved on this phone</h1>
+        <p id="saved-what"></p>
+        <p class="saved-status" id="saved-status" role="status" aria-live="polite"></p>
+        <button class="btn btn-primary btn-block" id="saved-again" type="button">Record another</button>
+        <button class="btn btn-outline btn-block" id="saved-home" type="button">Home</button>
+      </div>
+    </section>
+
     <%# ---------- Screen 16: Waiting to send (offline queue) ---------- %>
     <section id="view-queue" class="view" aria-labelledby="queue-title" hidden>
-      <h1 id="queue-title">Waiting to send</h1>
-      <p class="muted" id="queue-sync">Last successful sync: never</p>
-      <button class="btn btn-primary btn-block" id="retry-btn" type="button">Retry sync</button>
+      <h1 id="queue-title">Not sent yet</h1>
+      <p class="muted" id="queue-sync">Nothing sent yet</p>
+      <button class="btn btn-primary btn-block" id="retry-btn" type="button">Send now</button>
       <ul class="list" id="queue-list"></ul>
     </section>
   </main>
@@ -158,7 +189,7 @@
   <nav class="tabbar" id="tabbar" aria-label="Field app" hidden>
     <button data-go="home" aria-current="page">Home</button>
     <button data-go="new" class="tab-new">＋ New</button>
-    <button data-go="queue">Waiting (<span id="tab-count">0</span>)</button>
+    <button data-go="queue">Not sent (<span id="tab-count">0</span>)</button>
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
