@@ -58,6 +58,7 @@
     current = name;
     ['login', 'home', 'new', 'queue'].forEach(function (v) { $('view-' + v).hidden = v !== name; });
     $('tabbar').hidden = name === 'login';
+    $('field-sign-out').hidden = name === 'login';
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) {
       if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });

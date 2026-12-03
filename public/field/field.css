@@ -142,6 +142,11 @@ textarea { min-height: 7rem; resize: vertical; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; pointer-events: none; transform: none; filter: none; }
 .btn-block { width: 100%; margin-top: 1rem; }
 .btn-small, .btn-sm { min-height: 44px; padding: .4rem .8rem; font-size: .92rem; }
+.bar-sign-out { flex: none; padding-inline: .5rem; white-space: nowrap; }
+
+@media (max-width: 400px) {
+  .bar { gap: .4rem; padding-inline: .6rem; }
+}
 
 /* 7. Home screen ------------------------------------------------------------ */
 /* Greeting band: logo blue in both themes, like the website's page headings. */
