@@ -141,6 +141,30 @@
     b.addEventListener('click', function () { startEntry(b.dataset.new); });
   });
   $('sync-btn').addEventListener('click', function () { syncNow(true); });
+  $('field-sign-out').addEventListener('click', function () {
+    var button = this;
+    if (!navigator.onLine) {
+      toast('Connect to the internet to sign out.');
+      return;
+    }
+    button.disabled = true;
+    fetch('/api/field/logout', { method: 'POST', credentials: 'same-origin' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('Sign-out failed');
+        store(USER_KEY, null);
+        Outbox.authRequired = true;
+        $('login-form').reset();
+        $('login-error').hidden = true;
+        show('login');
+        updateNet();
+        $('login-email').focus();
+        toast('Signed out');
+      }).catch(function () {
+        toast('Couldn’t sign out. Check your connection and try again.');
+      }).finally(function () {
+        button.disabled = false;
+      });
+  });
 
   // One row in the Recent / Waiting lists.
   var BADGES = { waiting: ['b-waiting', 'Waiting'], sending: ['b-sending', 'Sending…'], sent: ['b-sent', 'Sent ✓'], failed: ['b-failed', 'Will retry'] };
@@ -186,6 +210,7 @@
   // ---------- syncing ----------
   function refresh() { if (current === 'home') renderHome(); if (current === 'queue') renderQueue(); }
   function syncNow(manual) {
+    if (!user() || $('field-sign-out').disabled) return Promise.resolve();
     if (!navigator.onLine) { if (manual) toast('No signal. Entries are safe on this phone.'); refresh(); return Promise.resolve(); }
     refresh();
     return Outbox.sync().then(function () {
