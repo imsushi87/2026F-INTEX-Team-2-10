@@ -222,4 +222,5 @@ The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `src
 - **Every merge to `main`** runs the tests again, then deploys to `srca-env` (about 5 minutes). Watch it under the repo's **Actions** tab. To redeploy without a new merge, open **Actions > Test and deploy > Run workflow**.
 - AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
 - `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
+- **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
 - **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Schema changes need a small change script, run by hand.
