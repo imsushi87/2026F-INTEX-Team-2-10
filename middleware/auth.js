@@ -9,6 +9,7 @@
  */
 const auth = require('../services/auth');
 
+// The field app's API expects JSON errors; browsers on staff pages get a redirect or page.
 const wantsJson = (req) => req.originalUrl.startsWith('/api/') || req.accepts(['html', 'json']) === 'json';
 
 /** Only allow redirects back into the staff portal (never to another site). */
@@ -17,6 +18,9 @@ function safeNext(next) {
   return /^\/admin(?:[/?#]|$)/.test(s) && !s.includes('..') && !s.includes('\\') && !/^\/admin\/log(?:in|out)/.test(s) ? s : '/admin';
 }
 
+// Signed-in check for every staff page and API call. Re-reads the account from the
+// database on each request, so a removed or switched-off person is locked out at once
+// and role changes apply on their next click.
 async function requireAuth(req, res, next) {
   try {
     const id = req.session && req.session.staff && req.session.staff.id;
@@ -36,6 +40,8 @@ async function requireAuth(req, res, next) {
   }
 }
 
+// Route guard for one action, e.g. requirePermission('manageStaff'). Pages also hide
+// buttons a role can't use, but this server check is what actually protects the action.
 function requirePermission(permission) {
   return (req, res, next) => {
     if (req.staff && auth.can(req.staff.role, permission)) return next();

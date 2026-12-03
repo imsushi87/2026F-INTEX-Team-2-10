@@ -13,6 +13,7 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; // base32 (RFC 4648), what 
 const STEP_SECONDS = 30;
 const DIGITS = 6;
 
+// Bytes -> base32 text, the format authenticator apps use for the secret in the QR code.
 function base32Encode(buf) {
   let bits = 0;
   let value = 0;
@@ -29,6 +30,7 @@ function base32Encode(buf) {
   return out;
 }
 
+// Base32 text -> bytes (ignores spaces and lowercase, so a hand-typed secret still works).
 function base32Decode(str) {
   const clean = String(str).toUpperCase().replace(/[^A-Z2-7]/g, '');
   let bits = 0;

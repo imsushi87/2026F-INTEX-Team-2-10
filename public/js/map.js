@@ -10,6 +10,8 @@
   if (!mapEl || !dataEl) return;
   if (typeof L === 'undefined') { mapEl.parentNode.hidden = true; return; }
 
+  // Projects, businesses and pillars the server embedded in the page as JSON
+  // (built from approved field entries), so the map needs no extra request.
   var data = JSON.parse(dataEl.textContent);
   var colors = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
   var pillarBySlug = {};
@@ -42,6 +44,8 @@
     panel.hidden = false;
   }
 
+  // One round marker per site, filled with its pillar's colour. Gold markers get a
+  // black outline and the others white, so every marker has enough contrast on the map.
   var markers = data.sites.map(function (site) {
     var m = L.circleMarker([site.lat, site.lng], {
       radius: 10, weight: 3, color: pillarBySlug[site.pillar].color === 'gold' ? '#000' : '#fff', fillColor: colors[pillarBySlug[site.pillar].color], fillOpacity: 1,
@@ -57,6 +61,7 @@
   var only = new URLSearchParams(location.search).get('pillar');
   if (only && pillarBySlug[only]) boxes.forEach(function (b) { b.checked = b.value === only; });
 
+  // Add or remove markers and list items to match the ticked pillar boxes.
   function applyFilters() {
     var on = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
     markers.forEach(function (m) {

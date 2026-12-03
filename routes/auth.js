@@ -26,6 +26,7 @@ const totp = require('../services/totp');
 const { safeNext } = require('../middleware/auth');
 
 const router = express.Router();
+// Pass errors from async handlers to Express's error page (Express 4 doesn't do this itself).
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const BAD_LOGIN = 'Email or password is incorrect.';
@@ -33,6 +34,7 @@ const BAD_CODE = 'That code didn’t work. Use the newest 6-digit code in your a
 const PENDING_MINUTES = 10;
 const MAX_CODE_TRIES = 5;
 
+// The sign-in page has three steps (password, verify, setup) in one template; `step` picks which.
 const render = (res, locals) => res.render('admin/login', {
   title: 'Staff sign in', step: 'password', error: null, notice: null, email: '', next: '', ...locals,
 });
@@ -63,6 +65,7 @@ const codeLimiter = rateLimit({
   handler: (req, res) => render(res.status(429), { error: 'Too many attempts. Please wait 15 minutes and sign in again.' }),
 });
 
+// Promise versions of express-session's callback methods, so routes can use await.
 const regenerate = (req) => new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
 const save = (req) => new Promise((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
 
@@ -96,6 +99,8 @@ router.get('/login', (req, res) => {
   });
 });
 
+// Step 1: check the password. A correct password only starts a 10-minute `pending`
+// sign-in; it never grants access by itself. Next stop: the code, or MFA setup if new.
 router.post('/login', loginLimiter, wrap(async (req, res) => {
   const email = auth.normaliseEmail(req.body.email);
   const password = String(req.body.password || '');
@@ -121,6 +126,8 @@ router.get('/login/verify', wrap(async (req, res) => {
   render(res, { step: 'verify', email: user.email });
 }));
 
+// Step 2: check the 6-digit code. After 5 wrong codes the pending sign-in is thrown
+// away and the person starts again from the password.
 router.post('/login/verify', codeLimiter, wrap(async (req, res) => {
   const user = await pendingUser(req);
   if (!user) return res.redirect(303, '/admin/login?expired=1');
@@ -136,6 +143,8 @@ router.post('/login/verify', codeLimiter, wrap(async (req, res) => {
 }));
 
 // ---- First sign-in: set up the authenticator app -----------------------------
+// Show the QR code (and the same secret as text, for typing in by hand) for the
+// authenticator app. The secret is only saved once they prove it works with a code.
 async function renderSetup(req, res, user, error) {
   const p = req.session.pending;
   if (!p.secret) p.secret = totp.generateSecret(); // kept in the session until confirmed, then saved
@@ -152,6 +161,8 @@ router.get('/login/setup', wrap(async (req, res) => {
   await renderSetup(req, res, user, null);
 }));
 
+// Confirm the first code from the new authenticator, save the secret (MFAEnabled = TRUE)
+// and sign them in.
 router.post('/login/setup', codeLimiter, wrap(async (req, res) => {
   const user = await pendingUser(req);
   if (!user) return res.redirect(303, '/admin/login?expired=1');
@@ -185,6 +196,8 @@ router.get('/request-access', (req, res) => {
   renderRequest(res, {});
 });
 
+// Save a "Request access" sign-up. The account is created switched off (Active = FALSE)
+// until an Admin approves it; see services/staff.js requestAccess.
 router.post('/request-access', requestLimiter, wrap(async (req, res) => {
   const b = req.body || {};
   const form = { first: b.first, last: b.last, email: b.email };
@@ -240,6 +253,7 @@ fieldApi.post('/login', express.json({ limit: '2kb' }), loginLimiter, wrap(async
   res.json({ name: req.session.staff.name, email: user.email });
 }));
 
+// Field app sign-out: end the session and answer 204 (no content) for the JSON client.
 fieldApi.post('/logout', (req, res, next) => {
   req.session.destroy((err) => {
     if (err) return next(err);

@@ -11,6 +11,7 @@
 var Outbox = (function () {
   var DB_NAME = 'srca-field', STORE = 'entries', META = 'meta';
 
+  // Open (or create) the phone's database. The browser keeps it across restarts.
   function open() {
     return new Promise(function (resolve, reject) {
       // v2: entries are keyed by deviceEntryId (FIELDENTRY.DeviceEntryID).
@@ -25,6 +26,8 @@ var Outbox = (function () {
       req.onerror = function () { reject(req.error); };
     });
   }
+  // Run one IndexedDB request inside a transaction and resolve with its result once
+  // the transaction has committed (so a resolved put() really is saved on the phone).
   function tx(storeName, mode, fn) {
     return open().then(function (db) {
       return new Promise(function (resolve, reject) {
@@ -44,13 +47,16 @@ var Outbox = (function () {
 
   var api = {
     newId: newId,
+    // Save or replace an entry (keyed by deviceEntryId).
     put: function (entry) { return tx(STORE, 'readwrite', function (s) { return s.put(entry); }); },
     get: function (id) { return tx(STORE, 'readonly', function (s) { return s.get(id); }); },
+    // Every entry on the phone, newest first.
     all: function () {
       return tx(STORE, 'readonly', function (s) { return s.getAll(); }).then(function (list) {
         return (list || []).sort(function (a, b) { return b.createdAt - a.createdAt; });
       });
     },
+    // Small extra values such as the time of the last successful sync.
     getMeta: function (key) { return tx(META, 'readonly', function (s) { return s.get(key); }); },
     setMeta: function (key, val) { return tx(META, 'readwrite', function (s) { return s.put(val, key); }); },
 
@@ -82,6 +88,8 @@ var Outbox = (function () {
     if (r.status === 401 || r.status === 403) { api.authRequired = true; throw new Error('Sign in again to send'); }
   }
 
+  // Send one entry: first the record (JSON), then its photo (raw JPEG). Each part is
+  // marked done as it succeeds, so an interrupted upload resumes where it stopped.
   function sendOne(e) {
     if (api.authRequired) return Promise.resolve(); // don't hammer the server until they sign in
     e.status = 'sending'; e.error = null;

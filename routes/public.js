@@ -15,6 +15,7 @@ const inquiries = require('../services/inquiries'); // CRM in PostgreSQL
 const validateInquiry = require('../services/validate-inquiry');
 
 const router = express.Router();
+// Pass errors from async handlers to the error page (Express 4 doesn't do this itself).
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 /**
@@ -80,6 +81,7 @@ router.use(wrap(async (req, res, next) => {
 const TEASER = { w: 960, h: 643, west: 156.8, east: 162.4, north: -7.3, south: -11.0 };
 const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const PIN_COLORS = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
+// Convert each site's latitude/longitude to x/y pixels on the static teaser image.
 function teaserPins(sites) {
   const colorOf = Object.fromEntries(pillars.map((p) => [p.slug, p.color]));
   return sites.filter((s) => s.lat != null && s.lng != null).map((s) => ({
@@ -147,6 +149,7 @@ const inquiryLimiter = rateLimit({
   }),
 });
 
+// 5. Inquiry form submission (rate limited: 5 per hour per network).
 router.post('/get-involved', inquiryLimiter, async (req, res, next) => {
   // Spam protection, part 1 (honeypot): real people never see or fill the "website"
   // field; bots often do. Pretend success so bots learn nothing.
@@ -173,6 +176,7 @@ router.post('/get-involved', inquiryLimiter, async (req, res, next) => {
   res.redirect(303, '/get-involved/thanks');
 });
 
+// Confirmation page after a successful inquiry.
 router.get('/get-involved/thanks', (req, res) =>
   res.render('thanks', { title: 'Thank you' })
 );

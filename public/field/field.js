@@ -9,27 +9,36 @@
  */
 (function () {
   'use strict';
+  // Data the server put in the page (projects, businesses, entry types, metric types,
+  // consent methods), so the app can build its dropdowns with no network request.
   var boot = JSON.parse(document.getElementById('boot').textContent);
   var USER_KEY = 'srca-field-user';
   var $ = function (id) { return document.getElementById(id); };
 
   // ---------- small helpers ----------
+  // Read (one argument) or write (two arguments) a small JSON value in localStorage.
+  // null deletes it. Wrapped in try/catch because private browsing can block storage.
   function store(key, val) {
     try {
       if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
       if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val));
     } catch (e) { return null; }
   }
+  // Create an element with an optional class and text (textContent, never innerHTML,
+  // so names typed by staff can't inject HTML).
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
   }
+  // Today's date as YYYY-MM-DD in the phone's own time zone (Solomon Islands time),
+  // the format <input type="date"> and FIELDENTRY.EntryDate use.
   function today() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  // "5 min ago" style text for the last-sync labels.
   function ago(ts) {
     if (!ts) return 'never';
     var s = Math.round((Date.now() - ts) / 1000);
@@ -39,12 +48,15 @@
     return new Date(ts).toLocaleDateString();
   }
   function kb(bytes) { return Math.round(bytes / 1024) + ' KB'; }
+  // The project or business name for an entry, looked up from the boot data
+  // (falls back to the name saved with the entry if it has since been removed).
   function targetName(e) {
     var list = e.projectId ? boot.projects : boot.businesses, id = e.projectId || e.businessId;
     var x = list.filter(function (t) { return t.id === id; })[0];
     return x ? x.name : (e.targetName || '');
   }
   var toastTimer;
+  // Short message at the bottom of the screen that hides itself after 2.6 seconds.
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg; t.hidden = false;
@@ -54,6 +66,8 @@
 
   // ---------- screens ----------
   var current = null;
+  // Switch screens: all four live in one page and only one is visible at a time.
+  // Also hides the tab bar on the login screen and marks the current tab for screen readers.
   function show(name) {
     current = name;
     ['login', 'home', 'new', 'queue'].forEach(function (v) { $('view-' + v).hidden = v !== name; });
@@ -74,6 +88,7 @@
   });
 
   // ---------- signal badge ----------
+  // Online / Offline badge in the top bar. Going online also triggers a sync.
   function updateNet() {
     var on = navigator.onLine;
     $('net').textContent = on ? 'Online' : 'Offline';
@@ -120,9 +135,11 @@
     $('login-error').textContent = 'Please sign in again to send your entries. They’re safe on this phone.';
     $('login-error').hidden = false;
   }
+  // The signed-in worker's name and email, saved at sign-in so the app opens offline.
   function user() { return store(USER_KEY); }
 
   // ---------- Screen 14: home ----------
+  // Fill the home screen: greeting, number waiting to send, today's count and the 3 latest entries.
   function renderHome() {
     var u = user();
     $('user-name').textContent = u ? u.name.split(' ')[0] : 'there';
@@ -142,6 +159,7 @@
     b.addEventListener('click', function () { startEntry(b.dataset.new); });
   });
   $('sync-btn').addEventListener('click', function () { syncNow(true); });
+  // Sign out needs signal so the server can end the session; entries in the outbox are kept.
   $('field-sign-out').addEventListener('click', function () {
     var button = this;
     if (!navigator.onLine) {
@@ -195,6 +213,7 @@
   }
 
   // ---------- Screen 16: waiting to send ----------
+  // Everything not yet sent, with Edit buttons and the reason for any failure.
   function renderQueue() {
     Outbox.all().then(function (list) {
       var todo = list.filter(function (e) { return e.status !== 'sent'; });
@@ -209,7 +228,10 @@
   $('retry-btn').addEventListener('click', function () { syncNow(true); });
 
   // ---------- syncing ----------
+  // Redraw whichever list screen is showing after the outbox changes.
   function refresh() { if (current === 'home') renderHome(); if (current === 'queue') renderQueue(); }
+  // Send the outbox now. manual = the worker tapped a button, so show a result message.
+  // Does nothing while signed out or offline (entries stay safe on the phone).
   function syncNow(manual) {
     if (!user() || $('field-sign-out').disabled) return Promise.resolve();
     if (!navigator.onLine) { if (manual) toast('No signal. Entries are safe on this phone.'); refresh(); return Promise.resolve(); }
@@ -279,6 +301,8 @@
 
   // Consent: one row per person pictured (PHOTOCONSENT).
   var personCount = 0;
+  // Add one "person in the photo" box (name, child checkbox, guardian names).
+  // Guardian fields only appear for children, matching PHOTOCONSENT.IsMinor.
   function addPerson(p) {
     p = p || {};
     var n = ++personCount;
@@ -312,6 +336,7 @@
     $('people').appendChild(box);
   }
   $('add-person').addEventListener('click', function () { addPerson(); $('people').lastChild.querySelector('input').focus(); });
+  // Turn the person boxes back into PHOTOCONSENT-shaped objects for saving.
   function readPeople() {
     return Array.prototype.map.call($('people').querySelectorAll('.person'), function (box) {
       var p = {};
@@ -321,6 +346,8 @@
     });
   }
 
+  // Open the New entry screen, either blank (with the last project used preselected)
+  // or filled with an existing entry from the outbox for editing before it is sent.
   function startEntry(type, existing) {
     form.reset();
     editing = existing || null; photoBlob = null; coords = null;
@@ -347,12 +374,14 @@
     goStep(1);
     show('new');
   }
+  // Changing the entry type reorders the number boxes but keeps anything already typed.
   $('f-type').addEventListener('change', function () {
     var values = {};
     form.querySelectorAll('[data-metric]').forEach(function (i) { if (i.value !== '') values[i.dataset.metric] = i.value; });
     buildMetrics(this.value, values);
   });
 
+  // Show step n of 3 and update the dots, labels and button text.
   function goStep(n) {
     step = n;
     form.querySelectorAll('[data-step]').forEach(function (f) { f.hidden = Number(f.dataset.step) !== n; });
@@ -365,11 +394,14 @@
     if (n === 3) updateConsent();
   }
 
+  // Show a form error and move focus to the field that needs fixing (accessibility).
   function fail(msg, focusEl) {
     $('form-error').textContent = msg; $('form-error').hidden = false;
     if (focusEl) (typeof focusEl === 'string' ? $(focusEl) : focusEl).focus();
     return false;
   }
+  // Check the current step before moving on. Mirrors the server's checks so workers
+  // get instant feedback offline; the server still validates everything again.
   function validStep(n) {
     if (n === 1) {
       if (!$('f-project').value) return fail('Choose a project or business.', 'f-project');
@@ -395,6 +427,7 @@
     }
     return true;
   }
+  // Consent and caption fields only matter when there is a photo.
   function updateConsent() {
     $('consent-box').hidden = !photoBlob;
     $('photo-extra').hidden = !photoBlob;
@@ -435,6 +468,7 @@
       updateConsent();
     }).catch(function () { $('photo-size').textContent = 'That photo couldn’t be read. Try another.'; });
   });
+  // Preview the chosen photo. Old preview URLs are released so memory doesn't build up.
   function showPhoto() {
     var img = $('photo-preview');
     if (img.src && img.src.indexOf('blob:') === 0) URL.revokeObjectURL(img.src);
@@ -442,6 +476,8 @@
     else { img.removeAttribute('src'); img.hidden = true; $('photo-label').textContent = '＋ Add a photo (optional)'; $('photo-size').textContent = ''; }
     updateConsent();
   }
+  // Resize to at most 1024 px on the longest side and re-encode as JPEG, lowering the
+  // quality step by step until it is under about 180 KB (or quality reaches 0.4).
   function shrink(file) {
     var MAX = 1024, TARGET = 180 * 1024;
     return new Promise(function (resolve, reject) {
@@ -465,6 +501,8 @@
     });
   }
 
+  // Build the entry in the same shape the sync API expects (named after FIELDENTRY,
+  // ENTRYMETRIC and PHOTOCONSENT columns), save it to the outbox, then try to send it.
   function saveEntry() {
     var u = user() || {};
     var target = $('f-project').value.split(':');
@@ -515,6 +553,7 @@
     });
   }
   updateNet();
+  // Offline start: open home if someone signed in before on this phone, else login.
   function openSavedView() {
     show(user() ? 'home' : 'login');
     updateNet();
@@ -543,5 +582,6 @@
   } else {
     openSavedView();
   }
+  // Keep trying every 30 seconds while the app is open, in case signal comes and goes.
   setInterval(function () { if (navigator.onLine) syncNow(); }, 30000);
 })();

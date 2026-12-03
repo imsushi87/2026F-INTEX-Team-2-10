@@ -10,10 +10,12 @@
   var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-theme-toggle]'));
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+  // The theme the visitor chose before ('light' / 'dark'), or null if they never pressed the toggle.
   function saved() {
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
 
+  // Switch the page theme (CSS uses [data-theme]) and keep each button's pressed state and tooltip in step.
   function apply(theme) {
     root.setAttribute('data-theme', theme);
     var dark = theme === 'dark';
@@ -23,6 +25,7 @@
     });
   }
 
+  // Sync the buttons with whatever the inline head script already chose.
   apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
   buttons.forEach(function (b) {

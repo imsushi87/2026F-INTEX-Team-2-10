@@ -24,9 +24,12 @@ const path = require('path');
 const db = require('./db');
 const { audit } = require('./auth');
 
+// Photos are saved on the web server's disk for now. On Elastic Beanstalk each deploy
+// starts a fresh disk, so these files are lost on deploy (docs/runbook.md); S3 is the fix.
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'field');
 const conflicts = new Map(); // FieldEntryID -> phone version waiting for a staff decision
 
+// URL tab names (lowercase) -> REVIEWSTATUS lookup values in the database.
 const REVIEW = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' };
 const slug = (status) => String(status || '').toLowerCase();
 
@@ -38,6 +41,8 @@ function photoUrl(file) {
   return fs.existsSync(path.join(UPLOAD_DIR, safe)) ? `/uploads/field/${safe}` : null;
 }
 
+// Base query for the review screen: joins who recorded and reviewed the entry, its type,
+// status, project or business, pillar and place, so each entry is one row.
 const baseQuery = (trx = db) => trx('fieldentry as fe')
   .join('staffuser as rec', 'rec.staffid', 'fe.recordedbystaffid')
   .join('entrytype as et', 'et.entrytypeid', 'fe.entrytypeid')
@@ -96,17 +101,20 @@ async function attachDetails(rows, trx = db) {
   });
 }
 
+// Entries for one review tab (Pending / Approved / Rejected), newest first.
 async function listFieldEntries(status) {
   const q = baseQuery().orderBy([{ column: 'fe.entrydate', order: 'desc' }, { column: 'fe.fieldentryid', order: 'desc' }]);
   if (REVIEW[status]) q.where('rs.reviewstatus', REVIEW[status]);
   return attachDetails(await q);
 }
 
+// One entry with all its details, or null.
 async function getFieldEntry(id) {
   const row = await baseQuery().where('fe.fieldentryid', Number(id) || 0).first();
   return row ? (await attachDetails([row]))[0] : null;
 }
 
+// Numbers for the review tabs and the dashboard tile, e.g. { pending: 3, approved: 10, rejected: 1 }.
 async function countByStatus() {
   const rows = await db('fieldentry as fe').join('reviewstatus as rs', 'rs.reviewstatusid', 'fe.reviewstatusid')
     .groupBy('rs.reviewstatus').select('rs.reviewstatus as status').count({ n: '*' });
@@ -115,6 +123,7 @@ async function countByStatus() {
   return counts;
 }
 
+// Look up a REVIEWSTATUS id by its text ('Pending', 'Approved', 'Rejected').
 const reviewStatusId = async (name, trx) => (await trx('reviewstatus').where('reviewstatus', name).first('reviewstatusid')).reviewstatusid;
 
 /** Approve or reject a Pending entry (Editor/Admin). Returns null if it isn't Pending. */
@@ -169,8 +178,11 @@ async function approvedSites() {
 
 // ---- Field app sync ------------------------------------------------------------
 
+// One photo per entry, named after the phone-made ID, so a retried upload replaces
+// the same file instead of creating a second one.
 const photoFileName = (deviceEntryId) => `${deviceEntryId}-1.jpg`;
 
+// Replace the entry's ENTRYMETRIC rows with the numbers from the phone.
 async function writeMetrics(trx, entryId, metrics) {
   await trx('entrymetric').where('fieldentryid', entryId).del();
   // One row per metric type (UNIQUE (FieldEntryID, MetricTypeID)); the last value wins.
@@ -178,6 +190,8 @@ async function writeMetrics(trx, entryId, metrics) {
   if (byType.size) await trx('entrymetric').insert([...byType].map(([metrictypeid, metricvalue]) => ({ fieldentryid: entryId, metrictypeid, metricvalue })));
 }
 
+// Create or update the entry's PHOTO row (caption, alt text) and replace its
+// PHOTOCONSENT rows. The image file itself arrives separately (attachFieldPhoto).
 async function writePhoto(trx, entryId, deviceEntryId, photo, consents) {
   const existing = await trx('entryphoto').where({ fieldentryid: entryId }).orderBy('photonum').first('photoid');
   if (!photo) return;

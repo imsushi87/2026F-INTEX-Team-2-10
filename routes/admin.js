@@ -36,6 +36,8 @@ const flash = (req, type, text) => { req.session.flash = { type, text }; };
 // Sign-in required for everything below (sets req.staff, res.locals.staffUser and res.locals.can).
 router.use(requireAuth);
 
+// Values every admin template needs (dropdown lists, formatters, flash message, the
+// waiting-approvals badge), loaded once per request so each route stays short.
 router.use(wrap(async (req, res, next) => {
   Object.assign(res.locals, {
     // Owner dropdowns list the active staff from the STAFFUSER table.
@@ -100,6 +102,7 @@ router.get('/inquiries.csv', requirePermission('exportCsv'), wrap(async (req, re
     ['GivingRange', (i) => i.givingRange], ['NewsletterOptIn', (i) => i.newsletterOptIn], ['SpamFlag', (i) => i.spamFlag],
     ['FirstResponseDate', (i) => i.firstResponseDate], ['Message', (i) => i.message],
   ];
+  // Turn one value into a safe CSV cell: arrays joined with "; ", dates as ISO text.
   const cell = (v) => {
     let s = Array.isArray(v) ? v.join('; ') : v instanceof Date ? v.toISOString() : String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = `'${s}`;
@@ -118,6 +121,8 @@ router.get('/inquiries/:id', wrap(async (req, res, next) => {
   const others = await inquiries.otherInquiries(inquiry);
   res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1' });
 }));
+// Save the details form. Only values from the known lists are accepted (anything else
+// becomes null, meaning "leave unchanged"), then redirect (303) so a refresh can't resubmit.
 router.post('/inquiries/:id', requirePermission('editCrm'), wrap(async (req, res, next) => {
   const inquiry = await inquiries.updateInquiry(req.params.id, {
     status: options.statuses.includes(req.body.status) ? req.body.status : null,
@@ -138,6 +143,8 @@ router.get('/field-entries', wrap(async (req, res) => {
   const selected = picked || rows[0] || null;
   res.render('admin/field-entries', { title: 'Field entry review', tab, rows, selected, counts: await fieldEntries.countByStatus() });
 }));
+// Approve or reject one entry. reviewFieldEntry returns false if someone else already
+// reviewed it, so two Editors can't overwrite each other's decision.
 router.post('/field-entries/:id', requirePermission('reviewEntries'), wrap(async (req, res) => {
   const decision = req.body.decision;
   const done = await fieldEntries.reviewFieldEntry(req.params.id, decision, String(req.body.reason || '').trim().slice(0, 300), req.staff.id);
@@ -146,6 +153,7 @@ router.post('/field-entries/:id', requirePermission('reviewEntries'), wrap(async
     : 'That entry was already reviewed by someone else.');
   res.redirect(303, '/admin/field-entries?tab=pending');
 }));
+// The phone and the office both changed this entry: staff choose which version to keep.
 router.post('/field-entries/:id/conflict', requirePermission('reviewEntries'), wrap(async (req, res, next) => {
   const entry = await fieldEntries.resolveFieldConflict(req.params.id, req.body.keep === 'phone' ? 'phone' : 'server', req.staff.id);
   if (!entry) return next();
@@ -180,6 +188,8 @@ const contentAction = (tab, fn) => wrap(async (req, res) => {
   }
 });
 
+// One page with four tabs. ?tab picks the list, ?edit picks the item open in the side panel
+// ("new" opens an empty form).
 router.get('/content', wrap(async (req, res) => {
   const tab = CONTENT_TABS.includes(req.query.tab) ? req.query.tab : 'Pages';
   const edit = String(req.query.edit || '');
@@ -200,6 +210,8 @@ router.get('/content', wrap(async (req, res) => {
   res.render('admin/content', { title: 'Site management', tabs: CONTENT_TABS, tab, items, editing, edit, form, photoChoices, today: new Date().toISOString().slice(0, 10) });
 }));
 
+// Page text actions: save a draft, publish now, publish an older draft, or copy an old
+// version into a new draft ("restore"). Every save is a new Version; nothing is overwritten.
 router.post('/content/Pages/:key', editContent, contentAction('Pages', async (req) => {
   const { key } = req.params;
   if (req.body.action === 'publish-version') {
@@ -219,6 +231,7 @@ router.post('/content/Pages/:key', editContent, contentAction('Pages', async (re
   };
 }));
 
+// Stories: create, edit/publish, record consent, withdraw consent, add/remove photos.
 router.post('/content/Stories/new', editContent, contentAction('Stories', async (req) => {
   const id = await content.createStory(req.body, req.staff.id);
   return { message: 'Story saved as a draft. Next: record the consent of everyone in it, then publish.', to: contentUrl('Stories', id) };
@@ -244,6 +257,7 @@ router.post('/content/Stories/:id/photos', editContent, contentAction('Stories',
   return { message: 'Photo added. It shows publicly only while everyone pictured has given consent.', to: contentUrl('Stories', req.params.id) };
 }));
 
+// Projects and businesses share one save route (same form, different table).
 for (const [tab, kind] of [['Projects', 'project'], ['Businesses', 'business']]) {
   router.post(`/content/${tab}/:id`, editContent, contentAction(tab, async (req, res) => {
     const id = req.params.id === 'new' ? null : req.params.id;
@@ -277,15 +291,19 @@ const staffAction = (fn, back) => wrap(async (req, res) => {
   }
   res.redirect(303, back(req));
 });
+// Where each staff action returns to: the Staff list, or that person's Manage page.
 const toList = () => '/admin/staff';
 const toPerson = (req) => `/admin/staff/${Number(req.params.id) || 0}`;
 
+// The Staff page: active staff, waiting requests and removed accounts, plus the Add form.
 const renderStaffList = async (res, locals = {}) => res.render('admin/staff', {
   title: 'Staff', staff: await staffService.listStaff(), roles: auth.ROLES, form: {}, error: null, passwordMin: staffService.PASSWORD_MIN, ...locals,
 });
 
 router.get('/staff', manage, wrap(async (req, res) => renderStaffList(res)));
 
+// Add a staff member directly (active at once, with a temporary password given in person).
+// On a validation error the page is shown again with what they typed.
 router.post('/staff', manage, wrap(async (req, res) => {
   const b = req.body;
   const form = { first: b.first, last: b.last, email: b.email, role: b.role, canSubmitField: checked(b.canSubmitField) };
@@ -299,28 +317,34 @@ router.post('/staff', manage, wrap(async (req, res) => {
   }
 }));
 
+// Approve a "Request access" sign-up and choose the role it gets.
 router.post('/staff/:id/approve', manage, staffAction(async (req) => {
   const role = req.body.role;
   const p = await staffService.approve(req.params.id, { role, canSubmitField: checked(req.body.canSubmitField) }, req.staff.id);
   return `Approved ${fullName(p)} as ${role}. They can sign in now and will set up sign-in codes the first time.`;
 }, toList));
 
+// Decline a request: the waiting account is deleted (and audited).
 router.post('/staff/:id/decline', manage, staffAction(async (req) => {
   const p = await staffService.decline(req.params.id, req.staff.id);
   return `Declined the request from ${fullName(p)}.`;
 }, toList));
 
+// Bring back a removed account with a new role and temporary password.
 router.post('/staff/:id/restore', manage, staffAction(async (req) => {
   const p = await staffService.restore(req.params.id, { role: req.body.role, password: req.body.password }, req.staff.id);
   return `Restored ${fullName(p)} as ${req.body.role}. Give them the temporary password in person.`;
 }, toList));
 
+// Manage one active person (removed or waiting accounts have no edit page: 404).
 router.get('/staff/:id', manage, wrap(async (req, res, next) => {
   const person = await staffService.getStaff(req.params.id);
   if (!person || person.state !== 'Active') return next();
   res.render('admin/staff-edit', { title: fullName(person), person, form: person, roles: auth.ROLES, error: null, passwordMin: staffService.PASSWORD_MIN });
 }));
 
+// Save name, email, role, field app access and public contact listing. services/staff.js
+// refuses to change your own role or leave the site without an active Admin.
 router.post('/staff/:id', manage, wrap(async (req, res, next) => {
   const person = await staffService.getStaff(req.params.id);
   if (!person || person.state !== 'Active') return next();
@@ -339,16 +363,20 @@ router.post('/staff/:id', manage, wrap(async (req, res, next) => {
   }
 }));
 
+// Forgotten password: the Admin sets a temporary one.
 router.post('/staff/:id/password', manage, staffAction(async (req) => {
   const p = await staffService.setPassword(req.params.id, req.body.password, req.staff.id);
   return `New temporary password set for ${fullName(p)}. Give it to them in person (not by email).`;
 }, toPerson));
 
+// Lost phone: clear the authenticator secret so they scan a new QR code next sign-in.
 router.post('/staff/:id/reset-mfa', manage, staffAction(async (req) => {
   if (!(await auth.resetMfa(req.params.id, req.staff.id))) throw new staffService.StaffError('That account isn’t active.');
   return 'Sign-in codes reset. They’ll scan a new QR code the next time they sign in.';
 }, toPerson));
 
+// Remove access. Needs the confirm checkbox. People with history are switched off (kept so
+// records still show who did what); people with none are deleted. Signed out immediately.
 router.post('/staff/:id/remove', manage, wrap(async (req, res) => {
   if (!checked(req.body.confirm)) {
     flash(req, 'error', 'Tick the box to confirm you want to remove this person.');

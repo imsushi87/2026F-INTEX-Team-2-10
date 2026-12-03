@@ -15,12 +15,17 @@ const GIVING_TYPES = ['Donor', 'Funder'];                   // giving range show
 const IMPLIED_ORG_TYPE = { University: 'University', Business: 'Business' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+// Trim a form value and cut it to its column length.
 const clean = (v, max = 200) => String(v ?? '').trim().slice(0, max);
+// Checkbox groups arrive as a string (one ticked) or an array (several): always return an array.
 const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => clean(x, 40));
 
 /** Accepts the lookup text in any case, so ?type=university and ?type=University both work. */
 const matchType = (v) => (options.inquiryTypes.find((t) => t.value.toLowerCase() === String(v || '').toLowerCase()) || {}).value || '';
 
+// Check the Get Involved form on the server (the browser's checks can be skipped).
+// Returns { value, errors }: value is the cleaned form named after the columns it fills,
+// errors maps each field to a plain-language message (empty when the form is valid).
 function validateInquiry(body) {
   const value = {
     type: matchType(body.type),                       // INQUIRY.InquiryTypeID

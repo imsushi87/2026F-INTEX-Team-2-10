@@ -14,9 +14,14 @@ const db = require('./db');
 const pillars = require('../data/pillars');
 const extras = require('../data/programs');
 
+// PILLAR text from the database ("Education") -> the slug the site uses in URLs ("education").
 const pillarSlug = (name) => (pillars.find((p) => p.name.toLowerCase() === String(name || '').toLowerCase()) || {}).slug || null;
+// Dates from PostgreSQL arrive as JS Dates; the site and forms use YYYY-MM-DD text.
 const isoDate = (d) => (d ? (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10) : null);
 
+// Load every lookup list the screens need in one go (in parallel), plus helper functions
+// such as getProject and activeProjects. Called once per request, so changes made in
+// Site management show up immediately.
 async function load() {
   const [provinces, locations, projects, businesses, metricTypes, entryTypes, projectStatuses, businessStages, rates, pillarRows] = await Promise.all([
     db('province').orderBy('provinceid').select('provinceid as id', 'province as name'),

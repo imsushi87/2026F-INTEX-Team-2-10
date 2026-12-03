@@ -32,16 +32,21 @@ const PERMISSIONS = {
   exportCsv: ['Admin'],
   manageStaff: ['Admin'],
 };
+// can('Editor', 'exportCsv') -> false. Used by routes and by templates to hide buttons.
 const can = (role, permission) => (PERMISSIONS[permission] || []).includes(role);
 
+// Emails are stored lowercase (a database CHECK enforces it), so compare them that way.
 const normaliseEmail = (email) => String(email || '').trim().toLowerCase().slice(0, 254);
 
+// Columns needed for sign-in. Includes the hash and MFA secret, so these rows never go
+// to templates or the session (sessionUser picks the safe fields).
 const staffColumns = [
   's.staffid as id', 's.email', 's.stafffirst as first', 's.stafflast as last', 'r.role',
   's.passwordhash', 's.active', 's.mfaenabled', 's.mfasecret', 's.lastlogin', 's.cansubmitfieldentries',
 ];
 const staffQuery = (trx = db) => trx('staffuser as s').join('staffrole as r', 'r.roleid', 's.roleid');
 
+// Fresh staff row for the signed-in check on every request.
 async function findStaffById(id) {
   return staffQuery().where('s.staffid', Number(id) || 0).first(staffColumns);
 }
@@ -65,6 +70,7 @@ async function verifyPassword(email, password) {
   return (await checkPassword(email, password)).user || null;
 }
 
+// Message for a correct password on an account that is waiting for approval or switched off.
 const NOT_ACTIVE = (r) => (r.neverSignedIn
   ? 'Your account is waiting for an SR&C admin to approve it. You’ll be able to sign in once they do.'
   : 'Your account is switched off. Ask an SR&C admin if you need access again.');
@@ -104,6 +110,7 @@ async function resetMfa(staffId, byStaffId) {
   });
 }
 
+// bcrypt hash for storing a new password (cost 12: slow on purpose, to resist guessing).
 const hashPassword = (password) => bcrypt.hash(String(password), BCRYPT_COST);
 
 module.exports = {
