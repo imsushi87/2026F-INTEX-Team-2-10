@@ -84,6 +84,7 @@ router.get('/inquiries', wrap(async (req, res) => {
     pillar: pillars.some((p) => p.slug === req.query.pillar) ? req.query.pillar : '',
     owner: staff.includes(req.query.owner) ? req.query.owner : '',
     spam: req.query.spam === '1',
+    archived: req.query.archived === '1',
   };
   res.render('admin/inquiries', { title: 'Inquiries', filters, rows: await inquiries.listInquiries(filters) });
 }));
@@ -105,7 +106,7 @@ router.get('/inquiries.csv', requirePermission('exportCsv'), wrap(async (req, re
     if (/^[=+\-@]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const rows = await inquiries.allInquiries({ spam: true });
+  const rows = await inquiries.allInquiries({ spam: true, archived: null });
   const csv = [cols.map((c) => c[0]).join(','), ...rows.map((i) => cols.map((c) => cell(c[1](i))).join(','))].join('\r\n');
   await auth.audit(req.staff.id, 'Export', 'INQUIRY', `${rows.length} rows`);
   res.attachment('srca-inquiries.csv').type('text/csv').send(csv);
@@ -128,6 +129,16 @@ router.post('/inquiries/:id', requirePermission('editCrm'), wrap(async (req, res
   }, req.staff.id);
   if (!inquiry) return next();
   res.redirect(303, `/admin/inquiries/${inquiry.id}?saved=1`);
+}));
+
+router.post('/inquiries/:id/archive', requirePermission('editCrm'), wrap(async (req, res, next) => {
+  const { action } = req.body;
+  if (action !== 'archive' && action !== 'restore') return res.sendStatus(400);
+  const archived = action === 'archive';
+  const inquiry = await inquiries.setInquiryArchived(req.params.id, archived, req.staff.id);
+  if (!inquiry) return next();
+  req.session.flash = { type: 'success', text: archived ? 'Inquiry archived.' : 'Inquiry restored.' };
+  res.redirect(303, `/admin/inquiries/${inquiry.id}`);
 }));
 
 // 11. Field entry review: tabbed list + detail panel for the selected entry.

@@ -370,6 +370,7 @@ CREATE TABLE INQUIRY (
     ConsentToContact           BOOLEAN DEFAULT FALSE NOT NULL,
     SourcePage                 VARCHAR(255),
     SpamFlag                   BOOLEAN DEFAULT FALSE NOT NULL,
+    ArchivedAt                 TIMESTAMPTZ,
     FirstResponseDate          DATE,
     AISuggestedTypeID          INT,
     AISuggestedPillarID        INT,

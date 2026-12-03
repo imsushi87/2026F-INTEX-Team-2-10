@@ -161,7 +161,10 @@ refuses to start in production without `SESSION_SECRET`. Session cookies are HTT
 set `COOKIE_SECURE=false` only while the site is on plain HTTP. The database user needs permission
 to create the `session` table on first start (or create it once with the SQL in
 `node_modules/connect-pg-simple/table.sql`).
-Run the two SQL files against RDS once. The RDS security group should allow port 5432 only from
+For a new database, run the create and populate scripts. For an existing database, apply
+`database/001_inquiry_archive.sql` before deploying the inquiry archive feature. It adds a nullable
+column and preserves existing records. Admins and Editors can archive or restore inquiries from the
+detail page, and archived records are available under Inquiries → Archived. The RDS security group should allow port 5432 only from
 the Beanstalk instances' security group.
 
 ## Behavioral requirements

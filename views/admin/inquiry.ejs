@@ -4,6 +4,7 @@
 <%- include('partials/top', { title: inquiry.name, subtitle: inquiry.type + ' · received ' + fmtDate(inquiry.submittedAt),
   actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries">&larr; All inquiries</a>' }) %>
 
+<% if (inquiry.archivedAt) { %><p class="alert alert-info">Archived on <%= fmtDate(inquiry.archivedAt) %>. This inquiry is in the Archived list.</p><% } %>
 <% if (saved) { %><div class="alert alert-success" role="status">Changes saved.</div><% } %>
 <% if (inquiry.spamFlag) { %><div class="alert alert-error" role="status">Marked as spam. It’s kept, but hidden from the normal lists.</div><% } %>
 
@@ -62,6 +63,9 @@
       <% } %>
       <label class="check"><input type="checkbox" name="spamFlag" value="yes"<%= inquiry.spamFlag ? ' checked' : '' %>> This is spam</label>
       <button class="btn btn-dark" type="submit">Save changes</button>
+    </form>
+    <form method="post" action="/admin/inquiries/<%= inquiry.id %>/archive">
+      <button class="btn btn-outline" type="submit" name="action" value="<%= inquiry.archivedAt ? 'restore' : 'archive' %>"><%= inquiry.archivedAt ? 'Restore inquiry' : 'Archive inquiry' %></button>
     </form>
     <% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>
   </section>

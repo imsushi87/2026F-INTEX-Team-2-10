@@ -2,8 +2,13 @@
 <%- include('partials/top', { title: 'Inquiries', subtitle: 'Everyone who has contacted SR&C through the website.',
   actions: can('exportCsv') ? '<a class="btn btn-outline btn-sm" href="/admin/inquiries.csv">Export CSV</a>' : undefined }) %>
 
+<nav class="tabs" aria-label="Inquiry archive">
+  <a href="/admin/inquiries"<% if (!filters.archived) { %> aria-current="page"<% } %>>Current</a>
+  <a href="/admin/inquiries?archived=1"<% if (filters.archived) { %> aria-current="page"<% } %>>Archived</a>
+</nav>
 <section class="panel">
   <form class="filter-bar" method="get" action="/admin/inquiries" role="search">
+    <% if (filters.archived) { %><input type="hidden" name="archived" value="1"><% } %>
     <div class="field">
       <label for="q">Search</label>
       <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name, email, organization or message">
@@ -28,10 +33,12 @@
       <select id="f-owner" name="owner"><option value="">Anyone</option>
         <% options.staff.forEach((s) => { %><option<%= filters.owner === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
     </div>
-    <label class="check filter-check"><input type="checkbox" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>> Include spam</label>
+    <% if (!filters.archived) { %>
+      <label class="check filter-check"><input type="checkbox" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>> Include spam</label>
+    <% } %>
     <div class="filter-actions">
       <button class="btn btn-dark btn-sm" type="submit">Apply</button>
-      <a class="btn btn-outline btn-sm" href="/admin/inquiries">Clear</a>
+      <a class="btn btn-outline btn-sm" href="/admin/inquiries<%= filters.archived ? '?archived=1' : '' %>">Clear</a>
     </div>
   </form>
   <p class="result-count" role="status"><%= rows.length %> <%= rows.length === 1 ? 'inquiry' : 'inquiries' %></p>
