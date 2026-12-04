@@ -10,11 +10,11 @@ Public website, staff admin portal and offline field app for
 | [docs/admin-guide.md](docs/admin-guide.md) | Step-by-step guide for SRCA staff (no developer needed), including the sign-off test |
 | [docs/runbook.md](docs/runbook.md) | Health checks, logs, rollback, restore and escalation |
 | [docs/threat-model.md](docs/threat-model.md) | Threats, the protections in place and remaining risks |
-| [docs/database-roles.md](docs/database-roles.md) | Database roles and grants (`database/004_roles.sql`) |
+| [docs/database-roles.md](docs/database-roles.md) | Database roles and grants (`database/005_roles.sql`) |
 | [docs/build-vs-buy.md](docs/build-vs-buy.md) | Build, configure or buy for the CRM, site management and email |
 | [docs/running-costs.md](docs/running-costs.md) | Every paid service and its monthly cost |
 | [docs/email-setup.md](docs/email-setup.md) | Amazon SES, SPF, DKIM and DMARC |
-| [docs/ai-plan.md](docs/ai-plan.md) | Why AI features are not in this release, and the planned design |
+| [docs/ai-features.md](docs/ai-features.md) | AI triage, draft replies and donor updates: service, data sent, cost, setup and accuracy |
 | [docs/brand/](docs/brand/README.md) | Logo files and brand guide |
 
 ## Run it locally

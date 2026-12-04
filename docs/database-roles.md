@@ -2,14 +2,14 @@
 
 Every PostgreSQL role on the SRCA RDS database and exactly what it may do, plus how to switch the live app to the least-privilege role. This list is the one to copy into the IS 404 handoff PDF.
 
-The roles are created by [`database/004_roles.sql`](../database/004_roles.sql). It is safe to run more than once. It was tested on PostgreSQL 16: loaded the create, populate and 001 to 003 scripts into a scratch database, ran 004 twice, then signed in as `srca_app` and confirmed reads and inserts work, the app's pages and staff sign-in work, and deleting, updating or truncating `auditlog`, creating a table and dropping a table are all refused.
+The roles are created by [`database/005_roles.sql`](../database/005_roles.sql). It is safe to run more than once. It was tested on PostgreSQL 16: loaded the create, populate and 001 to 003 scripts into a scratch database, ran the script twice, then signed in as `srca_app` and confirmed reads and inserts work, the app's pages and staff sign-in work, and deleting, updating or truncating `auditlog`, creating a table and dropping a table are all refused.
 
 ## Roles
 
 - **RDS master user** (name is in Secrets Manager and the RDS console, under *Configuration*)
   - Created by AWS with the database. Member of `rds_superuser`.
   - Owns database `srca`, schema `public` and every table, so it can create, alter and drop anything and create roles.
-  - Use it **only** for schema changes (`database/00x_*.sql`), running `004_roles.sql`, and restores. Never as the app's `DB_USER` once `srca_app` exists.
+  - Use it **only** for schema changes (`database/00x_*.sql`), running `005_roles.sql`, and restores. Never as the app's `DB_USER` once `srca_app` exists.
   - Keep its password in Secrets Manager. Nobody should use it day to day.
 - **`srca_app`** (the web app; Beanstalk `DB_USER`)
   - `LOGIN`, `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`. Password set from Secrets Manager when the script runs (never written in the file). `statement_timeout = 30s`.
@@ -40,17 +40,17 @@ Do this in a quiet hour. It takes about 15 minutes. Staff stay signed in (sessio
    ```
    psql "host=<RDS endpoint> dbname=srca user=<master user> sslmode=require" \
         -v app_password='<password from step 2>' -v ON_ERROR_STOP=1 \
-        -f database/004_roles.sql
+        -f database/005_roles.sql
    ```
    The last lines print a small table. `srca_app` should show `connect = t`, `create_in_public = f`, `audit_insert = t`, `audit_delete = f`.
 4. **Test the login** from CloudShell: `psql "host=<RDS endpoint> dbname=srca user=srca_app sslmode=require" -c "SELECT count(*) FROM inquiry;"`
 5. **Point Beanstalk at it.** If Beanstalk reads `DB_USER`/`DB_PASSWORD` from a Secrets Manager secret, update that secret's values to `srca_app` and the new password (or change the environment property to reference the new secret). If they are typed in as plain environment properties, change them in Beanstalk → `srca-env` → **Configuration** → **Updates, monitoring, and logging** → *Environment properties*. Click **Apply**; Beanstalk restarts the app.
 6. **Check it works:** open `https://srca.2-10.is404.net/health/db` (should say `"database":"ok"`), sign in to `/admin`, open an inquiry and add a note, then look at **Audit log** for your sign-in row.
-7. **If anything fails,** put the old `DB_USER`/`DB_PASSWORD` back (step 5) and check `web.stdout.log` for `permission denied for ...`. Re-run `004_roles.sql` (it re-applies grants), then try again.
+7. **If anything fails,** put the old `DB_USER`/`DB_PASSWORD` back (step 5) and check `web.stdout.log` for `permission denied for ...`. Re-run `005_roles.sql` (it re-applies grants), then try again.
 8. Record the change in the runbook incident log.
 
 ## After future schema changes
 
-Run new migration scripts as the master user, as before. Tables it creates get `srca_app` and `srca_readonly` grants automatically through the default privileges. If a table was created by any other role, re-run `004_roles.sql` (with the same `app_password`) to re-apply the grants.
+Run new migration scripts as the master user, as before. Tables it creates get `srca_app` and `srca_readonly` grants automatically through the default privileges. If a table was created by any other role, re-run `005_roles.sql` (with the same `app_password`) to re-apply the grants.
 
 Tests (`npm test`) delete their own rows from `auditlog`, so run them only on a laptop or CI database as `postgres`, never as `srca_app` against RDS.

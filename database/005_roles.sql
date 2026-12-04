@@ -1,5 +1,5 @@
 -- =====================================================================
--- 004_roles.sql: least-privilege database roles for the SRCA app.
+-- 005_roles.sql: least-privilege database roles for the SRCA app.
 --
 -- WHY: until this runs, the web app signs in to RDS as the RDS master
 -- user, which can drop tables, read every database and create roles.
@@ -16,7 +16,7 @@
 -- HOW TO RUN (as the RDS master user, from CloudShell as in the runbook):
 --   psql "host=<RDS endpoint> dbname=srca user=<master user> sslmode=require" \
 --        -v app_password='<value from Secrets Manager>' \
---        -v ON_ERROR_STOP=1 -f database/004_roles.sql
+--        -v ON_ERROR_STOP=1 -f database/005_roles.sql
 --
 --   * app_password: generate a long random password, store it in Secrets
 --     Manager FIRST, then pass it here. Never write the real password in

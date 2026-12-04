@@ -74,7 +74,7 @@ Field workers' entries from the phone app arrive in **Field entries** under the 
 
 1. Click an entry's date to open it. Check the numbers, note, place and photo.
 2. Check **Photo consent**: every person in a photo needs a ✓. A child needs a guardian's name. "✗ No consent recorded" means the photo can't be published.
-3. Click **Approve**, or type a **Reason, if rejecting** (the field worker sees it) and click **Reject**.
+3. Click **Approve**, or type a **Reason, if rejecting** (kept with the entry; tell the field worker yourself) and click **Reject**.
 
 If someone else reviewed it first, you'll see "That entry was already reviewed by someone else."
 
