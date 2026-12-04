@@ -25,7 +25,9 @@ docs/brand/                    HANDOFF: not served, not part of the app bundle
     logo-full-dark-white.png
     logo-mark-light-black.png
     logo-mark-dark-white.png
+  brand-guide.md                 logo use, palette with contrast ratios, fonts, photo style
   exports/
+    png/                         9 PNG copies (8 variants + the hi-res colour mark from the team's original artwork)
     svg/                         8 SVG copies (one per logo variant, below)
     pdf/                         8 PDF copies (one per logo variant, below)
   scripts/export_logos.py        regenerates exports/ from the sources
@@ -139,8 +141,8 @@ actual file source and add the licence text to the repo.
 
 | Asset | Where used | Source | Licence | Status |
 |---|---|---|---|---|
-| Lora (400, 400 italic, 600, 700), `public/fonts/lora-*.woff2` | body and display text | _TODO: record download source (e.g. Google Fonts / Fontsource)_ | SIL Open Font License 1.1 (expected) | ☐ confirm, add `OFL.txt` |
-| DejaVu Sans Bold, `public/fonts/dejavu-sans-bold-latin.woff2` | display/headings | _TODO: record download source_ | DejaVu Fonts License (Bitstream Vera-derived, permissive; expected) | ☐ confirm, add licence text |
+| Lora (400, 400 italic, 600, 700), `public/fonts/lora-*.woff2` | body and display text | Google Fonts (Latin subset) | SIL Open Font License 1.1 (expected) | ☐ confirm, add `OFL.txt` |
+| DejaVu Sans Bold, `public/fonts/dejavu-sans-bold-latin.woff2` | display/headings | DejaVu Fonts project (Latin subset) | DejaVu Fonts License (Bitstream Vera-derived, permissive; expected) | ☐ confirm, add licence text |
 | Flag-style colours/motif in the logo | logo artwork | SRCA logo design | Covered by SRCA ownership above | ☐ SRCA to confirm |
 | _TODO: any icons, photos, illustrations_ | | | | ☐ |
 
