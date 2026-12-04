@@ -1,0 +1,101 @@
+<%# admin/donor-updates.ejs: donor updates from field data (DONORUPDATE + DONORUPDATESOURCE).
+    Left: past updates and the "Draft an update" form. Right: the selected draft, with each
+    figure linked to its approved field entry, the editable text, and Approve / Mark sent. %>
+<%- include('partials/top', { title: 'Donor updates', subtitle: 'Drafts written from approved field entries. A person checks and approves every update before donors see it.' }) %>
+
+<div class="two-col">
+  <section class="panel" aria-labelledby="du-list-title">
+    <h2 id="du-list-title" class="panel-head">Updates</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Approved by</th></tr></thead>
+        <tbody>
+          <% if (!updates.length) { %><tr><td colspan="3">No updates yet.</td></tr><% } %>
+          <% updates.forEach((u) => { %>
+            <tr class="<%= selected && selected.id === u.id ? 'is-selected' : '' %>">
+              <td><a href="/admin/donor-updates/<%= u.id %>"<% if (selected && selected.id === u.id) { %> aria-current="true"<% } %>><%= fmtDate(u.start) %> – <%= fmtDate(u.end) %></a></td>
+              <td><span class="badge badge-<%= u.status.toLowerCase() === 'sent' ? 'approved' : u.status.toLowerCase() %>"><%= u.status %></span></td>
+              <td><%= u.approvedBy || '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (can('editContent')) { %>
+      <h3 class="label">Draft an update</h3>
+      <form method="post" action="/admin/donor-updates" class="inline-form">
+        <div class="field"><label for="du-start">From</label><input id="du-start" type="date" name="start" required value="<%= defaults ? defaults.start : '' %>"></div>
+        <div class="field"><label for="du-end">To</label><input id="du-end" type="date" name="end" required value="<%= defaults ? defaults.end : '' %>"></div>
+        <button class="btn btn-dark" type="submit">Write draft</button>
+      </form>
+      <p class="note">Uses approved field entries and published stories with full consent in that period. <%= aiStatus.on ? 'Claude (Amazon Bedrock) writes the text; the figures come from the database.' : 'The AI service is off, so a plain template is used.' %> No photos, entry notes or names of the people we serve are sent to the AI.</p>
+    <% } %>
+  </section>
+
+  <section class="panel" aria-labelledby="du-detail-title">
+    <% if (!selected) { %>
+      <h2 id="du-detail-title" class="panel-head">Draft</h2>
+      <p class="muted">Pick an update, or draft a new one for a period.</p>
+    <% } else { %>
+      <div class="panel-head">
+        <h2 id="du-detail-title"><%= fmtDate(selected.start) %> – <%= fmtDate(selected.end) %></h2>
+        <span class="badge badge-<%= selected.status.toLowerCase() === 'sent' ? 'approved' : selected.status.toLowerCase() %>"><%= selected.status %></span>
+      </div>
+      <% if (selected.check.unsourced.length || selected.check.badRefs.length) { %>
+        <div class="alert alert-warning" role="status">
+          <% if (selected.check.unsourced.length) { %><p>These figures have no source yet: <strong><%= selected.check.unsourced.join(', ') %></strong>. Add the entry number after each one, like <code>42 [#3]</code>, or remove it.</p><% } %>
+          <% if (selected.check.badRefs.length) { %><p>These sources aren’t approved entries in this period: <%= selected.check.badRefs.map((x) => '#' + x).join(', ') %>.</p><% } %>
+        </div>
+      <% } else { %>
+        <p class="note">Every figure links to its approved field entry (click a number in brackets to check it).</p>
+      <% } %>
+      <div class="message-box donor-preview"><%- donorHtml %></div>
+
+      <% if (selected.status === 'Draft' && can('editContent')) { %>
+        <form method="post" action="/admin/donor-updates/<%= selected.id %>" class="stack-form">
+          <div class="field">
+            <label for="du-text">Edit the text</label>
+            <textarea id="du-text" name="text" rows="16"><%= selected.text %></textarea>
+            <span class="hint-inline">Keep a source after every figure: <code>[#entry]</code>. The first line is the title.</span>
+          </div>
+          <div class="inline-form">
+            <button class="btn btn-outline" type="submit" name="action" value="save">Save</button>
+            <button class="btn btn-dark" type="submit" name="action" value="approve">Approve</button>
+          </div>
+        </form>
+      <% } else if (selected.status !== 'Draft') { %>
+        <p class="note">Approved by <%= selected.approvedBy %> on <%= fmtDate(selected.approvedDate) %>.</p>
+        <div class="field">
+          <label for="du-export">Newsletter text (sources removed)</label>
+          <textarea id="du-export" rows="12" readonly><%= exportText %></textarea>
+        </div>
+        <% if (can('editContent') && selected.status === 'Approved') { %>
+          <form method="post" action="/admin/donor-updates/<%= selected.id %>" class="inline-form">
+            <button class="btn btn-dark" type="submit" name="action" value="sent">Mark as sent</button>
+            <button class="btn btn-outline" type="submit" name="action" value="reopen">Edit again</button>
+          </form>
+        <% } %>
+      <% } %>
+
+      <h3 class="label">Source entries (approved, in this period)</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Project or business</th><th scope="col">Numbers</th><th scope="col">Cited</th></tr></thead>
+          <tbody>
+            <% selected.entries.forEach((e) => { %>
+              <tr>
+                <td><a href="/admin/field-entries?tab=approved&amp;id=<%= e.id %>">#<%= e.id %></a></td>
+                <td><%= fmtDate(e.date) %></td>
+                <td><%= e.target %></td>
+                <td><%= e.metrics.map((m) => m.name + ': ' + Number(m.value).toLocaleString('en-US') + ' ' + m.unit).join('; ') || '—' %></td>
+                <td><%= selected.sources.includes(e.id) ? 'Yes' : '—' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('partials/bottom') %>

@@ -9,12 +9,14 @@
     "dev": "node --watch app.js",
     "db:check": "node scripts/db-check.js",
     "seed:staff": "node scripts/seed-staff-passwords.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "node --test --test-concurrency=1",
+    "ai:eval": "node scripts/ai-eval.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.2.1",
     "@aws-sdk/client-sesv2": "^3.1184.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",

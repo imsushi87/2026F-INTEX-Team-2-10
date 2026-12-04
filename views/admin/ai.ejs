@@ -1,0 +1,74 @@
+<%# admin/ai.ejs: AI assistance overview. Is the AI on, what it may receive, accuracy measured from
+    staff reviews (AIOVERRIDE), and the 36-inquiry accuracy test (Admins can run it). %>
+<%- include('partials/top', { title: 'AI assistance', subtitle: 'AI saves staff time on inquiries and donor updates. A person approves anything that goes out.' }) %>
+<% const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 + '%' : '—'; %>
+
+<div class="two-col">
+  <section class="panel" aria-labelledby="ai-status-title">
+    <h2 id="ai-status-title" class="panel-head">Status</h2>
+    <dl class="detail-list">
+      <dt>AI service</dt><dd><%= aiStatus.on ? 'On: Claude on Amazon Bedrock (' + aiStatus.model + ', ' + aiStatus.region + ')' : 'Off (AI_MODEL is not set): rules and templates are used instead' %></dd>
+      <% if (aiStatus.on) { %>
+        <dt>Last error</dt><dd><%= aiStatus.lastError || 'None' %><% if (aiStatus.paused) { %> <span class="badge badge-draft">Paused 5 min, using fallback</span><% } %></dd>
+        <dt>Calls today</dt><dd><%= aiStatus.callsToday %> of <%= aiStatus.dailyLimit %> (daily limit on this server)</dd>
+      <% } %>
+      <dt>Email sending</dt><dd><%= emailOn ? 'On (staff press Send after editing)' : 'Off: staff copy replies into their own email' %></dd>
+      <dt>Database</dt><dd><%= dbReady ? 'Ready' : 'Needs database/004_ai_features.sql (AI triage hidden until then)' %></dd>
+    </dl>
+    <h3 class="label">What the AI does, and what it never gets</h3>
+    <ul class="plain-list">
+      <li><strong>Inquiry triage</strong>: suggests type, pillar, likely value, spam and an owner. Staff accept or change it on the inquiry page; every choice is logged.</li>
+      <li><strong>Draft replies</strong>: a first reply staff edit. Nothing is sent until a person presses Send.</li>
+      <li><strong>Donor updates</strong>: a draft newsletter from approved field entries. Every figure links to its entry, and a person approves it.</li>
+      <li><strong>Never sent to the AI</strong>: photos, field entry notes, GPS points, names of the people we serve, and inquirers’ email, phone or last name.</li>
+      <li><strong>If the AI is down</strong>: rules and templates take over automatically, and the page says so.</li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="ai-reviews-title">
+    <h2 id="ai-reviews-title" class="panel-head">Accuracy from staff reviews</h2>
+    <% if (!reviews) { %>
+      <p class="muted">Available after database/004_ai_features.sql runs.</p>
+    <% } else if (!reviews.rows.length) { %>
+      <p class="muted">No reviews yet. Each time staff save the AI triage on an inquiry, the result shows here.</p>
+    <% } else { %>
+      <p class="note"><%= reviews.inquiriesReviewed %> inquiries reviewed. “Kept” = staff kept the suggestion (latest review per inquiry).</p>
+      <div class="table-wrap"><table class="data-table">
+        <thead><tr><th scope="col">Field</th><th scope="col">Source</th><th scope="col">Kept</th><th scope="col">Accuracy</th></tr></thead>
+        <tbody>
+          <% reviews.rows.forEach((r) => { %><tr><td><%= r.field %></td><td><%= r.source %></td><td><%= r.kept %> of <%= r.n %></td><td><%= pct(r.kept, r.n) %></td></tr><% }) %>
+        </tbody>
+      </table></div>
+    <% } %>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="ai-eval-title">
+  <div class="panel-head">
+    <h2 id="ai-eval-title">Accuracy test (<%= evalCount %> realistic inquiries)</h2>
+    <% if (can('runAiEval')) { %>
+      <form method="post" action="/admin/ai/eval"><button class="btn btn-outline btn-sm" type="submit"<%= evalRunning ? ' disabled' : '' %>><%= evalRunning ? 'Running…' : 'Run accuracy test' %></button></form>
+    <% } %>
+  </div>
+  <p class="note">Each test inquiry has the answer a careful staff member would give. The test runs them through exactly the same privacy scrub and AI as a live inquiry (about <%= evalCount %> AI calls, a few cents).</p>
+  <% if (evalRunning) { %><p class="alert alert-info" role="status">Running now. Refresh in a minute.</p><% } %>
+  <% if (evalRun && evalRun.error) { %><p class="alert alert-error">The last run failed: <%= evalRun.error %></p><% } %>
+  <% if (evalRun && evalRun.result) { const r = evalRun; %>
+    <p>Last run <%= fmtDate(r.at) %> (<%= r.seconds %> s) with <strong><%= r.model ? r.model : 'AI off: rules only' %></strong>. AI answered <%= r.aiCalls %>, fallback <%= r.fallbacks %>. Privacy check: <%= r.privacyLeaks.length ? 'email/phone left in #' + r.privacyLeaks.join(', #') : 'no email or phone number reached the AI' %>.</p>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th scope="col">Field</th><th scope="col">This run</th><th scope="col">Rules baseline</th></tr></thead>
+      <tbody>
+        <% fields.forEach((f) => { %><tr><td><%= f %></td><td><%= r.result.by[f].right %>/<%= r.result.total %> (<%= pct(r.result.by[f].right, r.result.total) %>)</td><td><%= r.rules.by[f].right %>/<%= r.rules.total %> (<%= pct(r.rules.by[f].right, r.rules.total) %>)</td></tr><% }) %>
+        <tr><th scope="row">All five right</th><td><%= r.result.allRight %>/<%= r.result.total %> (<%= pct(r.result.allRight, r.result.total) %>)</td><td><%= r.rules.allRight %>/<%= r.rules.total %> (<%= pct(r.rules.allRight, r.rules.total) %>)</td></tr>
+      </tbody>
+    </table></div>
+    <% if (r.mismatches.length) { %>
+      <h3 class="label">Misses</h3>
+      <ul class="plain-list">
+        <% r.mismatches.forEach((m) => { %><li>#<%= m.id %> (<%= m.source %>): <%= m.fields.map((x) => x.field + ' ' + x.got + ' (expected ' + x.expected + ')').join('; ') %></li><% }) %>
+      </ul>
+    <% } %>
+  <% } else if (!evalRunning) { %><p class="muted">Not run on this server yet<%= can('runAiEval') ? '' : ' (an Admin can run it)' %>. Results from the team’s run are in docs/ai-features.md.</p><% } %>
+</section>
+
+<%- include('partials/bottom') %>
