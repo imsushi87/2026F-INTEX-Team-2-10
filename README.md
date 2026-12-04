@@ -10,6 +10,7 @@ SR&C uses this app to show its work, respond to inquiries, and collect field rep
 | Review inquiries, publish content, or manage staff | [Staff portal](https://srca.2-10.is404.net/admin/login) |
 | Record a field visit, count, or story on a phone | [Field app](https://srca.2-10.is404.net/field) |
 | Try the app with sample data on your computer | [Run it locally](#run-it-locally) |
+| Propose a code or documentation change | [Contribute changes](#contribute-changes) |
 | Check or maintain the hosted app | [Operate the hosted app](#operate-the-hosted-app) |
 
 ## Use the website
@@ -158,6 +159,14 @@ GitHub Actions: test against disposable PostgreSQL --> package in S3 --> deploy 
 - **Staff access** uses [routes/auth.js](routes/auth.js), [middleware/auth.js](middleware/auth.js), and [services/session.js](services/session.js). Passwords are hashed, staff use authenticator codes, and PostgreSQL-backed sessions work across server restarts. Permissions are checked on the server. The audit log records staff actions including inquiry changes, approvals, and exports.
 - **Field collection** uses [routes/field.js](routes/field.js), [public/field/outbox.js](public/field/outbox.js), and [services/field-entries.js](services/field-entries.js). Photos upload separately after the entry. The browser caches the shell through [the service worker](views/field/sw.js). Approved reports update public results and map details.
 - **Integrations** use [services/notifications.js](services/notifications.js) and [services/ai](services/ai/). The inquiry is saved before background processing. Optional follow-up includes acknowledgments, owner notifications, and reminders once an inquiry has gone more than five business days without a first response. AI prompts omit photos, field notes, and GPS. The application removes known identifying details from text before sending relevant content to Bedrock. See the [email setup](docs/email-setup.md) and [AI feature guide](docs/ai-features.md).
+
+## Contribute changes
+
+1. Ask the repository owner for GitHub access. Start a new branch from the latest `main` for your change.
+2. Set up a disposable local database and run `npm test`. If your change affects a screen or workflow, try it in the browser and record what you checked.
+3. Open a pull request targeting `main`. Explain the change, list the checks you ran, and call out any database migration or AWS setting that the maintainer needs to apply separately. Ask a teammate to review it. After a merge, check GitHub Actions because changes to `main` can deploy to the live site.
+
+The repository has no project license file. Ask the applicable rights holder about permission before reusing or redistributing the code or SR&C assets.
 
 ## Operate the hosted app
 
