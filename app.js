@@ -138,16 +138,52 @@ app.use((req, res, next) => {
 // Parse form posts (used by the inquiry form in WEB-09).
 app.use(express.urlencoded({ extended: false }));
 
+// --- Cross-site request check (CSRF defence) -------------------------------
+// The session cookie is SameSite=Lax, but every team's site shares the is404.net
+// domain, so browsers treat them as the "same site" and Lax alone would let another
+// class site post a form into our admin. Browsers send an Origin header on every
+// form post and fetch, so any staff-side POST whose Origin is not this site is refused.
+// (A request with no Origin header, such as curl or an old browser, carries no
+// victim's cookie from another page, so it is allowed.)
+app.use(['/admin', '/api/field'], (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  const origin = req.get('origin');
+  if (!origin) return next();
+  let host;
+  try { host = new URL(origin).host; } catch (e) { host = null; }
+  if (host && (host === req.get('host') || host === req.get('x-forwarded-host'))) return next();
+  return res.status(403).type('text').send('This request came from another website and was blocked.');
+});
+
 // --- Routes ---------------------------------------------------------------
 // Staff session cookie (APP-06) only where staff sign in; public pages never set one.
-app.use(['/admin', '/api/field'], staffSession);
+app.use(['/admin', '/api/field', '/uploads'], staffSession);
 app.use('/admin', authRoutes); // /admin/login, /admin/logout (open to everyone)
 app.use('/admin', adminRoutes); // everything else under /admin requires sign-in (APP-07)
 app.use('/field', fieldRoutes.router);
 app.use('/api/field', authRoutes.fieldApi); // field app sign-in/out (open)
 app.use('/api/field', fieldRoutes.api); // entry sync: signed-in staff who can submit field entries
-// Uploaded field photos (moves to S3 when deployed).
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '7d' }));
+// Uploaded field photos (moves to S3 when deployed). Signed-in staff can open any
+// photo (they review them). Everyone else only gets a photo that the public site may
+// show: fully uploaded, consent recorded and none withdrawn. So withdrawing consent
+// also stops the direct link working, not just hides the photo on our pages.
+app.use('/uploads/field', async (req, res, next) => {
+  if (req.session && req.session.staff) return next();
+  try {
+    const file = path.basename(decodeURIComponent(req.path));
+    const db = require('./services/db');
+    const row = await db('photo as p')
+      .where('p.photofile', file).andWhere('p.uploadstatus', 'Uploaded')
+      .whereExists(db('photoconsent as c').whereRaw('c.photoid = p.photoid'))
+      .whereNotExists(db('photoconsent as c').whereRaw('c.photoid = p.photoid').andWhere('c.withdrawn', true))
+      .first('p.photoid');
+    if (row) return next();
+  } catch (err) {
+    console.error('Photo consent check failed:', err.message);
+  }
+  return res.status(404).render('404', { title: 'Page not found' });
+});
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '1h' }));
 app.use('/', publicRoutes);
 
 // --- 404 and error handlers (must be last) -------------------------------
