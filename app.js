@@ -173,6 +173,8 @@ app.use((err, req, res, next) => {
 // Only listen when run directly, so tests can import the app without a port.
 if (require.main === module) {
   app.listen(PORT, () => console.log(`SR&C site running at http://localhost:${PORT}`));
+  // Hourly check for inquiries waiting more than 5 business days (emails the owner).
+  require('./services/notifications').startReminderSchedule();
 }
 
 module.exports = app;

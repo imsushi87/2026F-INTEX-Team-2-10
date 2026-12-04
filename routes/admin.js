@@ -20,6 +20,7 @@ const fieldEntries = require('../services/field-entries');
 const content = require('../services/content');
 const catalog = require('../services/catalog');
 const inquiries = require('../services/inquiries');
+const notifications = require('../services/notifications');
 const options = require('../data/options');
 const pillars = require('../data/pillars');
 const auth = require('../services/auth');
@@ -129,6 +130,8 @@ router.post('/inquiries/:id', requirePermission('editCrm'), wrap(async (req, res
     replied: req.body.replied === 'yes',
   }, req.staff.id);
   if (!inquiry) return next();
+  // Email the new owner (in the background), unless they assigned it to themselves.
+  if (inquiry.assignedTo && inquiry.assignedTo !== req.staff.id) notifications.inquiryAssigned(inquiry.id, inquiry.assignedTo, req.staff.id);
   res.redirect(303, `/admin/inquiries/${inquiry.id}?saved=1`);
 }));
 

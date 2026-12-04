@@ -27,8 +27,9 @@ Every step uses the AWS console or the GitHub website; nothing needs a developer
 Environment properties the app reads (Beanstalk → `srca-env` → **Configuration** →
 **Updates, monitoring, and logging** → *Environment properties*):
 `NODE_ENV=production`, `DB_HOST` (RDS endpoint), `DB_PORT=5432`, `DB_NAME=srca`,
-`DB_USER`, `DB_PASSWORD`, `DB_SSL=true`, `SESSION_SECRET`. The app refuses to start
-in production without `SESSION_SECRET`.
+`DB_USER`, `DB_PASSWORD`, `DB_SSL=true`, `SESSION_SECRET`, `EMAIL_FROM` (automatic emails,
+see [email-setup.md](email-setup.md)). The app refuses to start in production without
+`SESSION_SECRET`; without `EMAIL_FROM` it runs with emails off.
 
 ## 2. Two-minute health check
 
@@ -192,7 +193,9 @@ are safe on the phones and will sync later, so field work can continue.
   instance role `s3:PutObject`/`s3:GetObject` on that bucket only.
 - **No alerting yet.** Add a CloudWatch alarm on the environment's health (or 5xx count)
   and on RDS free storage, sending email through an SNS topic to the technical owner.
-- **No email notifications** (auto-reply/owner email) yet; planned with Amazon SES.
+- **Automatic emails** (auto-reply, assignment, 5-business-day reminder) use Amazon SES. Setup,
+  DNS records and troubleshooting: [email-setup.md](email-setup.md). Bounces and complaints
+  rely on SES's account-level suppression list; add an SNS topic for them if volume grows.
 
 ## Incident log
 

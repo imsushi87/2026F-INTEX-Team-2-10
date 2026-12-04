@@ -424,7 +424,7 @@ CREATE TABLE EMAILLOG (
     EmailType                  VARCHAR(255) NOT NULL,
     EmailSentDate              DATE DEFAULT CURRENT_DATE NOT NULL,
     CONSTRAINT fk_emaillog_inquiryid FOREIGN KEY (InquiryID) REFERENCES INQUIRY (InquiryID) ON DELETE CASCADE,
-    CONSTRAINT ck_emaillog_type CHECK (EmailType IN ('Auto-reply', 'Owner notification', 'Reply'))
+    CONSTRAINT ck_emaillog_type CHECK (EmailType IN ('Auto-reply', 'Owner notification', 'Reply', 'Overdue reminder'))
 );
 
 CREATE TABLE STATUSHISTORY (

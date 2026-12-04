@@ -177,7 +177,7 @@ async function addInquiry(v) {
       // Serialize retries of the same submission before touching contacts or history.
       await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [v.submissionToken]);
       const existing = await trx('inquiry').where('submissiontoken', v.submissionToken).first('inquiryid');
-      if (existing) return { id: existing.inquiryid };
+      if (existing) return { id: existing.inquiryid, created: false }; // a retry: no second auto-reply
     }
 
     // A returning visitor keeps one CONTACT row; their latest name and phone win.
@@ -243,7 +243,7 @@ async function addInquiry(v) {
       await trx('newslettersubscriber').insert({ contactid, sourcepage: (v.sourcePage || '/get-involved').slice(0, 255) })
         .onConflict('contactid').merge({ unsubscribeddate: null }); // re-subscribing clears an old opt-out
     }
-    return { id: inquiryid };
+    return { id: inquiryid, created: true };
   });
 }
 
@@ -251,7 +251,9 @@ async function addInquiry(v) {
  * Staff update from the Inquiry Details form: status, owner and/or a note.
  * `staffId` is the signed-in staff member (from the session), credited on
  * STATUSHISTORY and NOTE rows. Every change also writes an AUDITLOG row in the same
- * transaction. Returns { id } or null when the inquiry doesn't exist.
+ * transaction. Returns { id, assignedTo } (assignedTo = the new owner's StaffID when
+ * the owner changed to a person, so the route can email them) or null when the
+ * inquiry doesn't exist.
  */
 async function updateInquiry(id, { status, owner, note, spamFlag, replied }, staffId) {
   const inquiryId = parseInquiryId(id);
@@ -261,6 +263,7 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }, sta
     const current = await trx('inquiry as i').join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
       .where('i.inquiryid', inquiryId).first('i.inquiryid', 's.inquirystatus', 'i.ownerstaffid', 'i.spamflag').forUpdate();
     if (!current) return null;
+    let assignedTo = null;
 
     if (status && status !== current.inquirystatus) {
       const { inquirystatusid } = await trx('inquirystatus').where('inquirystatus', status).first('inquirystatusid');
@@ -278,6 +281,7 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }, sta
         : await trx('staffuser as st').whereRaw(`${STAFF_LABEL} = ?`, [owner]).first('st.staffid');
       const ownerId = ownerRow ? ownerRow.staffid : null;
       if (ownerId !== current.ownerstaffid) {
+        assignedTo = ownerId;
         await trx('inquiry').where('inquiryid', inquiryId).update({ ownerstaffid: ownerId });
         await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} owner to ${ownerId ? owner : 'Unassigned'}`, trx);
       }
@@ -298,7 +302,7 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }, sta
       // The note text itself stays in NOTE; the log records who added which note to which inquiry.
       await audit(staffId, 'Create', 'NOTE', `${noteid} on inquiry ${inquiryId}`, trx);
     }
-    return { id: inquiryId };
+    return { id: inquiryId, assignedTo };
   });
 }
 
