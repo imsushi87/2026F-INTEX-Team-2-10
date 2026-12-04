@@ -14,6 +14,7 @@ const fieldEntries = require('../services/field-entries'); // approved FIELDENTR
 const content = require('../services/content'); // published PAGECONTENT and STORY
 const inquiries = require('../services/inquiries'); // CRM in PostgreSQL
 const notifications = require('../services/notifications'); // auto-reply email
+const aiAssist = require('../services/ai'); // AI triage + draft reply for staff (never sent automatically)
 const validateInquiry = require('../services/validate-inquiry');
 
 const router = express.Router();
@@ -240,6 +241,8 @@ router.post('/get-involved', inquiryLimiter, async (req, res, next) => {
     const saved = await inquiries.addInquiry(value); // saved to PostgreSQL (CONTACT, INQUIRY, ...)
     // Auto-reply runs in the background: a slow or failed email never delays the visitor.
     if (saved.created) notifications.inquiryReceived(saved.id);
+    // AI triage and a draft reply for staff to review, also in the background.
+    if (saved.created) aiAssist.inquiryReceived(saved.id);
   } catch (err) {
     // Database unreachable or rejected the row: keep the visitor's answers on the
     // form (instead of a blank error page) so they can try again without retyping.

@@ -73,6 +73,82 @@
   </section>
 </div>
 
+<%# AI assistance: triage suggestion (accept or override, logged) and a draft reply staff edit and send.
+    Nothing here is sent or changed without a staff member pressing a button. %>
+<div class="two-col" id="ai">
+  <section class="panel" aria-labelledby="triage-title">
+    <div class="panel-head">
+      <h2 id="triage-title">AI triage</h2>
+      <% if (triage && triage.exists) { %><span class="badge<%= triage.source === 'AI' ? ' badge-contacted' : ' badge-draft' %>"><%= triage.source === 'AI' ? 'AI suggestion' : 'Rules (AI unavailable)' %></span><% } %>
+    </div>
+    <% if (!triage || !triage.ready) { %>
+      <p class="note">AI triage isn’t set up on this database yet. An admin needs to run <code>database/004_ai_features.sql</code> once.</p>
+    <% } else if (!triage.exists) { %>
+      <p class="muted">No suggestion yet for this inquiry.</p>
+      <% if (can('editCrm')) { %><form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/triage"><button class="btn btn-outline btn-sm" type="submit">Suggest type, pillar, value and owner</button></form><% } %>
+    <% } else { %>
+      <% const latest = triage.latest || {}; const pick = (field, suggested) => latest[field] ? latest[field].final : suggested; %>
+      <p class="note">Suggested <%= triage.triagedAt ? fmtDate(triage.triagedAt) : '' %><% if (triage.reason) { %>: <em><%= triage.reason %></em><% } %></p>
+      <dl class="detail-list">
+        <dt>Type</dt><dd><%= triage.type || '—' %><% if (triage.type && triage.type !== inquiry.type) { %> <span class="badge badge-draft">form said <%= inquiry.type %></span><% } %></dd>
+        <dt>Pillar</dt><dd><%= triage.pillar && triage.pillar !== 'none' ? pillarName(triage.pillar) : 'None / general' %></dd>
+        <dt>Likely value</dt><dd><%= triage.value || '—' %></dd>
+        <dt>Spam?</dt><dd><%= triage.spam ? 'Looks like spam' : 'No' %></dd>
+        <dt>Suggested owner</dt><dd><%= triage.owner || 'Unassigned' %></dd>
+      </dl>
+      <% if (triage.reviewed) { %><p class="note">Reviewed by <%= triage.reviews[0].by %> on <%= fmtDate(triage.reviews[0].at) %><%= triage.overridden ? ' (changed some suggestions)' : ' (kept all suggestions)' %>.</p><% } %>
+      <% if (can('editCrm')) { %>
+      <form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/review" class="stack-form">
+        <p class="note">Keep or change each value, then save. Your choice updates the inquiry’s type, owner and spam flag, and is logged to measure AI accuracy.</p>
+        <div class="field"><label for="ai-type">Type</label>
+          <select id="ai-type" name="type"><% options.inquiryTypes.forEach((t) => { %><option value="<%= t.value %>"<%= pick('Type', triage.type) === t.value ? ' selected' : '' %>><%= t.value %></option><% }) %></select></div>
+        <div class="field"><label for="ai-pillar">Main pillar</label>
+          <select id="ai-pillar" name="pillar"><% pillars.forEach((p) => { %><option value="<%= p.slug %>"<%= pick('Pillar', triage.pillar) === p.slug ? ' selected' : '' %>><%= p.name %></option><% }) %><option value="none"<%= pick('Pillar', triage.pillar) === 'none' ? ' selected' : '' %>>None / general</option></select></div>
+        <div class="field"><label for="ai-value">Likely value</label>
+          <select id="ai-value" name="value"><% ['High', 'Medium', 'Low'].forEach((v) => { %><option<%= pick('Value', triage.value) === v ? ' selected' : '' %>><%= v %></option><% }) %></select></div>
+        <div class="field"><label for="ai-owner">Owner</label>
+          <select id="ai-owner" name="owner"><% options.staff.forEach((s) => { %><option<%= pick('Owner', triage.owner || 'Unassigned') === s ? ' selected' : '' %>><%= s %></option><% }) %></select></div>
+        <label class="check"><input type="checkbox" name="spam" value="yes"<%= pick('Spam', triage.spam ? 'Yes' : 'No') === 'Yes' ? ' checked' : '' %>> This is spam</label>
+        <div class="inline-form">
+          <button class="btn btn-dark" type="submit">Save triage</button>
+        </div>
+      </form>
+      <form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/triage"><button class="link-button" type="submit">Ask again</button></form>
+      <% } %>
+    <% } %>
+  </section>
+
+  <section class="panel" aria-labelledby="reply-title">
+    <div class="panel-head">
+      <h2 id="reply-title">Reply</h2>
+      <% if (replySentDate) { %><span class="badge badge-approved">Sent <%= fmtDate(replySentDate) %></span><% } %>
+    </div>
+    <% if (!aiStatus.on) { %><p class="note">The AI service is off, so drafts use a template.</p><% } %>
+    <% if (!draft) { %>
+      <p class="muted">No draft yet.</p>
+      <% if (can('editCrm')) { %><form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/draft"><button class="btn btn-outline btn-sm" type="submit">Draft a reply</button></form><% } %>
+    <% } else if (!can('editCrm')) { %>
+      <p class="label"><%= draft.subject %></p><div class="message-box"><%= draft.body %></div>
+    <% } else { %>
+      <form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/reply" class="stack-form">
+        <p class="note">A first draft for you to edit. <strong>Nothing is sent automatically</strong>: it goes to <%= inquiry.email %> only when you press Send.</p>
+        <div class="field"><label for="reply-subject">Subject</label><input id="reply-subject" name="subject" maxlength="120" value="<%= draft.subject %>"></div>
+        <div class="field"><label for="reply-body">Message</label><textarea id="reply-body" name="body" rows="14"><%= draft.body %></textarea></div>
+        <label class="check"><input type="checkbox" name="confirm" value="yes"> I’ve read and edited this reply, and it’s ready to send</label>
+        <div class="inline-form">
+          <button class="btn btn-outline" type="submit" name="action" value="save">Save draft</button>
+          <% if (emailOn && inquiry.consentToContact) { %>
+            <button class="btn btn-dark" type="submit" name="action" value="send">Send reply</button>
+          <% } %>
+        </div>
+        <% if (!emailOn) { %><p class="note">Email sending is off on this server: copy the text into your own email (<a href="mailto:<%= inquiry.email %>?subject=<%= encodeURIComponent(draft.subject) %>&amp;body=<%= encodeURIComponent(draft.body) %>">open in my email app</a>), then tick “I’ve replied” above.</p><% } %>
+        <% if (!inquiry.consentToContact) { %><p class="note">This person didn’t agree to be contacted, so Send is hidden.</p><% } %>
+      </form>
+      <form method="post" action="/admin/inquiries/<%= inquiry.id %>/ai/draft"><button class="link-button" type="submit">Write a new draft</button></form>
+    <% } %>
+  </section>
+</div>
+
 <div class="two-col">
   <section class="panel" aria-labelledby="notes-title">
     <h2 id="notes-title" class="panel-head">Notes</h2>

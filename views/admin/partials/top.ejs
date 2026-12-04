@@ -6,6 +6,8 @@
     { href: '/admin/inquiries', label: 'Inquiries' },
     { href: '/admin/field-entries', label: 'Field entries' },
     { href: '/admin/content', label: 'Content' },
+    { href: '/admin/donor-updates', label: 'Donor updates' },
+    { href: '/admin/ai', label: 'AI' },
   ];
   if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff', count: pendingStaff });
   if (can('viewAudit')) nav.push({ href: '/admin/audit', label: 'Audit log' });

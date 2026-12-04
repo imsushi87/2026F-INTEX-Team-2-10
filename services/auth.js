@@ -32,6 +32,7 @@ const PERMISSIONS = {
   exportCsv: ['Admin'],
   manageStaff: ['Admin'],
   viewAudit: ['Admin'],
+  runAiEval: ['Admin'], // the AI accuracy test makes ~36 paid AI calls
 };
 // can('Editor', 'exportCsv') -> false. Used by routes and by templates to hide buttons.
 const can = (role, permission) => (PERMISSIONS[permission] || []).includes(role);
