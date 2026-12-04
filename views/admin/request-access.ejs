@@ -36,6 +36,8 @@
           </div>
           <div class="field"><label for="confirm">Password again</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="<%= passwordMin %>" maxlength="72" required></div>
           <div class="hp-field" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+          <%# Consent on every form (privacy requirement): staff requests store name and email only. %>
+          <p class="note">We store your name and email only to review this request and run your staff account, as described in our <a href="/privacy">privacy policy</a>.</p>
           <button class="btn btn-dark btn-lg" type="submit">Send request</button>
         </form>
         <p class="login-foot">Already have an account? <a href="/admin/login">Sign in</a></p>

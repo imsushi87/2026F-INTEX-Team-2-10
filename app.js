@@ -121,10 +121,8 @@ app.use(
     maxAge: process.env.NODE_ENV === 'production' ? '7d' : 0,
   })
 );
-// Parse form posts (used by the inquiry form in WEB-09).
-app.use(express.urlencoded({ extended: false }));
-
-// Values every template can use (site name, current path for nav highlighting,
+// Values every template can use. Set BEFORE body parsing, so the error page
+// still renders if a form post is rejected (for example, too large) (site name, current path for nav highlighting,
 // and whether the visitor has already answered the cookie banner).
 app.use((req, res, next) => {
   // Tiny cookie parser: we only read one cookie, so no extra dependency.
@@ -136,6 +134,9 @@ app.use((req, res, next) => {
   res.locals.year = new Date().getFullYear();
   next();
 });
+
+// Parse form posts (used by the inquiry form in WEB-09).
+app.use(express.urlencoded({ extended: false }));
 
 // --- Routes ---------------------------------------------------------------
 // Staff session cookie (APP-06) only where staff sign in; public pages never set one.
@@ -162,6 +163,16 @@ app.use((err, req, res, next) => {
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     if (status === 500) console.error(err);
     return res.status(status).json({ ok: false, error: status === 413 ? 'Too large' : status === 400 ? 'Bad request' : 'Server error' });
+  }
+  // Client mistakes (413 form too large, 400 malformed body) get their own status
+  // and a plain explanation; only real server faults are logged as errors.
+  if (err.status === 413 || err.status === 400) {
+    return res.status(err.status).render('404', {
+      title: err.status === 413 ? 'That was too much text' : 'Something was wrong with that request',
+      message: err.status === 413
+        ? 'Your message was too long to send. Please shorten it and try again.'
+        : 'We couldn\u2019t read that request. Please go back and try again.',
+    });
   }
   console.error(err);
   res.status(500).render('404', {
