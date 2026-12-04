@@ -15,7 +15,7 @@ Code: `services/ai/` (`client.js` is the only file that calls the AI; `privacy.j
 
 ## Which AI service
 
-**Claude Opus 5.5 (Anthropic) on Amazon Bedrock**, region **us-east-2**, through Bedrock's Messages API endpoint (`bedrock-mantle.us-east-2.api.aws`).
+**Claude Opus 5.5 (Anthropic) on Amazon Bedrock**, called from region **us-east-2**, either through Bedrock's Messages API endpoint (`bedrock-mantle.us-east-2.api.aws`) or through InvokeModel with a US inference profile (`us.anthropic.claude-opus-5-5`), depending on `AI_MODEL`.
 
 Why: it runs inside SR&C's own AWS account and region, next to the rest of the site, and is billed on the same AWS bill. The Beanstalk instance role signs each request, so there is no API key to store or leak. Under Bedrock's terms the prompts are not used to train models, and Anthropic staff have no access to the inference infrastructure.
 
@@ -67,20 +67,33 @@ The existing $10 AWS Budget alert covers the expected case. Switching `AI_MODEL`
    ```
    Adds the triage columns and the `AIOVERRIDE` table. Safe to run twice. Until it runs, triage is hidden; replies and donor updates already work.
 2. **Model access**: Amazon Bedrock console, region **US East (Ohio) us-east-2** → *Model access* (or *Model catalog*) → **Claude Opus 5.5** → request or enable access (Anthropic models may ask for a short use-case form the first time). If Opus 5.5 access isn't granted in time, use `anthropic.claude-opus-4-8`, which is open to all Bedrock customers.
-3. **Permission for the site**: IAM → Roles → `srca-beanstalk-ec2-role` → *Add permissions* → *Create inline policy* → JSON → name it `srca-bedrock-ai`:
+3. **Permission for the site**: IAM → Roles → `srca-beanstalk-ec2-role` → *Add permissions* → *Create inline policy* → JSON → name it `srca-bedrock-ai`. The first statement covers the Messages API (`anthropic.…` model IDs); the second covers InvokeModel through a US or global inference profile (`us.anthropic.…` / `global.anthropic.…`), which can run the request in another region, so it has no region condition:
    ```json
    {
      "Version": "2012-10-17",
-     "Statement": [{
-       "Sid": "ClaudeOnBedrockForSrcaAiFeatures",
-       "Effect": "Allow",
-       "Action": "bedrock-mantle:CreateInference",
-       "Resource": "*",
-       "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
-     }]
+     "Statement": [
+       {
+         "Sid": "ClaudeOnBedrockMessagesApi",
+         "Effect": "Allow",
+         "Action": "bedrock-mantle:CreateInference",
+         "Resource": "*",
+         "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+       },
+       {
+         "Sid": "ClaudeOnBedrockInferenceProfiles",
+         "Effect": "Allow",
+         "Action": "bedrock:InvokeModel",
+         "Resource": [
+           "arn:aws:bedrock:*:*:inference-profile/*anthropic.claude-*",
+           "arn:aws:bedrock:*::foundation-model/anthropic.claude-*"
+         ]
+       }
+     ]
    }
    ```
 4. **Turn it on**: Beanstalk → `srca-env` → Configuration → Updates, monitoring and logging → Environment properties: `AI_MODEL` = `anthropic.claude-opus-5-5` (optional: `AI_REGION` = `us-east-2`, `AI_DAILY_LIMIT` = `150`). Apply.
+
+   **Which model ID.** The app picks the Bedrock API from the ID: `anthropic.claude-opus-5-5` uses the Messages API (bedrock-mantle); an ID starting `us.` or `global.` uses InvokeModel (bedrock-runtime) through that inference profile. In the class account (Dec 2026) the Messages API answered `404 model does not exist` for both Opus 5.5 and Opus 4.8, so use `us.anthropic.claude-opus-5-5` (stays in US regions), or `global.anthropic.claude-opus-5-5` if the US profile is refused. A profile may run a request in us-east-1 or us-west-2; if the organization's SCP blocks those regions the call fails with `AccessDenied`, which the AI tab shows.
 5. **Check**: sign in as an Admin → **AI** tab → **Run accuracy test**. After about a minute the page shows the model, the results and "AI answered 36". If it shows `AccessDenied`, the IAM policy or the organization's SCP is blocking Bedrock in us-east-2 (ask the account owner to allow `bedrock-mantle:*` there; don't change the SCP yourself). If it says the model isn't available, repeat step 2 or switch `AI_MODEL`.
 
 To turn the AI off at any time, remove `AI_MODEL`. Everything keeps working with rules and templates.

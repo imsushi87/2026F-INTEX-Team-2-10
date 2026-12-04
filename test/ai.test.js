@@ -279,3 +279,45 @@ test('the real Bedrock client sends a signed Messages API request and reads the 
     await new Promise((resolve) => mock.close(resolve));
   }
 });
+
+test('an inference-profile model ID uses InvokeModel on bedrock-runtime, and falls back to a schema-in-prompt retry', async () => {
+  const seen = [];
+  let rejectFormat = true;
+  const mock = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const parsed = JSON.parse(body);
+      seen.push({ url: req.url, auth: req.headers.authorization || '', body: parsed });
+      res.setHeader('content-type', 'application/json');
+      if (rejectFormat && parsed.output_config) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ message: 'Malformed input request: extraneous key [output_config] is not permitted' }));
+        return;
+      }
+      res.end(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 },
+        content: [{ type: 'text', text: '```json\n{"ok":true}\n```' }] }));
+    });
+  });
+  await new Promise((resolve) => mock.listen(0, resolve));
+  const env = { ...process.env };
+  Object.assign(process.env, {
+    AI_PROVIDER: 'bedrock', AI_MODEL: 'us.anthropic.claude-opus-5-5', AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_SECRET_ACCESS_KEY: 'test-secret',
+    ANTHROPIC_BEDROCK_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
+  });
+  delete process.env.AWS_SESSION_TOKEN;
+  try {
+    ai.setFake(null);
+    const r = await ai.askJson({ task: 'test', system: 'sys', input: 'hello', schema: { type: 'object' } });
+    assert.deepEqual(r, { ok: true, data: { ok: true }, model: 'us.anthropic.claude-opus-5-5' });
+    assert.equal(seen[0].url, '/model/us.anthropic.claude-opus-5-5/invoke');
+    assert.match(seen[0].auth, /^AWS4-HMAC-SHA256 .*\/bedrock\/aws4_request/, 'signed with SigV4 for bedrock');
+    assert.equal(seen[0].body.output_config.format.type, 'json_schema');
+    assert.equal(seen[1].body.output_config, undefined, 'retry drops the rejected setting');
+    assert.match(seen[1].body.system, /JSON schema/);
+    assert.ok(!('model' in seen[1].body), 'model goes in the path, not the body');
+  } finally {
+    process.env = env;
+    await new Promise((resolve) => mock.close(resolve));
+  }
+});

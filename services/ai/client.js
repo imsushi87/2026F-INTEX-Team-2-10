@@ -16,7 +16,9 @@
  *   a failure, a 5-minute pause before trying again (fast fallback, no pile-up).
  *
  * Environment properties:
- *   AI_MODEL        e.g. anthropic.claude-opus-5-5 (unset = AI off)
+ *   AI_MODEL        e.g. anthropic.claude-opus-5-5 (Messages API, bedrock-mantle) or
+ *                   us.anthropic.claude-opus-5-5 (InvokeModel through a US inference
+ *                   profile, bedrock-runtime); unset = AI off
  *   AI_REGION       default us-east-2
  *   AI_DAILY_LIMIT  default 150 calls per server per day
  *   AI_PROVIDER     bedrock (default) | fake (automated tests: canned answers)
@@ -25,7 +27,6 @@ const PAUSE_AFTER_FAILURE_MS = 5 * 60 * 1000;
 const TIMEOUT_MS = 40 * 1000; // under the load balancer's 60 s idle timeout
 
 const state = { day: '', calls: 0, pausedUntil: 0, lastError: null, lastOkAt: null };
-let client;
 let fake = null; // tests: (request) => object | throws
 
 const settings = () => ({
@@ -54,13 +55,24 @@ function status() {
   };
 }
 
-function bedrock(region) {
-  if (!client) {
+/**
+ * Which Bedrock API a model ID belongs to:
+ * - 'anthropic.claude-…'                    → Messages API endpoint (bedrock-mantle)
+ * - 'us.anthropic.…', 'global.anthropic.…'  → InvokeModel on bedrock-runtime, through a
+ *   cross-region inference profile (the IDs the Bedrock console lists for each model)
+ */
+const usesRuntime = (model) => /^(us|global|eu|apac|jp|au)\.|^arn:/.test(model);
+
+const clients = {};
+function bedrock(region, model) {
+  const kind = usesRuntime(model) ? 'runtime' : 'mantle';
+  if (!clients[kind]) {
     // Loaded only when AI is on, so laptops and tests don't need AWS at all.
-    const { AnthropicBedrockMantle } = require('@anthropic-ai/bedrock-sdk');
-    client = new AnthropicBedrockMantle({ awsRegion: region, timeout: TIMEOUT_MS, maxRetries: 1 });
+    const sdk = require('@anthropic-ai/bedrock-sdk');
+    const Client = kind === 'runtime' ? sdk.AnthropicBedrock : sdk.AnthropicBedrockMantle;
+    clients[kind] = new Client({ awsRegion: region, timeout: TIMEOUT_MS, maxRetries: 1 });
   }
-  return client;
+  return clients[kind];
 }
 
 /**
@@ -94,11 +106,11 @@ async function askJson({ task, system, input, schema, maxTokens = 4000, effort =
       if (!fake) throw new Error('no fake AI set');
       data = await fake({ task, ...request });
     } else {
-      const res = await bedrock(s.region).messages.create(request);
+      const res = await createMessage(bedrock(s.region, s.model), request, schema);
       if (res.stop_reason === 'refusal') return { ok: false, reason: 'The AI declined this request' };
       if (res.stop_reason === 'max_tokens') throw new Error('answer was cut off (max_tokens)');
       const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-      data = JSON.parse(text);
+      data = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''));
     }
     state.lastOkAt = new Date();
     state.lastError = null;
@@ -108,6 +120,25 @@ async function askJson({ task, system, input, schema, maxTokens = 4000, effort =
     state.pausedUntil = Date.now() + PAUSE_AFTER_FAILURE_MS;
     console.error(`[ai] ${task} failed, using fallback:`, state.lastError);
     return { ok: false, reason: state.lastError };
+  }
+}
+
+/**
+ * Send the request. If the API rejects the structured-output setting (older Bedrock
+ * APIs may not accept it), retry once with the schema in the instructions instead;
+ * the answer is still parsed and checked in code by every caller.
+ */
+async function createMessage(api, request, schema) {
+  try {
+    return await api.messages.create(request);
+  } catch (err) {
+    if (err.status !== 400 || !/output_config|format|schema|effort/i.test(String(err.message))) throw err;
+    console.error('[ai] structured output not accepted, retrying with the schema in the prompt:', String(err.message).slice(0, 200));
+    const { output_config: _ignored, ...rest } = request;
+    return api.messages.create({
+      ...rest,
+      system: `${request.system}\n\nAnswer with one JSON object only, no other text, matching this JSON schema:\n${JSON.stringify(schema)}`,
+    });
   }
 }
 
