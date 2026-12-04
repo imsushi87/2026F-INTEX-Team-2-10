@@ -3,8 +3,8 @@
 <section class="section">
   <div class="container confirm-card" role="status">
     <div class="confirm-icon" aria-hidden="true">✓</div>
-    <h1>Thank you. Your inquiry was sent.</h1>
-    <p class="lead">A member of the SR&amp;C team will reply within 5 business days. We’ve saved your details only to respond to you, as described in our <a href="/privacy">privacy policy</a>.</p>
+    <h1><%= locals.heading || 'Thank you. Your inquiry was sent.' %></h1>
+    <p class="lead"><%= locals.lead || 'A member of the SR&C team will reply within 5 business days.' %> We’ve saved your details only to respond to you, as described in our <a href="/privacy">privacy policy</a>.</p>
     <p class="actions-row"><a class="btn btn-primary" href="/our-work">Explore our work</a> <a class="text-link" href="/">Back to home</a></p>
   </div>
 </section>

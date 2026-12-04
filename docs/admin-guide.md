@@ -30,9 +30,9 @@ Good to know:
 
 | Role | Can do |
 |---|---|
-| **Admin** | Everything, plus **Export CSV**, the **Staff** page and the **Audit log** |
-| **Editor** | Update inquiries (status, owner, notes, archive), review field entries, edit and publish content, withdraw consent |
-| **Viewer** | Look at everything, change nothing |
+| **Admin** | Everything, plus deleting records, **Export CSV**, the **Staff** page and the **Audit log** |
+| **Editor** | Update inquiries (status, owner, notes, archive), review field entries, edit and publish content, withdraw consent, add and edit records under **Data** |
+| **Viewer** | Look at everything except **Data**, change nothing |
 
 Buttons your role can't use are hidden, and the server also refuses the action. Field app access is a separate tick box an Admin sets per person.
 
@@ -135,7 +135,22 @@ All on the **Staff** page; no developer needed.
 
 Suggested habit: once a week, filter by **Export** and **Login** and check nothing looks unusual.
 
-## 12. Sign-off test
+## 12. Data and university applications (Admins and Editors)
+
+**Data** lists every table in the database. Choose one to search, add or edit its records. Admins can also delete a record if nothing else uses it.
+
+- Lists the website depends on have locked names. History, photo and consent records are view only.
+- Projects, inquiries, stories and other records with their own screens link to those screens.
+- Documents, spending and board members can be managed here, but the public About page doesn't show them yet.
+
+**University applications:** teams apply from **Get Involved → University → Browse university projects → Apply**. The Dashboard shows how many are new.
+
+1. Open **Data → Applications** and choose the application.
+2. Under **Application scores**, choose **Add** to score it against the rubric.
+3. Change **Application status** and choose **Save changes**. The team isn't emailed automatically, so contact the team lead yourself.
+4. For an approved team, add each payment under **Milestones and funding**.
+
+## 13. Sign-off test
 
 Do these three tasks with SRCA staff watching (or doing them). Tick each when it works.
 

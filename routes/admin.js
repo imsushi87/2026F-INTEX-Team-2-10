@@ -30,6 +30,7 @@ const aiTriage = require('../services/ai/triage');
 const aiReplies = require('../services/ai/replies');
 const aiClient = require('../services/ai/client');
 const email = require('../services/email');
+const applications = require('../services/applications');
 
 const router = express.Router();
 
@@ -68,6 +69,9 @@ router.use(wrap(async (req, res, next) => {
 // AI-assisted features: triage, draft replies, donor updates, accuracy (routes/admin-ai.js).
 router.use(require('./admin-ai'));
 
+// Data: one set of screens to look after every table (routes/admin-data.js).
+router.use('/data', requirePermission('manageData'), require('./admin-data'));
+
 // 8. Dashboard: four key numbers, the no-response metric, recent inquiries.
 router.get('/', wrap(async (req, res) => {
   const all = await inquiries.allInquiries();
@@ -81,6 +85,7 @@ router.get('/', wrap(async (req, res) => {
     },
     overdue: inquiries.overdueFrom(all),
     recent: all.slice(0, 5),
+    newApplications: await applications.countNew(),
   });
 }));
 

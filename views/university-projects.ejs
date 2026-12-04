@@ -27,7 +27,8 @@
             <% if (opportunity.targetName) { %><p class="muted"><%= opportunity.targetName %></p><% } %>
             <h3><%= opportunity.title %></h3>
             <p><%= opportunity.description %></p>
-            <a class="btn btn-primary" href="/get-involved?type=University&amp;opportunity=<%= opportunity.id %>#inquiry">Ask about this project<span class="visually-hidden">: <%= opportunity.title %></span></a>
+            <a class="btn btn-primary" href="/university-projects/<%= opportunity.id %>/apply">Apply<span class="visually-hidden"> for <%= opportunity.title %></span></a>
+            <a class="text-link" href="/get-involved?type=University&amp;opportunity=<%= opportunity.id %>#inquiry">Ask about this project<span class="visually-hidden">: <%= opportunity.title %></span></a>
           </li>
         <% }) %>
       </ul>

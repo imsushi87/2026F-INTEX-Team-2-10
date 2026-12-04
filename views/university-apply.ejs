@@ -1,0 +1,71 @@
+<%# university-apply.ejs: a student team applies for one open project (OPENPROBLEM).
+    Same form rules as get-involved.ejs: novalidate, server-side checks, answers kept after an error,
+    an error summary at the top, and every value printed with the escaping tag. %>
+<%
+  const attrs = (n) => errors[n] ? `aria-invalid="true" aria-describedby="${n}-error"` : '';
+  const errorCount = Object.keys(errors).length;
+%>
+<%- include('partials/head', { title, description: 'Apply for an SR&C university project.' }) %>
+<section class="page-hero page-hero-tight">
+  <div class="container">
+    <a class="text-link" href="/university-projects">&larr; University projects</a>
+    <h1>Apply: <%= project.title %></h1>
+    <p class="lead"><%= project.description %></p>
+  </div>
+</section>
+<section class="section section-alt" aria-labelledby="form-title">
+  <div class="container">
+    <div class="form-card">
+      <h2 id="form-title">Team application</h2>
+      <p class="muted">Fields marked <span class="req" aria-hidden="true">*</span><span class="visually-hidden">with an asterisk</span> are required.</p>
+      <% if (errors.form) { %>
+        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary"><p><strong><%= errors.form %></strong></p><p>Or <a href="mailto:<%= site.contact.email %>">email us</a>.</p></div>
+      <% } else if (errorCount) { %>
+        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary">
+          <p><strong>Please fix <%= errorCount %> <%= errorCount === 1 ? 'thing' : 'things' %> below:</strong></p>
+          <ul><% Object.entries(errors).forEach(([n, m]) => { %><li><a href="#<%= n %>"><%= m %></a></li><% }) %></ul>
+        </div>
+      <% } %>
+      <form method="post" action="/university-projects/<%= project.id %>/apply" novalidate class="stack-form">
+        <%# Honeypot for bots: hidden from people and screen readers. %>
+        <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <%
+          const text = [
+            ['teamName', 'Team name', 100, 'off'], ['university', 'University', 100, 'organization'], ['program', 'Program or department', 100, 'off'],
+            ['leadFirst', 'Team lead’s first name', 50, 'given-name'], ['leadLast', 'Team lead’s last name', 50, 'family-name'],
+          ];
+        %>
+        <% text.forEach(([name, label, max, auto]) => { %>
+          <div class="field">
+            <label for="<%= name %>"><%= label %> <span class="req" aria-hidden="true">*</span></label>
+            <input id="<%= name %>" name="<%= name %>" maxlength="<%= max %>" autocomplete="<%= auto %>" required value="<%= values[name] || '' %>" <%- attrs(name) %>>
+            <%- include('partials/field-error', { errors, name }) %>
+          </div>
+        <% }) %>
+        <div class="field">
+          <label for="email">Team lead’s email <span class="req" aria-hidden="true">*</span></label>
+          <input id="email" name="email" type="email" maxlength="255" autocomplete="email" required value="<%= values.email || '' %>" <%- attrs('email') %>>
+          <%- include('partials/field-error', { errors, name: 'email' }) %>
+        </div>
+        <div class="field">
+          <label for="teamSize">Number of people on the team <span class="req" aria-hidden="true">*</span></label>
+          <input id="teamSize" name="teamSize" type="number" min="1" max="100" required value="<%= values.teamSize || '' %>" <%- attrs('teamSize') %>>
+          <%- include('partials/field-error', { errors, name: 'teamSize' }) %>
+        </div>
+        <div class="field">
+          <label for="proposal">Your proposal <span class="req" aria-hidden="true">*</span></label>
+          <p class="muted">What would you build or do, how long would it take, and how would it work with slow internet and unreliable power?</p>
+          <textarea id="proposal" name="proposal" rows="9" maxlength="5000" required <%- attrs('proposal') %>><%= values.proposal || '' %></textarea>
+          <%- include('partials/field-error', { errors, name: 'proposal' }) %>
+        </div>
+        <div class="field consent">
+          <label class="check"><input type="checkbox" id="consent" name="consent" value="yes" required<%= values.consent ? ' checked' : '' %> <%- attrs('consent') %>>
+            <span>I agree that SR&amp;C may store these details and contact our team about this application, as described in the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+          <%- include('partials/field-error', { errors, name: 'consent' }) %>
+        </div>
+        <button class="btn btn-primary btn-lg" type="submit">Send application</button>
+      </form>
+    </div>
+  </div>
+</section>
+<%- include('partials/footer') %>

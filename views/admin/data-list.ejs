@@ -1,0 +1,18 @@
+<%# admin/data-list.ejs: one table's records, newest first, with search. Filters are GET params. %>
+<%- include('partials/top', { title, subtitle: t.why || t.note || '',
+  actions: '<a class="btn btn-outline btn-sm" href="/admin/data">&larr; All data</a>' + (t.mode === 'edit' && !t.fixed ? ` <a class="btn btn-dark btn-sm" href="/admin/data/${t.name}/new">+ Add record</a>` : '') }) %>
+<% const pageLink = (n) => '?' + new URLSearchParams({ ...(q ? { q } : {}), page: n }); %>
+<section class="panel">
+  <form class="filter-bar" method="get" role="search">
+    <div class="field"><label for="q">Search</label><input id="q" name="q" type="search" value="<%= q %>" maxlength="100"></div>
+    <div class="filter-actions"><button class="btn btn-dark btn-sm" type="submit">Search</button><a class="btn btn-outline btn-sm" href="/admin/data/<%= t.name %>">Clear</a></div>
+  </form>
+  <% if (rows.length) { %><%- include('partials/data-rows', { t, columns, rows }) %><% } else { %><p role="status"><%= q ? 'No records match your search.' : 'No records yet.' %></p><% } %>
+  <% if (page > 1 || hasMore) { %>
+    <nav class="button-row" aria-label="Pages">
+      <% if (page > 1) { %><a class="btn btn-outline btn-sm" href="<%= pageLink(page - 1) %>">Newer</a><% } %>
+      <% if (hasMore) { %><a class="btn btn-outline btn-sm" href="<%= pageLink(page + 1) %>">Older</a><% } %>
+    </nav>
+  <% } %>
+</section>
+<%- include('partials/bottom') %>

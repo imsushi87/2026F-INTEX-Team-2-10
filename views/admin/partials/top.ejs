@@ -9,6 +9,7 @@
     { href: '/admin/donor-updates', label: 'Donor updates' },
     { href: '/admin/ai', label: 'AI' },
   ];
+  if (can('manageData')) nav.push({ href: '/admin/data', label: 'Data' });
   if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff', count: pendingStaff });
   if (can('viewAudit')) nav.push({ href: '/admin/audit', label: 'Audit log' });
   const current = (href) => href === '/admin' ? adminPath === '/' : adminPath.startsWith(href.replace('/admin', ''));

@@ -1,0 +1,19 @@
+<%# admin/partials/data-rows.ejs: a table of records. Pass t, columns and rows. Linked IDs show as names. %>
+<%
+  const show = (c, r) => {
+    const v = c.ref ? r[c.name + '__name'] : r[c.name];
+    return v === true ? 'Yes' : v === false ? 'No' : v === null || v === undefined || v === '' ? '—' : c.type === 'numeric' ? Number(v).toLocaleString('en-US') : v;
+  };
+%>
+<div class="table-wrap">
+  <table class="data-table">
+    <caption class="visually-hidden"><%= t.label %></caption>
+    <thead><tr><th scope="col">Record</th><% columns.forEach((c) => { %><th scope="col"><%= c.label %></th><% }) %></tr></thead>
+    <tbody>
+      <% rows.forEach((r) => { %>
+        <tr><td><a href="/admin/data/<%= t.name %>/<%= r[t.pk] %>"><%= t.mode === 'edit' && !t.fixed ? 'Edit' : 'View' %> <%= r[t.pk] %></a></td>
+        <% columns.forEach((c) => { %><td><%= show(c, r) %></td><% }) %></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

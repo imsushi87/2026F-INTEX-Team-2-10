@@ -16,6 +16,8 @@ const inquiries = require('../services/inquiries'); // CRM in PostgreSQL
 const notifications = require('../services/notifications'); // auto-reply email
 const aiAssist = require('../services/ai'); // AI triage + draft reply for staff (never sent automatically)
 const validateInquiry = require('../services/validate-inquiry');
+const dataTables = require('../services/data-tables'); // keeps form dropdowns matching the database
+const applications = require('../services/applications'); // university team applications
 
 const router = express.Router();
 // Pass errors from async handlers to the error page (Express 4 doesn't do this itself).
@@ -91,7 +93,7 @@ async function mapSites(programs) {
 // Shared lookups every public page can use. pageText('Home', 'Mission') is the
 // latest PUBLISHED version from Site management (or the built-in text).
 router.use(wrap(async (req, res, next) => {
-  const pageText = await content.publishedText();
+  const [pageText] = await Promise.all([content.publishedText(), dataTables.refreshLists()]);
   Object.assign(res.locals, {
     site, pillars, options, pageText, formatReportDate,
     paragraphs: (page, section) => pageText(page, section).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
@@ -189,6 +191,39 @@ router.get('/get-involved', wrap(async (req, res) => {
 router.get('/contact', (req, res) => res.redirect(301, '/get-involved#contact'));
 router.get('/university-projects', wrap(async (req, res) => {
   res.render('university-projects', { title: 'University Projects', opportunities: await catalog.openUniversityProjects() });
+}));
+
+// A student team applies for one open project. Assigned, closed and ended projects are a 404,
+// so nobody can apply for something that is no longer offered.
+const applicationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  handler: (req, res) => renderApply(res.status(429), req.project, applications.validate(req.body || {}).value,
+    { form: 'We’ve received several applications from your network. Please try again in an hour.' }),
+});
+const renderApply = (res, project, values, errors) => res.render('university-apply', { title: `Apply: ${project.title}`, project, values, errors });
+const loadProject = wrap(async (req, res, next) => {
+  req.project = (await catalog.openUniversityProjects()).find((p) => String(p.id) === req.params.id);
+  return req.project ? next() : next('route');
+});
+router.get('/university-projects/thanks', (req, res) => res.render('thanks', {
+  title: 'Thank you', heading: 'Thank you. Your application was sent.',
+  lead: 'SR&C staff will review your proposal and email your team lead.',
+}));
+router.get('/university-projects/:id/apply', loadProject, (req, res) => renderApply(res, req.project, {}, {}));
+router.post('/university-projects/:id/apply', loadProject, applicationLimiter, wrap(async (req, res) => {
+  const done = () => res.redirect(303, '/university-projects/thanks');
+  if (req.body.website) return done(); // honeypot: bots think it worked
+  const { value, errors } = applications.validate(req.body);
+  if (Object.keys(errors).length) return renderApply(res.status(422), req.project, value, errors);
+  let saved;
+  try {
+    saved = await applications.submit(req.project.id, value);
+  } catch (err) {
+    console.error(err);
+    return renderApply(res.status(503), req.project, value, { form: 'We couldn’t save your application just now. Your answers are still here. Please try again in a minute.' });
+  }
+  return saved.errors ? renderApply(res.status(422), req.project, value, saved.errors) : done();
 }));
 
 // Spam protection, part 2: at most 5 inquiries per hour from one network. Real people

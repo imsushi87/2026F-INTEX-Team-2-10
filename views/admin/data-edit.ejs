@@ -1,0 +1,69 @@
+<%# admin/data-edit.ejs: add, edit or view one record. The inputs come from the table's own columns
+    (services/data-tables.js), so required fields, lengths and dropdowns always match the database. %>
+<%- include('partials/top', { title, subtitle: t.why || t.note || '',
+  actions: `<a class="btn btn-outline btn-sm" href="/admin/data/${t.name}">&larr; ${t.label}</a>` }) %>
+<% const canEdit = t.mode === 'edit' && !(t.fixed && t.fields.length === 1); %>
+<section class="panel" aria-labelledby="record-title">
+  <div class="panel-head"><h2 id="record-title"><%= row ? 'Details' : 'New record' %></h2></div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <% if (locked) { %><p class="note">The website relies on this name, so it can’t be changed or deleted here.</p><% } %>
+  <% if (!canEdit) { %>
+    <dl>
+      <% t.columns.filter((c) => !c.pk).forEach((c) => { const v = c.ref ? row[c.name + '__name'] : row[c.name]; %>
+        <dt><strong><%= c.label %></strong></dt><dd><%= v === true ? 'Yes' : v === false ? 'No' : v ?? '—' %></dd>
+      <% }) %>
+    </dl>
+  <% } else { %>
+  <form method="post" action="/admin/data/<%= t.name %>/<%= row ? row[t.pk] : 'new' %>" class="stack-form">
+    <% t.fields.forEach((c) => {
+      const v = values[c.name] ?? ''; const req = c.required ? 'required' : ''; %>
+      <% if (c.type === 'boolean') { %>
+        <label class="check"><input type="checkbox" name="<%= c.name %>" value="yes"<%= v === true ? ' checked' : '' %>> <%= c.label %></label>
+      <% } else if (c.type !== 'timestamp') { %>
+        <div class="field">
+          <label for="<%= c.name %>"><%= c.label %><% if (!c.required) { %> <span class="optional">(optional)</span><% } %></label>
+          <% if (c.name === t.nameCol && locked) { %>
+            <input id="<%= c.name %>" value="<%= v %>" disabled>
+          <% } else if (c.ref || c.choices) {
+            const opts = c.ref ? choices[c.name] : c.choices.map((x) => ({ id: x, name: x })); %>
+            <select id="<%= c.name %>" name="<%= c.name %>" <%= req %>>
+              <option value=""><%= c.required ? 'Choose one' : 'None' %></option>
+              <% opts.forEach((o) => { %><option value="<%= o.id %>"<%= String(o.id) === String(v) ? ' selected' : '' %>><%= o.name %></option><% }) %>
+            </select>
+          <% } else if (c.type === 'longtext') { %>
+            <textarea id="<%= c.name %>" name="<%= c.name %>" rows="5" maxlength="10000" <%= req %>><%= v %></textarea>
+          <% } else { %>
+            <input id="<%= c.name %>" name="<%= c.name %>" <%= req %> value="<%= v %>"
+              type="<%= c.type === 'date' ? 'date' : ['integer', 'numeric'].includes(c.type) ? 'number' : c.name.endsWith('email') ? 'email' : 'text' %>"
+              <% if (c.type === 'numeric') { %>step="any"<% } %> <% if (c.max) { %>maxlength="<%= c.max %>"<% } %>>
+          <% } %>
+        </div>
+      <% } %>
+    <% }) %>
+    <button class="btn btn-dark" type="submit"><%= row ? 'Save changes' : 'Add record' %></button>
+  </form>
+  <% } %>
+</section>
+
+<% related.forEach((r) => { %>
+<section class="panel" aria-labelledby="rel-<%= r.table.name %>">
+  <div class="panel-head">
+    <h2 id="rel-<%= r.table.name %>"><%= r.table.label %></h2>
+    <a class="btn btn-outline btn-sm" href="/admin/data/<%= r.table.name %>/new?<%= r.col %>=<%= row[t.pk] %>">+ Add<span class="visually-hidden"> to <%= r.table.label %></span></a>
+  </div>
+  <% if (r.rows.length) { %><%- include('partials/data-rows', { t: r.table, columns: listColumns(r.table), rows: r.rows }) %><% } else { %><p>None yet.</p><% } %>
+  <% if (r.hasMore) { %><p class="note">Showing the newest 20.</p><% } %>
+</section>
+<% }) %>
+
+<% if (row && canEdit && !locked && can('deleteData')) { %>
+<section class="panel panel-danger" aria-labelledby="delete-title">
+  <div class="panel-head"><h2 id="delete-title">Delete this record</h2></div>
+  <p class="note">This can’t be undone. Details that belong only to this record, such as an application’s scores, are deleted with it.</p>
+  <form method="post" action="/admin/data/<%= t.name %>/<%= row[t.pk] %>/delete" class="stack-form">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> Yes, delete this record</label>
+    <button class="btn btn-danger" type="submit">Delete</button>
+  </form>
+</section>
+<% } %>
+<%- include('partials/bottom') %>

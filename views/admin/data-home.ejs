@@ -1,0 +1,24 @@
+<%# admin/data-home.ejs: every table, grouped by job. Tables with their own screen link straight to it. %>
+<%- include('partials/top', { title, subtitle: 'Look up, add and correct records in every part of the system.' }) %>
+<% groups.forEach((g, i) => { %>
+<section class="panel" aria-labelledby="group-<%= i %>">
+  <div class="panel-head"><h2 id="group-<%= i %>"><%= g.group %></h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption class="visually-hidden"><%= g.group %></caption>
+      <thead><tr><th scope="col">Records</th><th scope="col">How many</th><th scope="col">What you can do</th></tr></thead>
+      <tbody>
+        <% g.tables.forEach((t) => {
+          const adminOnly = (t.name === 'staffuser' && !can('manageStaff')) || (t.name === 'auditlog' && !can('viewAudit')); %>
+          <tr>
+            <td><% if (adminOnly) { %><%= t.label %><% } else { %><a href="<%= t.mode === 'own' ? t.href : '/admin/data/' + t.name %>"><%= t.label %></a><% } %></td>
+            <td><%= t.count.toLocaleString('en-US') %></td>
+            <td><%= t.why || (t.fixed ? 'View. The website relies on this list.' : can('deleteData') ? 'Add, edit and delete' : 'Add and edit') %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% }) %>
+<%- include('partials/bottom') %>
