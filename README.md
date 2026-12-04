@@ -132,7 +132,8 @@ npm test
 | --- | --- |
 | `npm` is unknown | Install Node.js, close and reopen the terminal, and run `npm --version`. |
 | `Cannot find module` or a dependency is missing after pulling | Confirm you are in the folder with `package.json`, then run `npm ci` and restart the app. |
-| Database connection or table error | Check that local PostgreSQL is running and `.env` points to the database from step 2. Run `npm run db:check`. |
+| `ECONNREFUSED` connecting to PostgreSQL | Check that the local PostgreSQL server is running and that `DB_HOST` and `DB_PORT` match your pgAdmin connection. Then run `npm run db:check`. |
+| `password authentication failed` or `relation "inquiry" does not exist` | For a password error, check the PostgreSQL username and password in `.env`. For a missing table, compare `DB_NAME` with the database selected in pgAdmin and confirm both SQL scripts completed on that disposable database. |
 | The demo login asks for a code | Sign in first at `/admin/login` and scan the account's QR code. If the account is live, ask an Admin for help rather than rerunning the seed script. |
 | Port 3000 is in use | Stop the other dev server or set `PORT=3001` in `.env`, restart, and open `http://localhost:3001/`. |
 
@@ -155,9 +156,9 @@ GitHub Actions: test against disposable PostgreSQL --> package in S3 --> deploy 
 ```
 
 - **Public pages and forms** use [routes/public.js](routes/public.js), [views](views/), and [public](public/). Leaflet and OpenStreetMap provide the interactive map. DejaVu Sans and Lora are self-hosted, with shared light and dark themes. [Brand assets and exports](docs/brand/README.md) are available for handoff.
-- **Inquiries and content** use [services/inquiries.js](services/inquiries.js), [services/content.js](services/content.js), and [routes/admin.js](routes/admin.js). Information is stored in PostgreSQL, including status history, notes, drafts, published versions, and audit records. [Editable page sections](data/page-sections.js) define what staff can change. Public service totals use approved project reports. Employment uses the latest approved headcount per active business.
+- **Inquiries and content** use [services/inquiries.js](services/inquiries.js), [services/content.js](services/content.js), and [routes/admin.js](routes/admin.js). When a visitor submits **Get Involved**, `POST /get-involved` validates the form. A PostgreSQL transaction saves the contact, inquiry, selected interests, and initial status history together. The staff list reads the saved inquiry, and a status change adds a history record. [Editable page sections](data/page-sections.js) define which text staff can draft and publish. Public service totals use approved project reports. Employment uses the latest approved headcount per active business.
 - **Staff access** uses [routes/auth.js](routes/auth.js), [middleware/auth.js](middleware/auth.js), and [services/session.js](services/session.js). Passwords are hashed, staff use authenticator codes, and PostgreSQL-backed sessions work across server restarts. Permissions are checked on the server. The audit log records staff actions including inquiry changes, approvals, and exports.
-- **Field collection** uses [routes/field.js](routes/field.js), [public/field/outbox.js](public/field/outbox.js), and [services/field-entries.js](services/field-entries.js). Photos upload separately after the entry. The browser caches the shell through [the service worker](views/field/sw.js). Approved reports update public results and map details.
+- **Field collection** uses [routes/field.js](routes/field.js), [public/field/outbox.js](public/field/outbox.js), and [services/field-entries.js](services/field-entries.js). Once connected, the outbox sends the record to `POST /api/field/entries` with its device-generated ID. If the photo fails to upload, the phone retries the separate photo request using that same ID. For troubleshooting, an inquiry in **Inquiries** confirms the public form path, while an entry in **Field entries** confirms the field record arrived even if its photo is pending. The browser caches the field screens through [the service worker](views/field/sw.js).
 - **Integrations** use [services/notifications.js](services/notifications.js) and [services/ai](services/ai/). The inquiry is saved before background processing. Optional follow-up includes acknowledgments, owner notifications, and reminders once an inquiry has gone more than five business days without a first response. AI prompts omit photos, field notes, and GPS. The application removes known identifying details from text before sending relevant content to Bedrock. See the [email setup](docs/email-setup.md) and [AI feature guide](docs/ai-features.md).
 
 ## Contribute changes
@@ -176,9 +177,13 @@ Only the designated AWS owner or maintainer needs this section. The maintainer n
 2. Open [GitHub Actions](https://github.com/imsushi87/2026F-INTEX-Team-2-10/actions/workflows/deploy.yml). PRs targeting `main` test with a fresh schema, sample data, and seeded staff. Pushes to `main` test again, then deploy automatically if the tests pass. GitHub authenticates to AWS via OIDC. The S3 bucket in the deploy workflow stores application builds.
 3. For email, the AWS owner verifies the sender domain and sets `EMAIL_FROM` using the [SES setup guide](docs/email-setup.md). For Bedrock, verify model access and permissions before setting `AI_MODEL`, following the [AI guide](docs/ai-features.md). Code deployment and AWS service activation are separate steps.
 
+After a release, open the Actions run for the commit and check that both the **test** and **deploy** jobs passed. If app health is OK but database health fails, start with the RDS connection checklist in the runbook. If the issue began with the new application version, the maintainer can redeploy the previous working Beanstalk version. That rolls back the application code while keeping the database and its records in place. See the [rollback steps](docs/runbook.md#6-bad-deploy-and-rollback).
+
 ### Database upgrades
 
 Deploying code leaves the RDS schema in place. An AWS maintainer should use the [runbook](docs/runbook.md) and apply the relevant additive script to an existing database. Keep the create, populate, and demo seed commands on disposable databases.
+
+Before applying a migration to RDS, take a snapshot and confirm the database name and endpoint. Afterward, check `/health/db` and try the feature that the migration enables. A healthy connection only verifies that the app can reach PostgreSQL.
 
 | Script | What it enables on an existing database |
 | --- | --- |
