@@ -138,11 +138,15 @@ test('Editors approve entries (audited); approved results reach the public site;
   const entry = {
     deviceEntryId: id, version: 1, businessId: 1, entryType: 'Business metrics', entryDate: today, createdOnDevice: new Date().toISOString(),
     latitude: -9.44, longitude: 159.96, metrics: [{ metricTypeId: 3, value: 9 }, { metricTypeId: 5, value: 4200 }],
+    note: 'Private field note for review',
     photo: { caption: 'Test café', altText: 'Test café counter' }, consents: [{ consentFirst: 'Lu', consentLast: 'Test', consentMethod: 'Verbal', consentDate: today }],
   };
   await phone.postJson('/api/field/entries', entry);
   await phone.postJpeg(`/api/field/entries/${id}/photo`, JPEG);
   const { fieldentryid: entryId } = await db('fieldentry').where('deviceentryid', id).first('fieldentryid');
+  const pendingHome = await client().get('/');
+  assert.equal(pendingHome.status, 200);
+  assert.doesNotMatch(pendingHome.text, /class="stat-value">9<\/strong>\s*<span class="stat-label">employees at SR&amp;C businesses/, 'a pending headcount stays off the homepage');
 
   const viewer = client();
   await signIn(viewer, STAFF.VIEWER);
@@ -162,8 +166,16 @@ test('Editors approve entries (audited); approved results reach the public site;
   const work = await client().get('/our-work');
   assert.match(work.text, /<dd>9<\/dd>/, 'people employed from the latest approved entry');
   assert.match(work.text, /SI\$4,200 \(about US\$\d+\)/, 'revenue in SBD with a USD estimate');
+  const home = await client().get('/');
+  assert.equal(home.status, 200);
+  assert.match(home.text, /class="stat-value">9<\/strong>\s*<span class="stat-label">employees at SR&amp;C businesses<\/span>\s*<span class="stat-date">Approved through <time datetime="\d{4}-\d{2}-\d{2}"/, 'approved headcount and its review date reach the homepage');
   const map = await client().get('/impact-map');
   assert.ok(map.text.includes(`/uploads/field/${id}-1.jpg`), 'consented photo on the map');
+  const profile = await client().get('/impact-map/business-1');
+  assert.equal(profile.status, 200);
+  assert.match(profile.text, /<dt>Employees<\/dt><dd>9<\/dd>/);
+  assert.doesNotMatch(profile.text, /Private field note for review/);
+  assert.ok(profile.text.includes(`/uploads/field/${id}-1.jpg`), 'consented photo on the location page');
 
   // Someone pictured withdraws consent: the photo comes off the public site; the row stays.
   const consent = await db('photoconsent as pc').join('entryphoto as ep', 'ep.photoid', 'pc.photoid').where('ep.fieldentryid', entryId).first('pc.photoconsentid');
@@ -171,6 +183,7 @@ test('Editors approve entries (audited); approved results reach the public site;
   await editor.post(`/admin/consent/photo/${consent.photoconsentid}/withdraw`, { back: `/admin/field-entries?id=${entryId}` });
   assert.equal((await db('photoconsent').where('photoconsentid', consent.photoconsentid).first('withdrawn')).withdrawn, true);
   assert.ok(!(await client().get('/impact-map')).text.includes(`/uploads/field/${id}-1.jpg`), 'photo hidden after withdrawal');
+  assert.ok(!(await client().get('/impact-map/business-1')).text.includes(`/uploads/field/${id}-1.jpg`), 'photo removed from location page after withdrawal');
 
   // The phone edits the entry after it was approved: nothing is overwritten; staff choose.
   const late = await phone.postJson('/api/field/entries', { ...entry, version: 2, baseVersion: 1, metrics: [{ metricTypeId: 3, value: 10 }] });
@@ -295,6 +308,19 @@ test('the public inquiry form is rate limited (spam protection)', async () => {
   assert.equal(blocked.status, 429);
   assert.ok(blocked.text.includes('Please try again later'));
   assert.ok(blocked.text.includes('value="Spam"'), 'their answers are kept');
+});
+
+test('open university projects lead to a prefilled inquiry', async () => {
+  const c = client();
+  const board = await c.get('/university-projects');
+  assert.equal(board.status, 200);
+  assert.match(board.text, /Water tank sensor/);
+  assert.doesNotMatch(board.text, /Café inventory system/, 'assigned projects stay off the board');
+  const inquiry = await c.get('/get-involved?type=University&opportunity=2');
+  assert.equal(inquiry.status, 200);
+  assert.match(inquiry.text, /Our team is interested in the Water tank sensor project/);
+  assert.match(inquiry.text, /name="support" value="Student projects" checked/);
+  assert.match(inquiry.text, /name="pillars" value="basic-needs" checked/);
 });
 
 test('every admin page renders for each role', async () => {

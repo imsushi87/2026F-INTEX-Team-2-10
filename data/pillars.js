@@ -12,7 +12,7 @@ module.exports = [
     color: 'blue',
     icon: 'education.svg',
     photo: null, // Client photos of children need guardian consent before use, so this pillar uses its icon for now.
-    stat: { value: '977', label: 'children and youth in school this year' },
+    result: { metric: 'Students served', label: 'students served' },
     summary: 'Paying school fees and providing essentials so children in the Solomon Islands can stay in school.',
     problem: 'In the Solomon Islands, families pay school fees. Without help, many children simply can’t attend.',
     points: [
@@ -29,7 +29,7 @@ module.exports = [
     color: 'green',
     icon: 'basic-needs.svg',
     photo: { src: '/img/photos/water-tank-women.webp', alt: 'Janis Lindley with local residents beside a new water tank donated by The Church of Jesus Christ of Latter-day Saints', width: 600, height: 800 },
-    stat: { value: '105', label: 'WASH stations built, serving 450+ people' },
+    result: { metric: 'People served', label: 'people served' },
     summary: 'Building water and sanitation stations, repairing homes, and feeding families with no other support.',
     problem: 'Safe water, a sound roof and enough food come before school or work can.',
     points: [
@@ -46,7 +46,7 @@ module.exports = [
     color: 'gold',
     icon: 'jobs.svg',
     photo: { src: '/img/photos/business-class.webp', alt: 'A group of women around a table at an SR&C small business class', width: 720, height: 540 },
-    stat: { value: '110', label: 'local employees' },
+    result: { metric: 'Employees', label: 'employees at SR&C businesses' },
     summary: 'A job first, then a business: SR&C starts businesses, hires locally, and teaches people to work before they run their own.',
     problem: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',
     points: [

@@ -1,0 +1,44 @@
+<%- include('partials/head', { title, description: location.detail }) %>
+
+<section class="page-hero page-hero-tight">
+  <div class="container">
+    <a class="text-link" href="/impact-map?pillar=<%= location.pillar %>#list-title">&larr; Impact Map</a>
+    <h1><%= location.name %></h1>
+    <p class="lead"><%= location.province %></p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="project-results">
+  <div class="container location-report<%= location.photo ? ' split' : '' %>">
+    <div>
+      <p class="lead"><%= location.detail %></p>
+      <p class="site-status"><%= location.result %></p>
+      <h2 id="project-results">Latest approved field report</h2>
+      <% if (report) { %>
+        <p class="muted report-dates">
+          <span>Recorded <time datetime="<%= report.entryDate %>"><%= formatReportDate(report.entryDate) %></time></span>
+          <% if (report.reviewedDate) { %><span>Approved <time datetime="<%= report.reviewedDate %>"><%= formatReportDate(report.reviewedDate) %></time></span><% } %>
+        </p>
+        <% if (report.metrics.length) { %>
+          <dl class="fact-list">
+            <% report.metrics.forEach((metric) => { %>
+              <div><dt><%= metric.name %></dt><dd><%= metric.value.toLocaleString('en-US') %><% if (metric.unit === 'SBD') { %> SBD<% } %></dd></div>
+            <% }) %>
+          </dl>
+        <% } else { %>
+          <p>SR&amp;C staff approved this update from the field.</p>
+        <% } %>
+        <p class="muted">This demo includes sample field reports.</p>
+      <% } else { %>
+        <p>Results appear here after an SR&amp;C staff member approves the first field report.</p>
+      <% } %>
+      <p class="actions-row">
+        <a class="btn btn-primary" href="/get-involved?type=Donor&amp;pillar=<%= location.pillar %>#inquiry">Ask about supporting this work</a>
+        <a class="text-link" href="/our-work#<%= location.pillar %>">Explore this pillar <span aria-hidden="true">&rarr;</span></a>
+      </p>
+    </div>
+    <% if (location.photo) { %><img class="split-photo" src="<%= location.photo %>" alt="<%= location.photoAlt %>" loading="lazy" decoding="async"><% } %>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

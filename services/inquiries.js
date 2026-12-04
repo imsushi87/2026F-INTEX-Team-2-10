@@ -162,6 +162,9 @@ async function otherInquiries(inquiry) {
 }
 
 // ---- Writing -----------------------------------------------------------------
+// The application can roll out independently of the optional retry migration.
+const supportsSubmissionTokens = () => db.schema.hasColumn('inquiry', 'submissiontoken');
+
 /**
  * Save a Get Involved form submission. One transaction: the contact, the
  * organization, the inquiry and its picks are saved together or not at all.
@@ -169,6 +172,13 @@ async function otherInquiries(inquiry) {
 async function addInquiry(v) {
   return db.transaction(async (trx) => {
     const email = v.email.trim().toLowerCase();
+
+    if (v.submissionToken) {
+      // Serialize retries of the same submission before touching contacts or history.
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [v.submissionToken]);
+      const existing = await trx('inquiry').where('submissiontoken', v.submissionToken).first('inquiryid');
+      if (existing) return { id: existing.inquiryid };
+    }
 
     // A returning visitor keeps one CONTACT row; their latest name and phone win.
     const [{ contactid }] = await trx('contact')
@@ -200,6 +210,7 @@ async function addInquiry(v) {
     const lookup = (table, col, idCol, value) => trx.raw(`(SELECT ${idCol} FROM ${table} WHERE ${col} = ?)`, [value]);
     const [{ inquiryid }] = await trx('inquiry').insert({
       contactid,
+      ...(v.submissionToken ? { submissiontoken: v.submissionToken } : {}),
       inquirytypeid: lookup('inquirytype', 'inquirytype', 'inquirytypeid', v.type),
       inquirystatusid: lookup('inquirystatus', 'inquirystatus', 'inquirystatusid', 'New'),
       orgid: orgId,
@@ -325,7 +336,7 @@ function businessDaysSince(date) {
 const overdueFrom = (rows) => rows.filter((i) => !i.spamFlag && !i.firstResponseDate && businessDaysSince(i.submittedAt) > 5);
 
 module.exports = {
-  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry, setInquiryArchived,
+  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry, setInquiryArchived, supportsSubmissionTokens,
   staffOptions, businessDaysSince, overdueFrom,
   statuses: options.statuses,
 };

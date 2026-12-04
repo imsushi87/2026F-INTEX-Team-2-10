@@ -85,24 +85,24 @@
   // Android's back button: every screen except Home/sign-in adds one history step, so
   // back goes to the previous form step (or Home) instead of closing the app and the entry.
   var current = null, ignorePop = false;
-  var VIEWS = ['login', 'home', 'choose', 'new', 'saved', 'queue'];
+  var VIEWS = ['login', 'home', 'choose', 'new', 'saved', 'queue', 'storage'];
   function show(name) {
     current = name;
     VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
-    $('tabbar').hidden = name === 'login';
-    $('field-sign-out').hidden = name === 'login';
+    $('tabbar').hidden = name === 'login' || name === 'storage';
+    $('field-sign-out').hidden = name === 'login' || name === 'storage';
     var tab = name === 'choose' || name === 'saved' ? 'new' : name;
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) {
       if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     var inApp = history.state && history.state.fieldApp;
-    if (name === 'home' || name === 'login') {
+    if (name === 'home' || name === 'login' || name === 'storage') {
       if (inApp) { ignorePop = true; history.back(); }
     } else if (!inApp) {
       history.pushState({ fieldApp: true }, '');
     }
     window.scrollTo(0, 0);
-    updateTabCount();
+    if (name !== 'storage') updateTabCount();
     if (name === 'home') renderHome();
     if (name === 'queue') renderQueue();
     if (name === 'saved') renderSaved();
@@ -112,7 +112,7 @@
     if (current === 'choose' && chooseMode === 'change') { show('new'); history.pushState({ fieldApp: true }, ''); return; }
     if (current === 'new' && step > 1) { goStep(step - 1); history.pushState({ fieldApp: true }, ''); return; }
     if (current === 'new' && !confirmLeave()) { history.pushState({ fieldApp: true }, ''); return; }
-    if (current !== 'home' && current !== 'login') show('home');
+    if (current !== 'home' && current !== 'login' && current !== 'storage') show('home');
   });
 
   // Leaving a half-filled entry asks first, so a stray tap doesn't throw away work.
@@ -347,7 +347,7 @@
     if (current === 'saved') renderSaved();
   }
   function syncNow(manual) {
-    if (!user() || $('field-sign-out').disabled) return Promise.resolve();
+    if (!user() || current === 'storage' || $('field-sign-out').disabled) return Promise.resolve();
     if (!navigator.onLine) { if (manual) toast('No signal. Entries are safe on this phone.'); refresh(); return Promise.resolve(); }
     refresh();
     return Outbox.sync().then(function () {
@@ -519,9 +519,9 @@
     $('people').textContent = ''; personCount = 0;
     ((existing && existing.consents && existing.consents.length) ? existing.consents : [null]).forEach(addPerson);
     showPhoto();
-    goStep(1);
     dirty = false;
     show('new');
+    goStep(1);
     // Fixing an entry the office couldn't accept: say what to change, right at the top.
     if (existing && existing.status === 'rejected' && existing.error) {
       $('form-error').textContent = 'Needs fixing: ' + existing.error;
@@ -540,6 +540,7 @@
     if (n === 2) $('note-label').textContent = typeInfo(entryType).needsStory ? 'The story (required)' : 'Short note (optional)';
     if (n === 3) { updateConsent(); renderSummary(); }
     window.scrollTo(0, 0);
+    form.querySelector('[data-step="' + n + '"] h1').focus({ preventScroll: true });
   }
 
   function fail(msg, focusEl) {
@@ -742,49 +743,85 @@
   $('saved-home').addEventListener('click', function () { show('home'); });
 
   // ---------- start up ----------
+  var offlineTimer;
+  function offlineReady() {
+    clearTimeout(offlineTimer);
+    $('offline-status').textContent = '';
+    $('offline-retry').hidden = true;
+  }
+  function offlineUnavailable() {
+    clearTimeout(offlineTimer);
+    $('offline-status').textContent = 'Offline reopening isn’t ready. Stay connected and retry setup before going out of signal.';
+    $('offline-retry').hidden = !('serviceWorker' in navigator);
+  }
+  function prepareOffline() {
+    if (!('serviceWorker' in navigator)) { offlineUnavailable(); return; }
+    if (navigator.serviceWorker.controller) { offlineReady(); return; }
+    $('offline-status').textContent = 'Preparing offline access…';
+    $('offline-retry').hidden = true;
+    clearTimeout(offlineTimer);
+    offlineTimer = setTimeout(offlineUnavailable, 12000);
+    navigator.serviceWorker.register('/field/sw.js', { scope: '/field' }).catch(offlineUnavailable);
+  }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/field/sw.js', { scope: '/field' }).catch(function () {});
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (navigator.serviceWorker.controller) offlineReady();
+    });
     navigator.serviceWorker.addEventListener('message', function (ev) {
       if (ev.data === 'outbox-updated') refresh();
     });
   }
+  $('offline-retry').addEventListener('click', prepareOffline);
+  prepareOffline();
+
+  function showStorageError() {
+    show('storage');
+    $('storage-title').focus();
+  }
   updateNet();
   function openSavedView() {
     var u = user();
-    (u ? Outbox.setOwner(u.email) : Promise.resolve()).then(function () {
+    return (u ? Outbox.setOwner(u.email) : Promise.resolve()).then(function () {
       show(u ? 'home' : 'login');
       updateNet();
-    });
+    }).catch(showStorageError);
   }
 
-  if (navigator.onLine) {
-    // The portal and field app share a session. Keep the cached app shell free
-    // of staff data and check the live session before showing the field home.
-    var sessionCheck = new AbortController();
-    var sessionTimeout = setTimeout(function () { sessionCheck.abort(); }, 5000);
-    fetch('/api/field/me', {
-      credentials: 'same-origin', cache: 'no-store', signal: sessionCheck.signal,
-    }).then(function (response) {
-      Outbox.lastReached = Date.now();
-      if (response.status === 401 || response.status === 403) {
-        if (user()) signInAgain(); else openSavedView();
-        return;
-      }
-      if (!response.ok) throw new Error('Couldn’t check the staff session');
-      return response.json().then(function (staff) {
-        store(USER_KEY, { name: staff.name, email: staff.email });
-        Outbox.authRequired = false;
-        return Outbox.setOwner(staff.email);
-      }).then(function () {
-        show('home');
-        syncNow();
-      });
-    }).catch(function () {
-      Outbox.lastUnreachable = Date.now();
-      openSavedView();
-    }).finally(function () { clearTimeout(sessionTimeout); });
-  } else {
-    openSavedView();
+  function startField() {
+    return Outbox.all().then(openFieldSession).catch(showStorageError);
   }
+
+  function openFieldSession() {
+    if (navigator.onLine) {
+      // The portal and field app share a session. Keep the cached app shell free
+      // of staff data and check the live session before showing the field home.
+      var sessionCheck = new AbortController();
+      var sessionTimeout = setTimeout(function () { sessionCheck.abort(); }, 5000);
+      return fetch('/api/field/me', {
+        credentials: 'same-origin', cache: 'no-store', signal: sessionCheck.signal,
+      }).then(function (response) {
+        Outbox.lastReached = Date.now();
+        if (response.status === 401 || response.status === 403) {
+          if (user()) signInAgain(); else return openSavedView();
+          return;
+        }
+        if (!response.ok) throw new Error('Couldn’t check the staff session');
+        return response.json().then(function (staff) {
+          store(USER_KEY, { name: staff.name, email: staff.email });
+          Outbox.authRequired = false;
+          return Outbox.setOwner(staff.email);
+        }).then(function () {
+          show('home');
+          syncNow();
+        });
+      }).catch(function () {
+        Outbox.lastUnreachable = Date.now();
+        return openSavedView();
+      }).finally(function () { clearTimeout(sessionTimeout); });
+    }
+    return openSavedView();
+  }
+  $('storage-retry').addEventListener('click', startField);
+  startField();
   setInterval(function () { if (navigator.onLine) syncNow(); }, 30000);
 })();

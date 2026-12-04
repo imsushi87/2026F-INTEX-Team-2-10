@@ -2,7 +2,9 @@
     Left: the CONTACT and this INQUIRY's answers. Right: status, owner, first reply, spam and a new NOTE
     (one form, one Save). Below: NOTE rows and STATUSHISTORY rows for this inquiry. %>
 <%- include('partials/top', { title: inquiry.name, subtitle: inquiry.type + ' · received ' + fmtDate(inquiry.submittedAt),
-  actions: '<a class="btn btn-outline btn-sm" href="/admin/inquiries">&larr; All inquiries</a>' }) %>
+  actions: inquiry.archivedAt
+    ? '<a class="btn btn-outline btn-sm" href="/admin/inquiries?archived=1">&larr; Archived inquiries</a>'
+    : '<a class="btn btn-outline btn-sm" href="/admin/inquiries">&larr; Current inquiries</a>' }) %>
 
 <% if (inquiry.archivedAt) { %><p class="alert alert-info">Archived on <%= fmtDate(inquiry.archivedAt) %>. This inquiry is in the Archived list.</p><% } %>
 <% if (saved) { %><div class="alert alert-success" role="status">Changes saved.</div><% } %>
@@ -64,7 +66,7 @@
       <label class="check"><input type="checkbox" name="spamFlag" value="yes"<%= inquiry.spamFlag ? ' checked' : '' %>> This is spam</label>
       <button class="btn btn-dark" type="submit">Save changes</button>
     </form>
-    <form method="post" action="/admin/inquiries/<%= inquiry.id %>/archive">
+    <form method="post" action="/admin/inquiries/<%= inquiry.id %>/archive" class="archive-inquiry-form">
       <button class="btn btn-outline" type="submit" name="action" value="<%= inquiry.archivedAt ? 'restore' : 'archive' %>"><%= inquiry.archivedAt ? 'Restore inquiry' : 'Archive inquiry' %></button>
     </form>
     <% } else { %><p class="note">View only: your role can’t make changes here.</p><% } %>

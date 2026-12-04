@@ -141,8 +141,9 @@ Everything staff create or change is stored in PostgreSQL (nothing is kept only 
 - **Consent:** a story or photo is public only when everyone in it gave consent (a guardian for children)
   and nobody has withdrawn it. Staff withdraw consent from Site management or Field entries; the row is
   kept with who and when, and the item leaves the public site immediately.
-- **Still static:** the headline stats in `data/site.js` (SRCA's own program figures) should become a
-  sum over approved `ENTRYMETRIC` rows once real field data exists.
+- **Public results:** Home and Our Work show dated metrics from approved field reports.
+  Service counts add across active projects; employment uses the latest approved headcount
+  per active business. The November 2026 program snapshot remains available on Our Work.
 - **Who did it:** notes, status changes, reviews and exports are credited to the signed-in staff
   member (`req.staff.id` from the session). Every create, update, publish, approval, consent withdrawal,
   sign-in and CSV export is written to `AUDITLOG`, including inquiry status, owner, spam
@@ -233,4 +234,4 @@ The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `src
 - AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
 - `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
 - **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
-- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Schema changes need a small change script, run by hand.
+- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Apply `database/002_inquiry_submission_token.sql` to enable duplicate protection for inquiry retries on an existing database. The form still accepts submissions on the previous schema and offers a contact link if it can't confirm receipt.

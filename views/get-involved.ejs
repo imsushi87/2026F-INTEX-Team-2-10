@@ -32,6 +32,7 @@
           <h3><%= p.title %></h3>
           <p><%= p.text %></p>
           <a class="btn <%= p.type === 'Donor' ? 'btn-primary' : 'btn-outline' %>" href="/get-involved?type=<%= p.type %>#inquiry" data-pick-type="<%= p.type %>"><%= p.cta %></a>
+          <% if (p.type === 'University') { %><a class="text-link" href="/university-projects">Browse university projects <span aria-hidden="true">&rarr;</span></a><% } %>
         </li>
       <% }) %>
     </ul>
@@ -46,7 +47,7 @@
 
       <% if (errors.form) { %>
         <%# Save failed on our side (database down): say so plainly; the answers below are kept. %>
-        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary"><p><strong><%= errors.form %></strong></p></div>
+        <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary"><p><strong><%= errors.form %></strong></p><p>Or <a href="mailto:<%= site.contact.email %>">email us</a>.</p></div>
       <% } else if (errorCount) { %>
         <%# Error summary at the top, focused by site.js so screen readers announce it (WCAG 3.3.1). %>
         <div class="alert alert-error" role="alert" tabindex="-1" id="error-summary">
@@ -55,7 +56,9 @@
         </div>
       <% } %>
 
-      <form method="post" action="/get-involved#inquiry" novalidate class="inquiry-form" id="inquiry-form">
+      <form method="post" action="/get-involved#inquiry" novalidate class="inquiry-form" id="inquiry-form"
+            data-contact-email="<%= site.contact.email %>">
+        <% if (values.submissionToken) { %><input type="hidden" name="submissionToken" value="<%= values.submissionToken %>"><% } %>
         <input type="hidden" name="sourcePage" value="/get-involved">
         <%# Honeypot for bots: hidden from people and screen readers. %>
         <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -143,7 +146,7 @@
           </div>
         </div>
 
-        <fieldset class="field" <%- attrs('pillars') %>>
+        <fieldset class="field" id="pillars" tabindex="-1" <%- attrs('pillars') %>>
           <legend>Areas you care about <span class="req" aria-hidden="true">*</span></legend>
           <div class="check-grid">
             <% pillars.forEach((p) => { %>
@@ -153,7 +156,7 @@
           <%- include('partials/field-error', { errors, name: 'pillars' }) %>
         </fieldset>
 
-        <fieldset class="field" <%- attrs('support') %>>
+        <fieldset class="field" id="support" tabindex="-1" <%- attrs('support') %>>
           <legend>How you could help <span class="req" aria-hidden="true">*</span></legend>
           <div class="check-grid">
             <% options.supportTypes.forEach((s) => { %>

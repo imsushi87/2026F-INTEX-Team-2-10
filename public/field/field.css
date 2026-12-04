@@ -227,3 +227,5 @@ legend { padding: 0; }
 .saved-status.s-rejected { background: var(--danger-bg); color: var(--danger); }
 /* Top of the screen, under the header: never covers the send status or the bottom tabs. */
 .toast { position: fixed; left: 1rem; right: 1rem; top: calc(68px + env(safe-area-inset-top)); max-width: 32rem; margin: 0 auto; z-index: 20; background: var(--inverse-bg); color: var(--inverse-ink); border-radius: var(--radius); padding: .9rem 1rem; font-weight: 600; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+
+#offline-status:empty { display: none; }

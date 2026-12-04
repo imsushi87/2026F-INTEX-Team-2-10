@@ -1,0 +1,12 @@
+<% if (result.value !== null) { %>
+  <div class="pillar-result">
+    <strong class="stat-value"><%= result.value %></strong>
+    <span class="stat-label"><%= result.label %></span>
+    <% if (result.asOf) { %><span class="stat-date">Approved through <time datetime="<%= result.asOf %>"><%= formatReportDate(result.asOf) %></time></span><% } %>
+  </div>
+<% } else { %>
+  <div class="pillar-result">
+    <strong class="stat-label">Awaiting an approved report</strong>
+    <span class="stat-date">Tracking <%= result.label %></span>
+  </div>
+<% } %>

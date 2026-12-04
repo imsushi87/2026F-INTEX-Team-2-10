@@ -7,9 +7,8 @@
  * (shared with the INTEX teams on Box, Nov 2026). Items marked TODO need SRCA
  * to confirm or supply.
  *
- * Headline stats live here for now with their source and as-of date. WEB-03 /
- * FIELD-08 will replace them with figures calculated from approved field
- * entries in PostgreSQL; the templates only need the same { value, label } shape.
+ * The program snapshot is historical. Current public results are calculated
+ * from approved reports in PostgreSQL.
  */
 module.exports = {
   name: 'Solomon Rise & Care Association',

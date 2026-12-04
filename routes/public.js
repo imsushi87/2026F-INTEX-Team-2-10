@@ -4,6 +4,7 @@
  * Get Involved (primary button). Privacy and staff sign-in live in the footer.
  */
 const express = require('express');
+const { randomUUID } = require('node:crypto');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const site = require('../data/site');
 const pillars = require('../data/pillars');
@@ -16,6 +17,24 @@ const validateInquiry = require('../services/validate-inquiry');
 
 const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const reportDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const formatReportDate = (date) => reportDate.format(new Date(date));
+
+async function pillarResults(programs) {
+  const { projects, employment } = await fieldEntries.approvedPillarResults(
+    programs.activeProjects().map((project) => project.id),
+    programs.activeBusinesses().map((business) => business.id)
+  );
+  return Object.fromEntries(pillars.map(({ slug, result }) => {
+    const pillarId = programs.pillarRows.find((p) => p.slug === slug)?.id;
+    const row = slug === 'jobs' ? employment : projects.find((p) => p.pillarId === pillarId && p.metric === result.metric);
+    return [slug, {
+      label: result.label,
+      value: row?.value == null ? null : Number(row.value).toLocaleString('en-US'),
+      asOf: row?.asOf,
+    }];
+  }));
+}
 
 /**
  * Business profiles, calculated the way the database guide says: people employed
@@ -49,11 +68,15 @@ async function mapSites(programs) {
   const pin = (item, kind, pillar, e) => {
     const loc = programs.location(item.locationId) || {};
     return {
-      id: `${kind}-${item.id}`, name: item.name, pillar,
+      id: `${kind}-${item.id}`, targetId: item.id, kind, name: item.name, pillar,
+      href: `/impact-map/${kind}-${item.id}`,
       lat: e ? e.latitude : loc.lat, lng: e ? e.longitude : loc.lng,
       province: programs.placeName(item.locationId), detail: item.description,
+      reviewedDate: e?.reviewedDate ?? null,
+      reviewedLabel: e?.reviewedDate ? formatReportDate(e.reviewedDate) : null,
       result: kind === 'business' ? `Business stage: ${item.stage}` : `Project status: ${item.status}`,
       photo: (e && e.photo) || (item.photo && item.photo.src) || null,
+      photoAlt: e?.photo ? e.photoAlt : item.photo?.alt || '',
     };
   };
   return [
@@ -67,7 +90,7 @@ async function mapSites(programs) {
 router.use(wrap(async (req, res, next) => {
   const pageText = await content.publishedText();
   Object.assign(res.locals, {
-    site, pillars, options, pageText,
+    site, pillars, options, pageText, formatReportDate,
     paragraphs: (page, section) => pageText(page, section).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
   });
   next();
@@ -93,10 +116,11 @@ function teaserPins(sites) {
 
 router.get('/', wrap(async (req, res) => {
   const programs = await catalog.load();
+  const [results, sites] = await Promise.all([pillarResults(programs), mapSites(programs)]);
   res.render('index', {
     title: 'Home',
-    businesses: await businessProfiles(programs),
-    teaser: { ...TEASER, pins: teaserPins(await mapSites(programs)) },
+    results,
+    teaser: { ...TEASER, pins: teaserPins(sites) },
   });
 }));
 
@@ -107,12 +131,16 @@ router.get('/accountability', (req, res) => res.redirect(301, '/about#accountabi
 // 3. Our Work: all three pillars on one page with anchor links + businesses.
 router.get('/our-work', wrap(async (req, res) => {
   const programs = await catalog.load();
+  const [results, businesses, stories] = await Promise.all([
+    pillarResults(programs), businessProfiles(programs), content.publicStories(),
+  ]);
   res.render('our-work', {
     title: 'Our Work',
-    businesses: await businessProfiles(programs),
+    results,
+    businesses,
     plannedProjects: programs.activeProjects().filter((p) => p.pillar === 'jobs'),
     // Published, with consent, nobody withdrawn. Pillar from the story's project (businesses = jobs).
-    stories: (await content.publicStories()).map((st) => ({ ...st, pillar: st.businessId ? 'jobs' : catalog.pillarSlug(st.pillarName) })),
+    stories: stories.map((st) => ({ ...st, pillar: st.businessId ? 'jobs' : catalog.pillarSlug(st.pillarName) })),
   });
 }));
 // Keep old per-pillar URLs (WEB-02 links) working by jumping to that section.
@@ -122,55 +150,101 @@ router.get('/our-work/:slug', (req, res, next) =>
 
 // 4. Impact Map. Sites are sent to the page as JSON for Leaflet, and also
 //    rendered as a plain list so the content works without JS or map tiles.
-router.get('/impact-map', wrap(async (req, res) => res.render('impact-map', { title: 'Impact Map', mapSites: await mapSites(await catalog.load()) })));
+router.get('/impact-map', wrap(async (req, res) => {
+  const activePillar = pillars.find((p) => p.slug === req.query.pillar)?.slug;
+  const sites = await mapSites(await catalog.load());
+  const visibleCount = activePillar ? sites.filter((s) => s.pillar === activePillar).length : sites.length;
+  res.render('impact-map', { title: 'Impact Map', mapSites: sites, activePillar, visibleCount });
+}));
+router.get('/impact-map/:location', wrap(async (req, res, next) => {
+  const sites = await mapSites(await catalog.load());
+  const location = sites.find((item) => item.id === req.params.location);
+  if (!location) return next();
+  const report = await fieldEntries.latestPublicReport(location.kind, location.targetId);
+  return res.render('impact-location', { title: location.name, location, report });
+}));
 
 // 5. Get Involved / Contact: three paths + inquiry form.
 //    ?type=donor|university|business pre-selects the inquiry type.
-router.get('/get-involved', (req, res) => {
+router.get('/get-involved', wrap(async (req, res) => {
   // ?type=University (any case) prefills the inquiry type, mapped to the INQUIRYTYPE row.
   const type = validateInquiry.matchType(req.query.type);
-  res.render('get-involved', { title: 'Get Involved', options, values: { type, pillars: [], support: [] }, errors: {} });
-});
+  res.set('Cache-Control', 'no-store'); // Each displayed form gets its own retry token.
+  const openProject = type === 'University' && typeof req.query.opportunity === 'string'
+    ? (await catalog.openUniversityProjects()).find((p) => String(p.id) === req.query.opportunity)
+    : null;
+  const interest = openProject?.businessId ? 'jobs' : catalog.pillarSlug(openProject?.pillar);
+  const pillar = pillars.find((p) => p.slug === req.query.pillar)?.slug || interest;
+  const submissionToken = await inquiries.supportsSubmissionTokens() ? randomUUID() : null;
+  res.render('get-involved', { title: 'Get Involved', options, values: {
+    type, pillars: pillar ? [pillar] : [], support: openProject ? ['Student projects'] : [],
+    message: openProject ? `Our team is interested in the ${openProject.title} project.\n\n` : '',
+    submissionToken,
+  }, errors: {} });
+}));
 router.get('/contact', (req, res) => res.redirect(301, '/get-involved#contact'));
+router.get('/university-projects', wrap(async (req, res) => {
+  res.render('university-projects', { title: 'University Projects', opportunities: await catalog.openUniversityProjects() });
+}));
 
 // Spam protection, part 2: at most 5 inquiries per hour from one network. Real people
 // rarely send more than one; a bot hammering the form is stopped (nothing is saved).
+function inquiryFeedback(req, res, status, values, errors) {
+  const token = req.body?.submissionToken;
+  values.submissionToken = validSubmissionToken(token) ? token : null;
+  if (req.accepts(['html', 'json']) === 'json') {
+    return res.status(status).json({ errors, contactEmail: errors.form ? site.contact.email : undefined });
+  }
+  return res.status(status).render('get-involved', { title: 'Get Involved', options, values, errors });
+}
+
+function validSubmissionToken(token) {
+  return typeof token === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(token);
+}
+
 const inquiryLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   keyGenerator: (req) => ipKeyGenerator(req.ip),
-  handler: (req, res) => res.status(429).render('get-involved', {
-    title: 'Get Involved', options, values: validateInquiry(req.body || {}).value, // keep their answers
-    errors: { form: `We’ve received several messages from your network in the last hour. Please try again later, or email us at ${site.contact.email}.` },
-  }),
+  handler: (req, res) => {
+    const minutes = Math.max(1, Math.ceil(Number(res.get('Retry-After')) / 60) || 60);
+    return inquiryFeedback(req, res, 429, validateInquiry(req.body || {}).value, {
+      form: `We’ve received several messages from your network. Please try again later (in about ${minutes} minutes).`,
+    });
+  },
 });
 
 router.post('/get-involved', inquiryLimiter, async (req, res, next) => {
   // Spam protection, part 1 (honeypot): real people never see or fill the "website"
   // field; bots often do. Pretend success so bots learn nothing.
-  if (req.body.website) return res.redirect(303, '/get-involved/thanks');
+  const thankYou = () => req.accepts(['html', 'json']) === 'json'
+    ? res.json({ next: '/get-involved/thanks' })
+    : res.redirect(303, '/get-involved/thanks');
+  if (req.body.website) return thankYou();
 
   const { errors, value } = validateInquiry(req.body);
   if (Object.keys(errors).length) {
     // Re-show the form with the visitor's answers kept and errors listed.
-    return res.status(422).render('get-involved', { title: 'Get Involved', options, values: value, errors });
+    return inquiryFeedback(req, res, 422, value, errors);
   }
   try {
+    if (validSubmissionToken(req.body.submissionToken) && await inquiries.supportsSubmissionTokens()) {
+      value.submissionToken = req.body.submissionToken;
+    }
     await inquiries.addInquiry(value); // saved to PostgreSQL (CONTACT, INQUIRY, ...)
   } catch (err) {
     // Database unreachable or rejected the row: keep the visitor's answers on the
     // form (instead of a blank error page) so they can try again without retyping.
     console.error(err);
-    return res.status(503).render('get-involved', {
-      title: 'Get Involved', options, values: value,
-      errors: { form: 'Sorry, we couldn’t save your inquiry just now. Your answers are still here. Please try again in a minute.' },
+    return inquiryFeedback(req, res, 503, value, {
+      form: 'We couldn’t save your inquiry just now. Your answers are still here. Please try again in a minute.',
     });
   }
   // Post/Redirect/Get: refreshing the thank-you page can't submit twice.
   // (No personal data goes in the URL.)
-  res.redirect(303, '/get-involved/thanks');
+  return thankYou();
 });
 
 router.get('/get-involved/thanks', (req, res) =>
