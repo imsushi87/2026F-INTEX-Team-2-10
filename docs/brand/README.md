@@ -141,7 +141,7 @@ actual file source and add the licence text to the repo.
 
 | Asset | Where used | Source | Licence | Status |
 |---|---|---|---|---|
-| Lora (400, 400 italic, 600, 700), `public/fonts/lora-*.woff2` | body and display text | Google Fonts (Latin subset) | SIL Open Font License 1.1 (expected) | ☐ confirm, add `OFL.txt` |
+| Lora (400, 400 italic, 600, 700), `public/fonts/lora-*.woff2` | body and display text | Fontsource package of Google Fonts Lora (Latin subset) | SIL Open Font License 1.1 (expected) | ☐ confirm, add `OFL.txt` |
 | DejaVu Sans Bold, `public/fonts/dejavu-sans-bold-latin.woff2` | display/headings | DejaVu Fonts project (Latin subset) | DejaVu Fonts License (Bitstream Vera-derived, permissive; expected) | ☐ confirm, add licence text |
 | Flag-style colours/motif in the logo | logo artwork | SRCA logo design | Covered by SRCA ownership above | ☐ SRCA to confirm |
 | _TODO: any icons, photos, illustrations_ | | | | ☐ |

@@ -50,7 +50,7 @@ Contrast ratios are calculated with the WCAG relative-luminance formula.
 | Role | Font | Licence | Why |
 |---|---|---|---|
 | Headings | **DejaVu Sans Bold** (subset to Latin, about 23 KB) | DejaVu Fonts licence (free, permissive) | Matches the logo's lettering; very readable at small sizes on low-cost screens |
-| Body text | **Lora** 400, 400 italic, 600, 700 | SIL Open Font License 1.1 (Google Fonts) | Warm, readable serif for stories and long text |
+| Body text | **Lora** 400, 400 italic, 600, 700 | SIL Open Font License 1.1 (Google Fonts, via Fontsource) | Warm, readable serif for stories and long text |
 
 Both are self-hosted in `public/fonts/` as WOFF2 (about 87 KB in total, cached for 7 days), so pages
 make no third-party font requests. In Word or Google Docs, use DejaVu Sans (or Arial) for headings and
