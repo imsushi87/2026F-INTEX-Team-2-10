@@ -21,7 +21,7 @@ const ROLES = ['Admin', 'Editor', 'Viewer'];
 
 /**
  * What each role may do (APP-07). Everyone signed in can view the portal.
- *   Admin  — everything, including CSV export and managing staff accounts
+ *   Admin  — everything, including CSV export, managing staff accounts and the audit log
  *   Editor — reply/update inquiries, review field entries, edit and publish content
  *   Viewer — read-only
  */
@@ -31,6 +31,7 @@ const PERMISSIONS = {
   editContent: ['Admin', 'Editor'],
   exportCsv: ['Admin'],
   manageStaff: ['Admin'],
+  viewAudit: ['Admin'],
 };
 const can = (role, permission) => (PERMISSIONS[permission] || []).includes(role);
 
@@ -79,6 +80,37 @@ async function audit(staffId, action, table, record, trx = db) {
   await trx('auditlog').insert({ staffid: staffId, auditaction: action, audittable: table, auditrecord: record == null ? null : String(record).slice(0, 100) });
 }
 
+/** Actions staff can filter the audit log by (same list as the table's CHECK constraint). */
+const AUDIT_ACTIONS = ['Create', 'Update', 'Delete', 'Approve', 'Reject', 'Publish', 'Export', 'Login'];
+const AUDIT_PAGE = 100;
+
+/**
+ * Audit log for the Admin page: newest first, with the staff member's name.
+ * Filters (all optional, validated by the route): action, staffId, table, page (from 1).
+ * Returns { rows, hasMore } — one extra row is read to know whether a next page exists.
+ */
+async function listAudit({ action, staffId, table, page = 1 } = {}) {
+  const q = db('auditlog as a').join('staffuser as s', 's.staffid', 'a.staffid')
+    .select('a.auditlogid as id', 'a.auditdatetime as at', 'a.auditaction as action', 'a.audittable as table',
+      'a.auditrecord as record', 's.staffid', db.raw("s.stafffirst || ' ' || s.stafflast AS staff"))
+    .orderBy('a.auditlogid', 'desc').limit(AUDIT_PAGE + 1).offset((page - 1) * AUDIT_PAGE);
+  if (action) q.where('a.auditaction', action);
+  if (staffId) q.where('a.staffid', staffId);
+  if (table) q.where('a.audittable', table);
+  const rows = await q;
+  return { rows: rows.slice(0, AUDIT_PAGE), hasMore: rows.length > AUDIT_PAGE };
+}
+
+/** Dropdown values for the audit log filters: everyone who has a row, and every table name used. */
+async function auditFilterOptions() {
+  const [staff, tables] = await Promise.all([
+    db('staffuser as s').whereExists(db('auditlog').whereRaw('auditlog.staffid = s.staffid'))
+      .orderBy(['s.stafffirst', 's.stafflast']).select('s.staffid as id', db.raw("s.stafffirst || ' ' || s.stafflast AS name")),
+    db('auditlog').distinct('audittable as table').orderBy('audittable'),
+  ]);
+  return { staff, tables: tables.map((t) => t.table) };
+}
+
 /** After a full sign-in (password + MFA): stamp LastLogin and log it. */
 async function recordLogin(staffId) {
   await db.transaction(async (trx) => {
@@ -108,5 +140,5 @@ const hashPassword = (password) => bcrypt.hash(String(password), BCRYPT_COST);
 
 module.exports = {
   ROLES, PERMISSIONS, can, normaliseEmail, findStaffById, checkPassword, verifyPassword, NOT_ACTIVE, sessionUser,
-  audit, recordLogin, enableMfa, resetMfa, hashPassword,
+  audit, AUDIT_ACTIONS, listAudit, auditFilterOptions, recordLogin, enableMfa, resetMfa, hashPassword,
 };

@@ -3,7 +3,8 @@
  *
  * Every route here needs a signed-in staff member (requireAuth, APP-07); sign-in
  * itself lives in routes/auth.js. Roles (services/auth.js PERMISSIONS):
- *   Admin  — everything, plus CSV export and the Staff page (accounts, roles, approvals)
+ *   Admin  — everything, plus CSV export, the Staff page (accounts, roles, approvals)
+ *            and the Audit log page
  *   Editor — update inquiries, review field entries, edit and publish content
  *   Viewer — read-only
  * Pages hide buttons a role can't use, and each POST route checks again on the
@@ -376,6 +377,22 @@ router.post('/staff/:id/remove', manage, wrap(async (req, res) => {
     flash(req, 'error', err.message);
     return res.redirect(303, toPerson(req));
   }
+}));
+
+// 14. Audit log (Admin only): who changed, published, approved, exported or signed in,
+//     and when. Read-only; rows are written by the services in the same transaction as
+//     the change. Filters are plain GET params, validated against known values.
+router.get('/audit', requirePermission('viewAudit'), wrap(async (req, res) => {
+  const opts = await auth.auditFilterOptions();
+  const staffId = Number(req.query.staff) || 0;
+  const filters = {
+    action: auth.AUDIT_ACTIONS.includes(req.query.action) ? req.query.action : '',
+    staffId: opts.staff.some((s) => s.id === staffId) ? staffId : 0,
+    table: opts.tables.includes(req.query.table) ? req.query.table : '',
+    page: Math.min(Math.max(Number.parseInt(req.query.page, 10) || 1, 1), 1000),
+  };
+  const { rows, hasMore } = await auth.listAudit(filters);
+  res.render('admin/audit', { title: 'Audit log', filters, rows, hasMore, actions: auth.AUDIT_ACTIONS, opts });
 }));
 
 // My account (every role): change your own password.
