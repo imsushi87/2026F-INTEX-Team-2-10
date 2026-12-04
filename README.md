@@ -3,6 +3,20 @@
 Public website, staff admin portal and offline field app for
 **Solomon Rise & Care Association (SRCA)**. Node.js + Express + EJS.
 
+## Handoff documents
+
+| Document | What it covers |
+|---|---|
+| [docs/admin-guide.md](docs/admin-guide.md) | Step-by-step guide for SRCA staff (no developer needed), including the sign-off test |
+| [docs/runbook.md](docs/runbook.md) | Health checks, logs, rollback, restore and escalation |
+| [docs/threat-model.md](docs/threat-model.md) | Threats, the protections in place and remaining risks |
+| [docs/database-roles.md](docs/database-roles.md) | Database roles and grants (`database/004_roles.sql`) |
+| [docs/build-vs-buy.md](docs/build-vs-buy.md) | Build, configure or buy for the CRM, site management and email |
+| [docs/running-costs.md](docs/running-costs.md) | Every paid service and its monthly cost |
+| [docs/email-setup.md](docs/email-setup.md) | Amazon SES, SPF, DKIM and DMARC |
+| [docs/ai-plan.md](docs/ai-plan.md) | Why AI features are not in this release, and the planned design |
+| [docs/brand/](docs/brand/README.md) | Logo files and brand guide |
+
 ## Run it locally
 
 One-time database setup (each teammate builds their own copy):
@@ -14,7 +28,7 @@ One-time database setup (each teammate builds their own copy):
 
 ```bash
 npm install          # first time, and after package.json changes
-npm run db:check     # should print "Core tables found: 4 of 4. Inquiries: 5."
+npm run db:check     # prints "Core tables found: 4 of 4." and the current inquiry count
 npm run seed:staff   # gives the 5 sample staff DEMO_STAFF_PASSWORD (rerun after reloading the SQL)
 npm run dev          # auto-restarts when you save a file
 npm test             # sign-in, MFA, roles and field-app tests (uses your local database)
@@ -60,7 +74,7 @@ database design, they update both SQL files in `database/` in the same pull requ
 
 Open http://localhost:3000 for the public site and http://localhost:3000/admin for the staff portal.
 
-## Pages (16-screen plan; screens 1–12 built here)
+## Pages (all 16 planned screens are built)
 
 | # | Screen | URL | Notes |
 |---|--------|-----|-------|
@@ -70,11 +84,13 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 4 | Impact Map | `/impact-map` | Leaflet + OpenStreetMap (external API), pillar filters, detail panel, plain list fallback |
 | 5 | Get Involved / Contact | `/get-involved` | Donate / University / Business paths, inquiry form with conditional fields, named contact |
 | 6 | Privacy Policy | `/privacy` | Plain-language policy with on-page contents |
+| – | University projects | `/university-projects` | Open problems (OPENPROBLEM) for student teams, each linking to the inquiry form with the type filled in. Applications, rubric scoring and milestones are not built yet |
+| – | Impact location | `/impact-map/:location` | One project or business: details, latest approved field report and its photo |
 | 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in). *Request access* at `/admin/request-access` |
 | – | Staff (Admin) | `/admin/staff` | Approve/decline requests, add staff, change roles, reset passwords and codes, remove/restore. My account: `/admin/account` |
 | – | Audit log (Admin) | `/admin/audit` | Who signed in, changed, approved, published or exported what, and when. Filter by action, staff member and record type; read-only |
 | 8 | Dashboard | `/admin` | 4 coloured KPI tiles, "Needs a reply" card (5+ business days), recent inquiries, quick actions |
-| 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/owner filters, CSV export |
+| 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/pillar/owner filters, Archived tab, CSV export (Admin only) |
 | 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
 | 11 | Field entry review | `/admin/field-entries` | Pending/Approved/Rejected tabs, consent check, approve/reject with reason |
 | 12 | Content | `/admin/content` | Pages/Projects/Businesses/Stories tabs, edit panel, Save draft / Publish, version number |
@@ -96,6 +112,10 @@ services/field-entries.js   Field entries: sync (no duplicates, conflicts), revi
 services/content.js         Site management: versioned page text, stories + consent, projects/businesses
 services/catalog.js         Projects, businesses, places, metric types, exchange rates, dropdown lists
 services/auth.js, staff.js  Staff sign-in, roles/permissions, audit log, staff management
+services/session.js         Staff session cookie, stored in PostgreSQL (connect-pg-simple)
+services/totp.js            Authenticator-app (TOTP) codes for MFA
+services/email.js           Sends email through Amazon SES (or logs it on a laptop)
+services/notifications.js   Auto-reply, owner notification and 5-business-day reminder emails
 database/                   srca_create.sql (tables, keys, constraints) + srca_populate.sql (lookups + sample data)
 scripts/db-check.js         `npm run db:check`: confirms the database connection
 services/validate-inquiry.js Server-side form validation
@@ -107,6 +127,7 @@ views/admin/                Admin EJS pages + partials (sidebar layout, tables)
 public/css/styles.css       All styles, mobile first. Brand colours/fonts are variables at the top; section 13 = Design 2 components
 public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
 public/js/map.js            Impact Map
+public/js/theme.js          Light/dark theme toggle
 routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
 data/programs.js            Display-only extras with no database column: map pins per location, business photo
 data/page-sections.js       Which public text staff can edit (PAGECONTENT Page + Section) and its built-in default
@@ -178,7 +199,7 @@ the Beanstalk instances' security group.
 | WEB-01 homepage hero with mission, one primary CTA, optimized visual, polished on mobile | Complete |
 | WEB-02 three pillars with descriptions and working detail links | Complete |
 | Public pages share header/footer; responsive at 360px, 393px, 768px, 1280px with no sideways scroll | Complete |
-| Accessibility: axe-core scan finds no WCAG 2.2 AA violations on all 13 pages; skip link, labels, focus rings, error summary | Complete (run Lighthouse for the official score) |
+| Accessibility (WCAG 2.2 AA): skip link, labels, focus rings, error summary, alt text, contrast | Complete: Lighthouse accessibility 100 on the 5 key pages, desktop and mobile (12/2) |
 | Inquiry form validates on the server and shows a confirmation | Complete |
 | Inquiry saved to PostgreSQL | Complete (CONTACT, INQUIRY, INQUIRYPILLAR, INQUIRYSUPPORT, NOTE, STATUSHISTORY) |
 | Cookie consent banner sets a cookie (IS 403) | Complete |
@@ -197,8 +218,8 @@ the Beanstalk instances' security group.
 
 - **Mission and stats** are SRCA's own, from their presentation (SR&C program data, Nov 2026). The site shows that source and date.
 - **Photos** come from SRCA's presentation, compressed to WebP. Photos of children were left out until guardian consent is recorded. Confirm SRCA is happy for the team and work photos to be public.
-- **Named contact, leadership names and documents** are placeholders in `data/site.js` (search for `TODO(SRCA)`).
-- **Map locations** are sample points in real towns (Honiara, Auki, Kirakira, Gizo), clearly labelled as samples.
+- **Named contact, other committee members, documents and spending percentages** still need SRCA's real details in `data/site.js` (search for `TODO(SRCA)`). Until then the Accountability documents show "Coming soon".
+- **Map locations** use the GPS of each project's latest approved field entry, falling back to the town where it works. The sample field entries are labelled as samples on the public pages.
 - **Employees:** the site uses 110 (SRCA program data); the kickoff deck says about 115.
 - **Visual design:** Design 2 layout (full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles) in the Rise + Care logo colours: blue `#006DE3`, yellow `#FCDE04`, green `#1A7B2D`, black and white. Light and dark themes (header toggle, defaulting to the device setting). Colours live in the tokens at the top of `styles.css`.
 - **Fonts:** DejaVu Sans Bold for headings (the logo's lettering) and Lora for body text, self-hosted in `public/fonts/` (DejaVu subset to Latin, about 23 KB).
@@ -218,12 +239,12 @@ the Beanstalk instances' security group.
 What each type needs (checked on the phone and again by `routes/field.js`): *Business metrics* only for a business, with at least one number; *People served* at least one number; *Story* a few words of story (photo optional); *Visit* nothing extra. The pillar comes from the project (businesses count as Job creation) and is shown under the picker.
 
 To test: open `/field` in Chrome, sign in as a field account (e.g. Ruth or Peter, or add a test one on **Staff > Add a staff member** as a Viewer with *Field app* access; set up its code once at `/admin/login`), then DevTools → Network → Offline. Record entries, switch back online, and check `/admin/field-entries`.
-Photos are saved to `uploads/field/` for now (TODO: S3 when deployed). Bump `APP_VERSION` in `routes/field.js` when field files change so phones update.
+**Known limitation:** photos are saved to `uploads/field/` on the web server, so a deploy or a replaced server loses them. Next step: store them in S3. A photo whose upload is interrupted is resent whole on the next try (photos are about 150 KB after the phone shrinks them). Bump `APP_VERSION` in `routes/field.js` when field files change so phones update.
 
 ## Page weight (Solomon Islands target: under 1 MB)
 
 Home page on a phone is about 160 KB in total (HTML 3 KB + CSS 7 KB gzipped, 47 KB hero photo; the rest lazy-loads).
-System fonts mean no font downloads.
+Fonts are self-hosted WOFF2 files (about 87 KB for all four, cached for 7 days), so there are no third-party font requests.
 
 ## Deploying (AWS Elastic Beanstalk)
 
