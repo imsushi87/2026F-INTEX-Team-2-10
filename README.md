@@ -1,238 +1,205 @@
-# SRCA Web App (INTEX Fall 2026)
+# Solomon Rise & Care Association web app
 
-Public website, staff admin portal and offline field app for
-**Solomon Rise & Care Association (SRCA)**. Node.js + Express + EJS.
+Fall 2026 INTEX · Team 2-10
+
+SR&C uses this app to show its work, respond to inquiries, and collect field reports where internet access is unreliable. Staff can handle inquiries, approve field reports, and publish site updates in a browser.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Browse the site or send an inquiry | [Public website](https://srca.2-10.is404.net/) |
+| Review inquiries, publish content, or manage staff | [Staff portal](https://srca.2-10.is404.net/admin/login) |
+| Record a field visit, count, or story on a phone | [Field app](https://srca.2-10.is404.net/field) |
+| Try the app with sample data on your computer | [Run it locally](#run-it-locally) |
+| Check or maintain the hosted app | [Operate the hosted app](#operate-the-hosted-app) |
+
+## Use the website
+
+- **About & Accountability** explains who SR&C serves and links to available documents. **Our Work** describes education, basic needs, and job creation. The homepage and Our Work show dated results from approved field reports. Our Work also includes the November 2026 program snapshot.
+- **Impact Map** lets you filter by program and open a project or business report. Use the location list below the map if the interactive map cannot load. Locations use approved GPS reports where available and general locations otherwise. The demo labels sample data.
+- **Get Involved** lets donors, funders, university teams, businesses, and volunteers send an inquiry. Under **University**, choose **Browse university projects** to see open opportunities and start a prefilled inquiry. The thank-you page confirms submission. This form collects inquiries and never asks for payment details.
+
+## Use the staff portal
+
+Open the [staff sign-in page](https://srca.2-10.is404.net/admin/login). Use the account your administrator provided, or choose **Request access** and wait for approval. At first sign-in, scan the QR code with an authenticator app and enter its six-digit code. Use a fresh code from the same app on later sign-ins. If you lose access to your authenticator, ask an Admin to reset your codes under **Staff → Manage**.
+
+| Access | What it allows |
+| --- | --- |
+| Admin | Manage staff, export inquiries as CSV, and read the audit log, in addition to editing and reviewing. |
+| Editor | Update inquiries, review field entries, and edit or publish content. |
+| Viewer | Read staff pages. |
+| Field app | A separate permission an Admin can give to staff in any role. |
+
+Admins can open **Staff** to approve an access request and choose a role, or use **Add a staff member** to create an account directly. Use **Manage** on a staff record to change permissions, reset passwords or sign-in codes, and remove or restore access.
+
+Use these paths for day-to-day work or to rehearse the handoff on a test copy:
+
+1. **Follow up on an inquiry.** Submit one test inquiry from **Get Involved**. In the staff portal, open **Inquiries**, search by email, and select the inquiry. Change its status to **Contacted** and choose **Save changes**. Check the history to confirm the change. Editors and Admins can choose **Archive inquiry** to remove it from the active list. To restore it, open it from the **Archived** tab and select **Restore inquiry**.
+2. **Approve a field report.** Open **Field entries → Pending**, select the entry, and check its numbers, notes, and any photo consent before choosing **Approve**. If something needs correcting, add a reason and choose **Reject**. Approved entries feed public reporting. Photos and stories require active consent, including a guardian's consent for children.
+3. **Publish an update.** Open **Content → Pages**, select a page and section, enter the text, and choose **Save draft**. In **Version history**, find the draft and choose **Publish version** when ready. Verify the change on the public page. To restore older wording, choose **Copy into a new draft** from the earlier version. Use **Projects**, **Businesses**, or **Stories** to update those records.
+4. **Export the inquiry records (CRM).** As an Admin, open **Inquiries → Export CSV** and save the download in an approved staff location. Use **Audit log** to verify the export. The client handoff is ready for sign-off when an authorized staff member can publish an update, approve a field entry, and export the CRM without developer help.
+
+On an inquiry, **AI triage** can suggest how to classify and route it when the database supports that feature. **Reply** prepares an editable draft. Staff review and confirm before sending a drafted reply through email. Under **Donor updates**, choose a date range and review a draft assembled from approved field figures and consented stories. Follow the source link for each figure before approving and distributing it. The **AI** page shows service status and accuracy information. The app uses rules and templates when the AI service is off or unavailable. See the [AI feature guide](docs/ai-features.md) for setup, permissions, data handling, and the 36-inquiry evaluation.
+
+Use **Sign out** in the portal header when finished, especially on a shared device.
+
+## Use the field app
+
+1. **Set up while connected.** Complete authenticator setup in the staff portal first. On your phone, open the [field app](https://srca.2-10.is404.net/field). If you already signed into the portal on that phone, use its **Field app** link to reuse your session. Otherwise use your email, password, and authenticator code in the field app. If the link is missing, ask an Admin to check your field app permission.
+2. **Prepare the phone for offline use.** Stay connected while the app prepares offline access. If it says offline reopening is unavailable, tap **Retry offline setup** while connected. In Chrome on Android, open the browser menu and choose **Install app** or **Add to Home screen** if offered. Confirm it reopens offline on that device before leaving coverage.
+3. **Record your work.** Choose **Visit**, **People served**, **Business metrics**, or **Story**. Pick the project or business and date, enter the numbers or notes requested, and check the summary. A photo is optional. If you add one, record consent for everyone pictured. Tap **Save** and check for **Saved on this phone**.
+4. **Send when signal returns.** Keep the app open until the entry shows **Sent** or tap **Send now**. Photos can finish uploading after the text. **Will retry** means the phone still has the entry. **Needs fixing** explains what to correct before sending. If the app asks you to sign in again, use the same account on the same phone so it can send its queued entries.
+5. **Sign out while connected.** Tap **Sign out** in the field header. Confirm any unsent entries first. They stay on that phone and can send the next time the same person signs in there. Avoid clearing site data or using private browsing for field work because the phone stores unsent entries in that browser.
+
+The app stores its offline screens in a service worker cache and saves entries locally in IndexedDB. Entry IDs prevent duplicates when field sync retries. If an offline edit conflicts with a reviewed entry, staff choose which version to keep. The phone retains its edit if the server restarts before staff resolve the conflict. Background sync depends on browser support. The foreground **Send now** flow is available on reconnect. Direct field sign-ins can last up to 14 days, subject to session expiry and account access. Opening the field app from the portal uses the existing portal session.
 
 ## Run it locally
 
-One-time database setup (each teammate builds their own copy):
+The hosted links above require only a browser. Use these steps when you want a separate copy for a demo, testing, or development.
 
-1. Install PostgreSQL + pgAdmin. In pgAdmin, right-click **Databases > Create > Database...** and name it `srca`.
-2. Open a Query Tool on `srca` and run `database/srca_create.sql`, then `database/srca_populate.sql`.
-3. Copy `.env.example` to `.env` and set `DB_PASSWORD` (and `DB_USER` if it isn't `postgres`), plus
-   `DEMO_STAFF_PASSWORD` (12+ characters) and a `SESSION_SECRET`. Never commit `.env`.
+### 1. Get the files and install the tools
+
+Install [Node.js 22](https://nodejs.org/) and [PostgreSQL 16](https://www.postgresql.org/download/) with [pgAdmin](https://www.pgadmin.org/). These are the versions used in CI. Remember the PostgreSQL password you choose during installation.
+
+Download the repository from GitHub with **Code → Download ZIP** and unzip it, or clone it if you use Git. In VS Code, open the folder that contains `package.json`. Select **Terminal → New Terminal**. After installing Node.js, `node --version` and `npm --version` should both print a version in that terminal.
+
+### 2. Create a database and load the sample data
+
+> Use a new database on your computer. The create script drops the app tables, the populate script clears and reloads them, and the staff seed command resets passwords and authenticator setup for every staff row in the configured database. Use these commands only with a disposable local copy.
+
+1. In pgAdmin, connect to your **local** PostgreSQL server. Right-click **Databases → Create → Database**, enter `srca`, and save. If that name is already in use, create `srca_demo` and use that name for the rest of this setup.
+2. Right-click the new database and open **Query Tool**. Open [database/srca_create.sql](database/srca_create.sql) from the project folder and click **Execute script** (the play button). Wait for it to finish.
+3. In a query tab connected to the same database, open and execute [database/srca_populate.sql](database/srca_populate.sql). The two scripts contain the current schema and sample data, including the changes listed in the [migration table](#database-upgrades). A clean load creates 59 app tables before the session store creates its own table.
+
+### 3. Set up the local configuration
+
+Copy [.env.example](.env.example) to `.env` in the same folder. Run one of these in the VS Code terminal, from the folder that contains `package.json`.
+
+**Windows PowerShell**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS or Linux**
 
 ```bash
-npm install          # first time, and after package.json changes
-npm run db:check     # should print "Core tables found: 4 of 4. Inquiries: 5."
-npm run seed:staff   # gives the 5 sample staff DEMO_STAFF_PASSWORD (rerun after reloading the SQL)
-npm run dev          # auto-restarts when you save a file
-npm test             # sign-in, MFA, roles and field-app tests (uses your local database)
+cp .env.example .env
 ```
 
-### Staff sign-in (demo)
+Open `.env` and fill in the following values. Keep `DB_HOST=localhost`, `DB_PORT=5432`, and `DB_SSL=false` for the default local setup. Set `DB_NAME` to the database you created above.
 
-Go to `/admin/login` and sign in with a sample email below and your `DEMO_STAFF_PASSWORD`. The first
-time, the site shows a QR code: scan it with an authenticator app (Google Authenticator, Microsoft
-Authenticator, Authy...) and enter the 6-digit code. After that, every sign-in asks for a code.
+| Setting | What to enter |
+| --- | --- |
+| `DB_USER` and `DB_PASSWORD` | Your local PostgreSQL username (usually `postgres`) and its password. |
+| `DEMO_STAFF_PASSWORD` | A new password of at least 12 characters for the sample accounts on this computer. |
+| `SESSION_SECRET` | A private random string to sign login cookies. Generate one with the command below. |
 
-| Role | Email | Can do |
-|---|---|---|
-| Admin | `gtuhaika@srca.org` | Everything, plus CSV export and the Staff page (accounts, roles, approvals) |
-| Editor | `ecarter@srca.org`, `dfiu@srca.org` | Update inquiries, review field entries, edit and publish content |
-| Viewer | `rkwaiga@srca.org`, `psade@srca.org` | Read-only |
-
-The field app (`/field`) uses the same accounts but only for staff with `CanSubmitFieldEntries`
-(Grace, Ruth, Peter). Set up the code at `/admin/login` once, then sign in on the phone with email,
-password and code. Lost phone: an Admin uses **Staff > Manage > Reset sign-in codes**.
-
-### Managing staff (Admins, no developer needed)
-
-- **New people** click *Request access* on the sign-in page. The account stays switched off until an
-  Admin approves it on **Staff** (the tab shows how many are waiting) and picks the role, or declines it.
-- **Add someone directly:** Staff > *Add a staff member*, with a temporary password given in person.
-- **Change a role, name, email, field app access or public contact listing:** Staff > *Manage*.
-  Role changes apply on the person's next click. You can't change your own role or remove yourself,
-  and there is always at least one active Admin.
-- **Forgotten password:** Staff > Manage > *Forgotten password*. Anyone can change their own password
-  by clicking their name (top right).
-- **Remove:** Staff > Manage > *Remove access*. They're signed out at once and their open inquiries
-  become Unassigned. People with history (notes, reviews, sign-ins) are kept but switched off so
-  records still say who did what, and can be restored; everyone else is deleted.
-- Every one of these actions is written to AUDITLOG.
-
-How the state is stored (no extra columns, per the database context document): *Active* is
-`Active = TRUE`; *waiting for approval* is `Active = FALSE` with a real password hash and no
-`LastLogin`; *removed* accounts have their password hash and MFA secret cleared.
-
-Rerunning `srca_populate.sql` resets your local data to the sample rows. If someone changes the
-database design, they update both SQL files in `database/` in the same pull request and everyone reruns them.
-
-Open http://localhost:3000 for the public site and http://localhost:3000/admin for the staff portal.
-
-## Pages (16-screen plan; screens 1–12 built here)
-
-| # | Screen | URL | Notes |
-|---|--------|-----|-------|
-| 1 | Home | `/` | Full-width team photo hero + mission, 3 tall pillar columns with headline stats, "job first" story, map teaser, Get Involved paths |
-| 2 | About & Accountability | `/about` | Story, who we serve, leadership, partners, legal status, where money goes, documents |
-| 3 | Our Work | `/our-work` | One section per pillar (`#education`, `#basic-needs`, `#jobs`) + SRCA business profiles |
-| 4 | Impact Map | `/impact-map` | Leaflet + OpenStreetMap (external API), pillar filters, detail panel, plain list fallback |
-| 5 | Get Involved / Contact | `/get-involved` | Donate / University / Business paths, inquiry form with conditional fields, named contact |
-| 6 | Privacy Policy | `/privacy` | Plain-language policy with on-page contents |
-| 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in). *Request access* at `/admin/request-access` |
-| – | Staff (Admin) | `/admin/staff` | Approve/decline requests, add staff, change roles, reset passwords and codes, remove/restore. My account: `/admin/account` |
-| – | Audit log (Admin) | `/admin/audit` | Who signed in, changed, approved, published or exported what, and when. Filter by action, staff member and record type; read-only |
-| 8 | Dashboard | `/admin` | 4 coloured KPI tiles, "Needs a reply" card (5+ business days), recent inquiries, quick actions |
-| 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/owner filters, CSV export |
-| 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
-| 11 | Field entry review | `/admin/field-entries` | Pending/Approved/Rejected tabs, consent check, approve/reject with reason |
-| 12 | Content | `/admin/content` | Pages/Projects/Businesses/Stories tabs, edit panel, Save draft / Publish, version number |
-| 13 | Field login | `/field` | Email, password and authenticator code. First sign-in needs signal, then the app opens offline (14-day session) |
-| 14 | Field home | `/field` | Big tap tiles (Visit, People served, Business metrics, Story), "N not sent yet" / "All sent to the office ✓", entries that need fixing, Send now, recent entries |
-| 15 | New entry | `/field` | Same 3 steps for every type, with the type in a coloured banner on each step (*Change* to switch): where/when (project or business, date, GPS) → numbers + note → optional photo + consent (guardian for children) and a *Check before saving* summary. "+ New" asks the type first. Then a *Saved* screen that follows the entry until the office has it |
-| 16 | Not sent yet | `/field` | Unsent entries with plain statuses (Not sent yet, Sending, Will retry, Needs fixing + reason + Fix), last time something reached the office |
-
-## Project layout
-
-```
-app.js                      Express setup: gzip, static files, cookie read, routers, 404/500
-routes/public.js            Public pages, inquiry form POST, cookie-consent POST
-routes/admin.js             Staff portal screens (sign-in required; roles enforced per route)
-routes/auth.js              Sign-in with MFA, sign-out, request access, field app sign-in
-services/db.js              PostgreSQL connection pool (knex + pg), settings from .env / Beanstalk
-services/inquiries.js       CRM in PostgreSQL: form submissions, list/filters, details, notes, status history
-services/field-entries.js   Field entries: sync (no duplicates, conflicts), review, photos, consent
-services/content.js         Site management: versioned page text, stories + consent, projects/businesses
-services/catalog.js         Projects, businesses, places, metric types, exchange rates, dropdown lists
-services/auth.js, staff.js  Staff sign-in, roles/permissions, audit log, staff management
-database/                   srca_create.sql (tables, keys, constraints) + srca_populate.sql (lookups + sample data)
-scripts/db-check.js         `npm run db:check`: confirms the database connection
-services/validate-inquiry.js Server-side form validation
-data/site.js                Mission, stats (with source + as-of date), contact, partners, leaders, documents
-data/pillars.js             The three pillars (one source of truth)
-data/options.js             Dropdown values (inquiry types, statuses, staff…)
-views/                      Public EJS pages + partials (head/header/footer)
-views/admin/                Admin EJS pages + partials (sidebar layout, tables)
-public/css/styles.css       All styles, mobile first. Brand colours/fonts are variables at the top; section 13 = Design 2 components
-public/js/site.js           Menu, cookie banner, conditional form fields (site works without JS)
-public/js/map.js            Impact Map
-routes/field.js             Field app shell, service worker, manifest, sync API (/api/field/*)
-data/programs.js            Display-only extras with no database column: map pins per location, business photo
-data/page-sections.js       Which public text staff can edit (PAGECONTENT Page + Section) and its built-in default
-views/field/app.ejs         Field app: all 4 screens in one small page
-views/field/sw.js           Service worker (offline copy of the app + background sync)
-public/field/               Field app CSS, screen logic (field.js), outbox/sync (outbox.js), icons
-public/img/                 Logo mark, pillar icons, map teaser, photos/ (compressed WebP)
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-## Database
+Copy the output into `SESSION_SECRET`. Keep `.env`, passwords, and authenticator codes private. Leave the optional email and AI settings unset for local practice.
 
-The app follows the approved PostgreSQL design (58 tables; `database/srca_create.sql` + `srca_populate.sql`).
-Projects, businesses, locations, metric types, entry types and exchange rates are read from the
-database (`services/catalog.js`); form fields and the field app's sync payload are named after the
-columns they fill.
+### 4. Install dependencies and start the app
 
-Everything staff create or change is stored in PostgreSQL (nothing is kept only in server memory):
+```bash
+npm ci
+npm run db:check
+npm run seed:staff
+npm run dev
+```
 
-- **Connected:** the inquiry form, Inquiries list (search, filters, CSV), Inquiry details (status,
-  owner, notes, history, repeat-email matching) and the dashboard numbers read and write PostgreSQL
-  through `services/inquiries.js`. Owner dropdowns list active rows from `STAFFUSER`.
-- **Field entries** (`services/field-entries.js`): the field app syncs into `FIELDENTRY`, `ENTRYMETRIC`,
-  `PHOTO`, `ENTRYPHOTO` and `PHOTOCONSENT`. A retried sync never duplicates (`DeviceEntryID`). If the
-  phone edits an entry that changed in the office, nothing is overwritten: staff pick a version, saved as
-  Version + 1. (The phone's competing copy waits in server memory, because the schema has no column for
-  it; the phone keeps its own copy, so a restart just means the next sync raises it again.) Editors and
-  Admins approve or reject; only approved entries feed business figures and the Impact Map.
-- **Site management** (`services/content.js`): page text in `PAGECONTENT` (every save is a new Version;
-  Draft until an Editor/Admin publishes; old versions can be republished or copied into a new draft);
-  stories in `STORY` with `STORYCONSENT` and `STORYPHOTO`; project and business details in `PROJECT` /
-  `BUSINESS` (add and edit). Which bits of public text are editable is listed in `data/page-sections.js`.
-- **Consent:** a story or photo is public only when everyone in it gave consent (a guardian for children)
-  and nobody has withdrawn it. Staff withdraw consent from Site management or Field entries; the row is
-  kept with who and when, and the item leaves the public site immediately.
-- **Public results:** Home and Our Work show dated metrics from approved field reports.
-  Service counts add across active projects; employment uses the latest approved headcount
-  per active business. The November 2026 program snapshot remains available on Our Work.
-- **Who did it:** notes, status changes, reviews and exports are credited to the signed-in staff
-  member (`req.staff.id` from the session). Every create, update, publish, approval, consent withdrawal,
-  sign-in and CSV export is written to `AUDITLOG`, including inquiry status, owner, spam
-  and reply changes and new notes (the log records which note, not its text). Admins read it at
-  `/admin/audit`; nothing in the portal can edit or delete log rows.
-- **Sessions** are stored in a `session` table that the app creates automatically on first start
-  (connect-pg-simple), so staff stay signed in across restarts and multiple Beanstalk servers.
-- Table and column names are lowercase in queries (`inquiry`, `contactfirst`): the create script
-  uses unquoted names. Emails are stored lowercase (a CHECK constraint enforces it).
-- Use `db.transaction()` when one action writes several tables, and always pass user input as
-  parameters (knex does this; with `db.raw` use `?` placeholders).
+Run each line after the previous one finishes. A fresh database prints `Core tables found: 4 of 4. Inquiries: 5.` The seed command prepares the five local demo accounts. Leave the dev terminal open and go to the [public site](http://localhost:3000/), [staff sign-in](http://localhost:3000/admin/login), or [field app](http://localhost:3000/field). Press **Ctrl+C** in the terminal to stop the app. On later visits, run `npm run dev` to start it again. Use `npm start` to run without automatic restarts.
 
-### On AWS (Elastic Beanstalk + RDS)
+| Local demo role | Sample account |
+| --- | --- |
+| Admin | `gtuhaika@srca.org` |
+| Editor | `ecarter@srca.org`, `dfiu@srca.org` |
+| Viewer | `rkwaiga@srca.org`, `psade@srca.org` |
 
-Set Beanstalk environment properties with the same names as `.env`: `DB_HOST` (RDS endpoint),
-`DB_PORT=5432`, `DB_NAME=srca`, `DB_USER` and `DB_PASSWORD` (from Secrets Manager), `DB_SSL=true`,
-`NODE_ENV=production` and `SESSION_SECRET` (a long random string, also from Secrets Manager). The app
-refuses to start in production without `SESSION_SECRET`. Session cookies are HTTPS-only in production;
-set `COOKIE_SECURE=false` only while the site is on plain HTTP. The database user needs permission
-to create the `session` table on first start (or create it once with the SQL in
-`node_modules/connect-pg-simple/table.sql`).
-For a new database, run the create and populate scripts. For an existing database, apply
-`database/001_inquiry_archive.sql` before deploying the inquiry archive feature. It adds a nullable
-column and preserves existing records. Admins and Editors can archive or restore inquiries from the
-detail page, and archived records are available under Inquiries → Archived. The RDS security group should allow port 5432 only from
-the Beanstalk instances' security group.
+Use your local `DEMO_STAFF_PASSWORD` and set up an authenticator code at first sign-in. Grace, Ruth, and Peter have field permissions in the sample data. For live access, use an account issued by your administrator.
 
-## Behavioral requirements
+### 5. Run tests and troubleshoot
 
-| Requirement | Status |
-|-------------|--------|
-| WEB-01 homepage hero with mission, one primary CTA, optimized visual, polished on mobile | Complete |
-| WEB-02 three pillars with descriptions and working detail links | Complete |
-| Public pages share header/footer; responsive at 360px, 393px, 768px, 1280px with no sideways scroll | Complete |
-| Accessibility: axe-core scan finds no WCAG 2.2 AA violations on all 13 pages; skip link, labels, focus rings, error summary | Complete (run Lighthouse for the official score) |
-| Inquiry form validates on the server and shows a confirmation | Complete |
-| Inquiry saved to PostgreSQL | Complete (CONTACT, INQUIRY, INQUIRYPILLAR, INQUIRYSUPPORT, NOTE, STATUSHISTORY) |
-| Cookie consent banner sets a cookie (IS 403) | Complete |
-| External API (IS 403): Leaflet + OpenStreetMap on the Impact Map | Complete |
-| Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete |
-| Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins, changes and exports with an Admin audit page, `npm test` |
-| Staff management | Complete: request access + Admin approval, add/edit/remove/restore staff, role changes, password resets, all audited |
-| Impact Map shows approved field entries | Complete: pins use the GPS of each project's latest approved entry (else its town), photos only with consent |
-| Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete: syncs into PostgreSQL, no duplicates, conflicts resolved by staff |
-| Site management: drafts, publishing by Editor/Admin, version history | Complete (`PAGECONTENT`, `STORY`, `PROJECT`, `BUSINESS`) |
-| Story and photo consent, guardian for children, withdrawal takes items off the site | Complete |
-| Spam protection and rate limiting on the inquiry form | Complete: honeypot + 5 submissions per hour per network |
-| Auto-reply and owner notification emails | Built (Amazon SES): auto-reply to the submitter, email to the assigned owner, reminder after 5 business days with no response, all logged in EMAILLOG. Turns on when `EMAIL_FROM` is set; setup and DNS in [docs/email-setup.md](docs/email-setup.md) |
-| AI-assisted features: inquiry triage, draft replies, donor updates from field data | Built (Claude on Amazon Bedrock, us-east-2): suggestions and drafts only, a person approves everything that goes out; overrides logged to measure accuracy; every donor-update figure links to its field entry; no beneficiary personal data or photos sent; rules/templates if the AI is unavailable; 36-inquiry accuracy test. Turns on when `AI_MODEL` is set; service, data, cost and setup in [docs/ai-features.md](docs/ai-features.md) |
+In a separate terminal in the project folder, run the suite against the seeded disposable database. Tests cover MFA, roles, logout, field sync, publishing, consent, email behavior, AI fallbacks, and health checks. They use test transports or mocks for AWS services.
 
-## Content decisions to confirm with SRCA
+```bash
+npm test
+```
 
-- **Mission and stats** are SRCA's own, from their presentation (SR&C program data, Nov 2026). The site shows that source and date.
-- **Photos** come from SRCA's presentation, compressed to WebP. Photos of children were left out until guardian consent is recorded. Confirm SRCA is happy for the team and work photos to be public.
-- **Named contact, leadership names and documents** are placeholders in `data/site.js` (search for `TODO(SRCA)`).
-- **Map locations** are sample points in real towns (Honiara, Auki, Kirakira, Gizo), clearly labelled as samples.
-- **Employees:** the site uses 110 (SRCA program data); the kickoff deck says about 115.
-- **Visual design:** Design 2 layout (full-width photo hero, tall colour pillar columns, admin top navigation with coloured KPI tiles) in the Rise + Care logo colours: blue `#006DE3`, yellow `#FCDE04`, green `#1A7B2D`, black and white. Light and dark themes (header toggle, defaulting to the device setting). Colours live in the tokens at the top of `styles.css`.
-- **Fonts:** DejaVu Sans Bold for headings (the logo's lettering) and Lora for body text, self-hosted in `public/fonts/` (DejaVu subset to Latin, about 23 KB).
-- **Logo:** the team's Rise + Care logo, in `public/img/brand/`. Black lettering on light backgrounds, white lettering on dark ones; the version without "SR&C" is used at small sizes (header, favicon, app icon) and the full version where it is large enough to read.
+| If you see this | Try this |
+| --- | --- |
+| `npm` is unknown | Install Node.js, close and reopen the terminal, and run `npm --version`. |
+| `Cannot find module` or a dependency is missing after pulling | Confirm you are in the folder with `package.json`, then run `npm ci` and restart the app. |
+| Database connection or table error | Check that local PostgreSQL is running and `.env` points to the database from step 2. Run `npm run db:check`. |
+| The demo login asks for a code | Sign in first at `/admin/login` and scan the account's QR code. If the account is live, ask an Admin for help rather than rerunning the seed script. |
+| Port 3000 is in use | Stop the other dev server or set `PORT=3001` in `.env`, restart, and open `http://localhost:3001/`. |
 
-## How the field app works offline
+To test offline on a laptop, open the field app while online, sign in, then use Chrome DevTools **Network → Offline**. Save an entry, reconnect, and check that it appears once under **Field entries**. Rehearse on the phone the team will use before the presentation.
 
-1. **The app saves itself on the phone.** A service worker (`views/field/sw.js`) keeps a copy of the app (about 150 KB with logos and fonts) so it opens with no signal. Android can "Add to Home screen" (`/field/manifest.webmanifest`).
-2. **Every entry is saved on the phone first** in an "outbox" (IndexedDB, `public/field/outbox.js`). Nothing is lost if signal drops or the phone restarts.
-3. **When signal comes back, the outbox sends entries one at a time** to `POST /api/field/entries`: on app open, when the phone goes online, every 30 seconds, on the Sync button, and through Android Background Sync even if the app is closed.
-4. **No duplicates.** Each entry gets an ID made on the phone. If the same entry arrives twice, the server recognises it and keeps one.
-5. **Photos are shrunk on the phone** (max 1024 px, about 150 KB) and sent separately after the text (`POST /api/field/entries/:id/photo`), so the record reaches staff even on weak signal.
-6. **Conflicts are kept, not overwritten.** If an entry was edited on the phone after the office already reviewed it, staff see both versions in Field entry review and choose one.
-7. **Honest status.** *Will retry* means the office couldn't be reached (no signal, weak signal, server down) and the phone keeps trying. *Needs fixing* means the office can't accept the entry as it is (e.g. Business metrics saved for a project); it shows why, stops retrying, and *Fix* opens it. The header badge says *Online* only once the office has actually answered (*Weak signal* when the phone has a network but the office can't be reached).
-8. **Each person's entries are sent by them.** Entries remember who recorded them. If someone signs out with entries not sent, they stay on the phone and send next time that person signs in; another person signing in on the same phone never sends (or is credited with) them.
+## How the app fits together
 
-What each type needs (checked on the phone and again by `routes/field.js`): *Business metrics* only for a business, with at least one number; *People served* at least one number; *Story* a few words of story (photo optional); *Visit* nothing extra. The pillar comes from the project (businesses count as Job creation) and is shown under the picker.
+```text
+Public browser / staff portal / field phone
+        |
+        | HTTPS (field phone queues reports in IndexedDB when offline)
+        v
+AWS load balancer --> Elastic Beanstalk (Node.js, Express, EJS)
+                              |
+                              +--> RDS PostgreSQL (app records and staff sessions)
+                              +--> Amazon SES (email, when enabled)
+                              +--> Amazon Bedrock (AI assistance, when enabled)
 
-To test: open `/field` in Chrome, sign in as a field account (e.g. Ruth or Peter, or add a test one on **Staff > Add a staff member** as a Viewer with *Field app* access; set up its code once at `/admin/login`), then DevTools → Network → Offline. Record entries, switch back online, and check `/admin/field-entries`.
-Photos are saved to `uploads/field/` for now (TODO: S3 when deployed). Bump `APP_VERSION` in `routes/field.js` when field files change so phones update.
+GitHub Actions: test against disposable PostgreSQL --> package in S3 --> deploy to Beanstalk
+```
 
-## Page weight (Solomon Islands target: under 1 MB)
+- **Public pages and forms** use [routes/public.js](routes/public.js), [views](views/), and [public](public/). Leaflet and OpenStreetMap provide the interactive map. DejaVu Sans and Lora are self-hosted, with shared light and dark themes. [Brand assets and exports](docs/brand/README.md) are available for handoff.
+- **Inquiries and content** use [services/inquiries.js](services/inquiries.js), [services/content.js](services/content.js), and [routes/admin.js](routes/admin.js). Information is stored in PostgreSQL, including status history, notes, drafts, published versions, and audit records. [Editable page sections](data/page-sections.js) define what staff can change. Public service totals use approved project reports. Employment uses the latest approved headcount per active business.
+- **Staff access** uses [routes/auth.js](routes/auth.js), [middleware/auth.js](middleware/auth.js), and [services/session.js](services/session.js). Passwords are hashed, staff use authenticator codes, and PostgreSQL-backed sessions work across server restarts. Permissions are checked on the server. The audit log records staff actions including inquiry changes, approvals, and exports.
+- **Field collection** uses [routes/field.js](routes/field.js), [public/field/outbox.js](public/field/outbox.js), and [services/field-entries.js](services/field-entries.js). Photos upload separately after the entry. The browser caches the shell through [the service worker](views/field/sw.js). Approved reports update public results and map details.
+- **Integrations** use [services/notifications.js](services/notifications.js) and [services/ai](services/ai/). The inquiry is saved before background processing. Optional follow-up includes acknowledgments, owner notifications, and reminders once an inquiry has gone more than five business days without a first response. AI prompts omit photos, field notes, and GPS. The application removes known identifying details from text before sending relevant content to Bedrock. See the [email setup](docs/email-setup.md) and [AI feature guide](docs/ai-features.md).
 
-Home page on a phone is about 160 KB in total (HTML 3 KB + CSS 7 KB gzipped, 47 KB hero photo; the rest lazy-loads).
-System fonts mean no font downloads.
+## Operate the hosted app
 
-## Deploying (AWS Elastic Beanstalk)
+Only the designated AWS owner or maintainer needs this section. The maintainer needs access to the GitHub repository and the AWS account. Domain or email changes also need access to the DNS records. The live app is deployed to Elastic Beanstalk `srca-env` in `us-east-2`. The AWS load balancer handles HTTPS, and only the application security group should reach the RDS database. Keep database credentials and the session secret in AWS Secrets Manager. Use the [operations runbook](docs/runbook.md) for environment settings, logs, rollback, backup, restore, and escalation.
 
-The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `srca-env`, us-east-2).
+1. Open [app health](https://srca.2-10.is404.net/health) and [database health](https://srca.2-10.is404.net/health/db). The first checks that the app answers. The second checks that the app can talk to PostgreSQL.
+2. Open [GitHub Actions](https://github.com/imsushi87/2026F-INTEX-Team-2-10/actions/workflows/deploy.yml). PRs targeting `main` test with a fresh schema, sample data, and seeded staff. Pushes to `main` test again, then deploy automatically if the tests pass. GitHub authenticates to AWS via OIDC. The S3 bucket in the deploy workflow stores application builds.
+3. For email, the AWS owner verifies the sender domain and sets `EMAIL_FROM` using the [SES setup guide](docs/email-setup.md). For Bedrock, verify model access and permissions before setting `AI_MODEL`, following the [AI guide](docs/ai-features.md). Code deployment and AWS service activation are separate steps.
 
-- **Every pull request** runs the tests against a fresh PostgreSQL built from `database/*.sql`.
-- **Every merge to `main`** runs the tests again, then deploys to `srca-env` (about 5 minutes). Watch it under the repo's **Actions** tab. To redeploy without a new merge, open **Actions > Test and deploy > Run workflow**.
-- AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
-- `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
-- **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
-- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Apply `database/002_inquiry_submission_token.sql` to enable duplicate protection for inquiry retries on an existing database, `database/003_email_overdue_reminder.sql` to enable the 5-business-day reminder emails, and `database/004_ai_features.sql` to enable AI triage. The form still accepts submissions on the previous schema and offers a contact link if it can't confirm receipt.
+### Database upgrades
+
+Deploying code leaves the RDS schema in place. An AWS maintainer should use the [runbook](docs/runbook.md) and apply the relevant additive script to an existing database. Keep the create, populate, and demo seed commands on disposable databases.
+
+| Script | What it enables on an existing database |
+| --- | --- |
+| [001 · Inquiry archive](database/001_inquiry_archive.sql) | Archive and restore inquiries without deleting them. |
+| [002 · Submission token](database/002_inquiry_submission_token.sql) | Duplicate-safe retries after a lost inquiry response. The form can submit without this optional column. |
+| [003 · Overdue reminder](database/003_email_overdue_reminder.sql) | Log and send overdue reminders when SES is configured. |
+| [004 · AI triage](database/004_ai_features.sql) | Show triage and store staff overrides. Replies and donor updates use the existing draft tables and columns. |
+
+### Checks before a client handoff
+
+- Rehearse the three [staff sign-off tasks](#use-the-staff-portal). The [REL-04 demo and regression results](docs/rel-04-demo-regression.md) cover the inquiry workflow, logout, and HTTPS. The [PM-24 error review](docs/pm-24-error-handling.md) documents tested failures and follow-up fixes. Both reports name the release tested. The newer `992c02e` release [passed the 48-test suite and deployed](https://github.com/imsushi87/2026F-INTEX-Team-2-10/actions/runs/47270446702).
+- Recheck keyboard navigation, visible focus, form feedback, and layout on the presentation devices. Report the pages and tools checked alongside any accessibility scores.
+- Confirm the live account and authenticator, sample versus approved real content, contact details, and permissions. Run a backup restore rehearsal from the [runbook](docs/runbook.md) and have the AWS account owner confirm billing, domain access, and optional email and AI activation. See the [handoff PR](https://github.com/imsushi87/2026F-INTEX-Team-2-10/pull/25) for the companion staff guide, threat model, database roles, build-vs-buy comparison, and cost documentation under review.
+- **Current limits.** Uploaded field photos are kept on the web server under `uploads/field/`. Replacing or redeploying an instance can make its photos unavailable. [PR #25](https://github.com/imsushi87/2026F-INTEX-Team-2-10/pull/25) contains the field cache update fix and a consent check for direct photo links. After it deploys, use sample data to confirm a phone gets the new shell and a withdrawn photo link is no longer available to the public. A lost inquiry response may require checking by email before resending when migration 002 is absent.
+
+## Team and AI disclosure
+
+The INTEX Team 2-10 contribution areas below reflect the [pull requests](https://github.com/imsushi87/2026F-INTEX-Team-2-10/pulls?q=is%3Apr) and [commit history](https://github.com/imsushi87/2026F-INTEX-Team-2-10/commits/main/). Features were built and reviewed across the team.
+
+- **Isaac Sushoreba** (`imsushi87`) · field sign-in, sign-out and sync feedback, inquiry archive, impact reporting and verification.
+- **Evan Anderson** (`evananderson925`) · public site, field app foundation, database alignment, operations runbook and handoff.
+- **Mallory Rich** (`mrich369`) · branding and shared components, staff MFA and roles, database-backed field and content workflows.
+- **Jason Kooyman** (`Jkooymann`) · AWS deployment automation, inquiry auditing, email notifications and app AI features.
+
+The team used Codex and Claude to help draft and revise code, tests, and documentation, and to investigate failures. The team chose the requirements and demo workflows, reviewed and integrated the changes, tested the app, and handled deployment and handoff decisions. This development assistance is separate from the [optional Bedrock features](docs/ai-features.md) in the running app.
+
+## Optional help from your own AI assistant
+
+You can use the instructions above directly. If you want a guided walkthrough, give your assistant the README and one of these prompts. Share redacted errors only. Keep passwords, MFA codes, `.env`, and real inquiry or field data private.
+
+> Help me follow the README's local setup one step at a time. Ask which operating system I'm using, tell me where to run each command, and explain what success looks like before we move on. Use a fresh local database.
+
+> I'm stuck at a step in this README. Explain what this redacted error means and guide me through the smallest check first. Keep the troubleshooting on my local copy.
