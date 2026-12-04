@@ -157,7 +157,6 @@ textarea { min-height: 7rem; resize: vertical; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tile { min-height: 112px; border: 0; border-radius: var(--radius); padding: .9rem; color: var(--white); font: 700 1.05rem/1.2 var(--font-body); text-align: left; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; box-shadow: var(--shadow); }
 .tile-icon { font-size: 1.8rem; }
-.tile-sub { display: block; font-weight: 400; font-size: .85rem; opacity: .9; }
 .t-blue { background: var(--brand-blue); } .t-green { background: var(--brand-green); } .t-yellow { background: var(--brand-yellow); color: var(--brand-black); } .t-black { background: var(--inverse-bg); color: var(--inverse-ink); }
 .tile:hover { filter: brightness(1.07); }
 .tile:active { transform: scale(.98); }
