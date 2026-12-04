@@ -1,3 +1,11 @@
+<%# partials/pillar-result.ejs: one pillar's headline number, used on Home and Our Work.
+    Decisions:
+    - Numbers come only from APPROVED field entries (pillarResults in routes/public.js),
+      so donors never see unreviewed figures.
+    - "Approved through" shows the latest review date behind the total. Field data
+      arrives in batches when teams get signal, so a date tells readers how fresh it is.
+    - value is null (not 0) when nothing is approved yet. We say "awaiting" instead of
+      showing a misleading zero. %>
 <% if (result.value !== null) { %>
   <div class="pillar-result">
     <strong class="stat-value"><%= result.value %></strong>

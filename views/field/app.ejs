@@ -30,6 +30,7 @@
     <img class="bar-logo logo-for-light" src="/img/brand/logo-mark-light.webp" alt="" width="36" height="40">
     <img class="bar-logo logo-for-dark" src="/img/brand/logo-mark-dark.webp" alt="" width="36" height="40">
     <span class="bar-title" id="bar-title">SR&amp;C Field</span>
+    <%# Online/offline badge is a live region so a screen reader hears when signal comes and goes. %>
     <span class="net" id="net" role="status" aria-live="polite">Checking…</span>
     <%- include('../partials/theme-toggle') %>
     <button class="btn btn-outline btn-small bar-sign-out" id="field-sign-out" type="button" hidden>Sign out</button>
@@ -56,6 +57,8 @@
           <label for="login-password">Password</label>
           <input id="login-password" type="password" autocomplete="current-password" required>
           <label for="login-code">6-digit code <span class="muted">(from your authenticator app)</span></label>
+          <%# Password and code on one screen: the field API checks both in one request, which means
+              fewer round trips on a weak signal. %>
           <input id="login-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
           <p class="error" id="login-error" role="alert" hidden></p>
           <button class="btn btn-primary btn-block" type="submit">Sign in</button>
@@ -101,6 +104,7 @@
           <span class="type-text"><span class="type-kicker">Recording</span> <strong id="type-name"></strong></span>
           <button class="btn btn-small type-change" id="type-change" type="button" aria-label="Change what you're recording">Change</button>
         </div>
+        <%# The dots are visual only; "Step 1 of 3" below is the text screen readers get. %>
         <div class="steps" aria-hidden="true"><span class="step-dot" data-dot="1"></span><span class="step-dot" data-dot="2"></span><span class="step-dot" data-dot="3"></span></div>
         <p class="muted" id="step-label">Step 1 of 3</p>
 
@@ -141,6 +145,8 @@
             <img id="photo-preview" alt="Selected photo preview" hidden>
             <span id="photo-label">＋ Add a photo (optional)</span>
           </label>
+          <%# capture="environment" opens the back camera straight away. The input is visually hidden (not
+              display:none) so it stays keyboard and screen-reader reachable through its label. %>
           <input id="f-photo" type="file" accept="image/*" capture="environment" class="visually-hidden">
           <p class="muted" id="photo-size"></p>
           <div id="photo-extra" hidden>
@@ -201,6 +207,8 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <%# Boot data as non-executing JSON; "<" is escaped so no value can close the script tag.
+      outbox.js comes first because field.js uses the offline queue it defines. %>
   <script type="application/json" id="boot"><%- JSON.stringify(bootData).replace(/</g, '\\u003c') %></script>
   <script src="/js/theme.js" defer></script>
   <script src="/field/outbox.js"></script>

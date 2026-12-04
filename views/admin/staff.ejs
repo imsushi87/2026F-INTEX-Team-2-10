@@ -2,8 +2,11 @@
     1. Waiting for approval — people who used "Request access": pick a role, then Approve or Decline.
     2. Staff — everyone who can sign in; "Manage" opens their page (role, password, codes, remove).
     3. Add a staff member — with a temporary password given in person.
-    4. Removed — accounts kept for history; can be restored. %>
+    4. Removed — accounts kept for history; can be restored.
+    Only Admins reach this page (manageStaff on every /admin/staff route). %>
 <%- include('partials/top', { title: 'Staff', subtitle: 'Who can sign in to the staff portal, and what they can do.' }) %>
+<%# roleSelect builds the same dropdown for three forms. It is printed with the raw tag, which is
+    safe because roles come from the fixed auth.ROLES list, never from user input. %>
 <%
   const roleHelp = {
     Admin: 'Everything, plus CSV export and this Staff page',
@@ -29,9 +32,11 @@
         <form method="post" action="/admin/staff/<%= p.id %>/approve" class="inline-form">
           <div class="field">
             <label for="role-<%= p.id %>">Role</label>
+            <%# Defaults to Viewer (least privilege); the Admin must choose to give more. %>
             <%- roleSelect(`role-${p.id}`, 'Viewer') %>
           </div>
           <label class="check"><input type="checkbox" name="canSubmitField" value="on"> Can use the field app</label>
+          <%# Hidden names make each Approve/Decline/Manage button unique for screen readers. %>
           <button class="btn btn-dark btn-sm" type="submit">Approve<span class="visually-hidden"> <%= p.first %> <%= p.last %></span></button>
         </form>
         <form method="post" action="/admin/staff/<%= p.id %>/decline">
@@ -78,6 +83,7 @@
   <div class="panel-head"><h2 id="add-title">Add a staff member</h2></div>
   <p class="note">Or ask them to use <strong>Request access</strong> on the sign-in page, and approve them above.</p>
   <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <%# autocomplete off and new-password so the browser doesn't fill in the Admin's own password. %>
   <form method="post" action="/admin/staff" class="stack-form form-narrow" autocomplete="off">
     <div class="form-row">
       <div class="field"><label for="add-first">First name</label><input id="add-first" name="first" maxlength="50" value="<%= form.first || '' %>" required></div>
@@ -98,6 +104,8 @@
   </form>
 </section>
 
+<%# Removed accounts are kept (not deleted) because notes, reviews and audit rows point to them.
+    Collapsed in details so they don't crowd the active list. %>
 <% if (staff.removed.length) { %>
 <section class="panel" aria-labelledby="removed-title">
   <details>

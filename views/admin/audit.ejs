@@ -1,6 +1,9 @@
 <%# admin/audit.ejs: Audit log (Admin only). Who did what, to which record, and when; newest first.
     Filters are a GET form (bookmarkable, no JS). 100 rows per page with Newer/Older links. %>
 <%- include('partials/top', { title: 'Audit log', subtitle: 'Every sign-in, change, approval, publish and export, with who did it and when.' }) %>
+<%# Times are shown in Solomon Islands time (Pacific/Guadalcanal) because that is where the team
+    works, no matter where the server runs. pageLink keeps the current filters and drops empty
+    values, so Newer/Older links stay short. %>
 <%
   const fmtTime = (d) => new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Pacific/Guadalcanal' });
   const pageLink = (page) => '/admin/audit?' + new URLSearchParams(Object.entries({ action: filters.action, staff: filters.staffId || '', table: filters.table, page }).filter(([, v]) => v !== '' && v !== 1)).toString();
@@ -31,6 +34,7 @@
   <% if (rows.length) { %>
   <div class="table-wrap">
     <table class="data-table">
+      <%# Hidden caption and scope="col" headers let screen readers name the table and read each cell with its column. %>
       <caption class="visually-hidden">Audit log, newest first</caption>
       <thead>
         <tr><th scope="col">When (Solomon Islands time)</th><th scope="col">Staff member</th><th scope="col">Action</th><th scope="col">Record type</th><th scope="col">Details</th></tr>

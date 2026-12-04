@@ -1,6 +1,10 @@
 <%# admin/inquiry.ejs: Inquiry Details (wireframe screen 10).
     Left: the CONTACT and this INQUIRY's answers. Right: status, owner, first reply, spam and a new NOTE
-    (one form, one Save). Below: NOTE rows and STATUSHISTORY rows for this inquiry. %>
+    (one form, one Save). Below: NOTE rows and STATUSHISTORY rows for this inquiry.
+    Decisions:
+    - Everything the visitor typed is printed with the escaping tag, because it comes from a
+      public form and could contain HTML or script.
+    - Notes and status history are append-only timelines, so the team can see who did what. %>
 <%- include('partials/top', { title: inquiry.name, subtitle: inquiry.type + ' · received ' + fmtDate(inquiry.submittedAt),
   actions: inquiry.archivedAt
     ? '<a class="btn btn-outline btn-sm" href="/admin/inquiries?archived=1">&larr; Archived inquiries</a>'
@@ -8,6 +12,7 @@
 
 <% if (inquiry.archivedAt) { %><p class="alert alert-info">Archived on <%= fmtDate(inquiry.archivedAt) %>. This inquiry is in the Archived list.</p><% } %>
 <% if (saved) { %><div class="alert alert-success" role="status">Changes saved.</div><% } %>
+<%# Spam is flagged, never deleted, so a wrong call can be undone. %>
 <% if (inquiry.spamFlag) { %><div class="alert alert-error" role="status">Marked as spam. It’s kept, but hidden from the normal lists.</div><% } %>
 
 <div class="two-col">
@@ -27,10 +32,12 @@
       <dt>Can help with</dt><dd><%= inquiry.support.join(', ') || '—' %></dd>
       <% if (inquiry.givingRange) { %><dt>Giving range</dt><dd><%= inquiry.givingRange %></dd><% } %>
       <dt>Newsletter</dt><dd><%= inquiry.newsletterOptIn ? 'Yes' : 'No' %></dd>
+      <%# Shown so staff can confirm the person agreed to be contacted before replying. %>
       <dt>Consent to contact</dt><dd><%= inquiry.consentToContact ? 'Yes' : 'No' %></dd>
       <dt>First reply</dt><dd><%= inquiry.firstResponseDate ? fmtDate(inquiry.firstResponseDate) : 'Not yet (' + businessDays(inquiry.submittedAt) + ' business days)' %></dd>
       <dt>Source page</dt><dd><%= inquiry.sourcePage %></dd>
     </dl>
+    <%# Message box keeps line breaks with CSS, so the text can stay escaped instead of turning newlines into raw br tags. %>
     <div class="message-box"><%= inquiry.message %></div>
     <% if (others.length) { %>
       <h3 class="label">Other inquiries from this contact</h3>
@@ -42,6 +49,8 @@
 
   <section class="panel" aria-labelledby="manage-title">
     <h2 id="manage-title" class="panel-head">Manage</h2>
+    <%# Viewers get a read-only note instead of the form. The POST routes also check
+        requirePermission('editCrm'), so hiding the form is not the only protection. %>
     <% if (can('editCrm')) { %>
     <form method="post" action="/admin/inquiries/<%= inquiry.id %>" class="stack-form">
       <div class="field">
@@ -60,12 +69,14 @@
         <label for="note">Add a note <span class="optional">(optional)</span></label>
         <textarea id="note" name="note" rows="4" placeholder="e.g. Called on Tuesday, sending annual report"></textarea>
       </div>
+      <%# The first reply date drives the "Needs a reply" metric, so it is set once and the box then disappears. %>
       <% if (!inquiry.firstResponseDate) { %>
         <label class="check"><input type="checkbox" name="replied" value="yes"> I’ve replied to this person (sets the first reply date)</label>
       <% } %>
       <label class="check"><input type="checkbox" name="spamFlag" value="yes"<%= inquiry.spamFlag ? ' checked' : '' %>> This is spam</label>
       <button class="btn btn-dark" type="submit">Save changes</button>
     </form>
+    <%# Archive is its own small form so it can't be pressed by accident while saving notes. %>
     <form method="post" action="/admin/inquiries/<%= inquiry.id %>/archive" class="archive-inquiry-form">
       <button class="btn btn-outline" type="submit" name="action" value="<%= inquiry.archivedAt ? 'restore' : 'archive' %>"><%= inquiry.archivedAt ? 'Restore inquiry' : 'Archive inquiry' %></button>
     </form>

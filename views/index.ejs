@@ -1,11 +1,15 @@
 <%# index.ejs: Home (wireframe screen 1).
     Design 2: full-width photo hero + mission + one primary CTA (WEB-01) -> three tall
-    pillar columns with headline stats (WEB-02) -> "a job first" story -> Get Involved band. %>
+    pillar columns with headline stats (WEB-02) -> "a job first" story -> Get Involved band.
+    Public page, no login. Headline text comes from pageText() so staff can edit it in
+    Site management without a deploy. %>
 <%- include('partials/head', { title: 'Home' }) %>
 
 <%# ===== Hero (Design 2): full-width team photo with a dark overlay, white text ===== %>
 <section class="hero-bold" aria-labelledby="hero-title">
-  <%# Client-supplied team photo, compressed WebP: phones get the 47 KB version via srcset. %>
+  <%# Client-supplied team photo, compressed WebP: phones get the 47 KB version via srcset.
+      fetchpriority="high" and no lazy loading, because this is the first thing people see.
+      width/height reserve space so the page does not jump while it loads. %>
   <img class="hero-bold-photo"
        src="/img/photos/team-1100.webp"
        srcset="/img/photos/team-640.webp 640w, /img/photos/team-1100.webp 1100w"
@@ -46,6 +50,7 @@
 <%# ===== Story band: the "job first" model ===== %>
 <section class="section section-alt" aria-labelledby="model-title">
   <div class="container split">
+    <%# Below the fold, so loading="lazy": visitors who never scroll this far never download it. %>
     <img class="split-photo" src="/img/photos/building.webp" width="510" height="912" loading="lazy"
          alt="SR&amp;C crew members laying concrete blocks for a foundation on a hillside">
     <div>
@@ -63,6 +68,8 @@
   <div class="container cta-grid">
     <a class="map-teaser" href="/impact-map">
       <%# Same pins, colours and projection as the Impact Map (see teaserPins in routes/public.js). %>
+      <%# aria-hidden: the picture is decorative; the link text below says where it goes and
+          the pin count. A static image is used instead of Leaflet so the home page loads no map library. %>
       <svg class="map-teaser-map" viewBox="0 0 <%= teaser.w %> <%= teaser.h %>" aria-hidden="true" focusable="false">
         <image href="/img/map-base.webp" width="<%= teaser.w %>" height="<%= teaser.h %>"/>
         <text class="map-label" x="560" y="500" text-anchor="middle">Guadalcanal</text>

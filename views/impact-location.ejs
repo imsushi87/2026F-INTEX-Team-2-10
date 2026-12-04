@@ -1,7 +1,14 @@
+<%# impact-location.ejs: public detail page for one Impact Map pin (/impact-map/project-ID or business-ID).
+    Decisions:
+    - Uses the same mapSites() data as the map, so the list, pins and this page always agree.
+    - Shows only the latest APPROVED field report (fieldEntries.latestPublicReport): dates and
+      metric values only. Private field notes and staff names stay in the portal.
+    - All values use the escaping output tag (equals sign) because names and details are typed by staff and field teams. %>
 <%- include('partials/head', { title, description: location.detail }) %>
 
 <section class="page-hero page-hero-tight">
   <div class="container">
+    <%# Back link keeps the visitor's pillar filter and jumps to the list, so they land where they left. %>
     <a class="text-link" href="/impact-map?pillar=<%= location.pillar %>#list-title">&larr; Impact Map</a>
     <h1><%= location.name %></h1>
     <p class="lead"><%= location.province %></p>
@@ -15,6 +22,8 @@
       <p class="site-status"><%= location.result %></p>
       <h2 id="project-results">Latest approved field report</h2>
       <% if (report) { %>
+        <%# Both dates are shown: "Recorded" is when the field team was there, "Approved" is
+            when staff checked it. Uploads can lag by weeks when teams are out of signal. %>
         <p class="muted report-dates">
           <span>Recorded <time datetime="<%= report.entryDate %>"><%= formatReportDate(report.entryDate) %></time></span>
           <% if (report.reviewedDate) { %><span>Approved <time datetime="<%= report.reviewedDate %>"><%= formatReportDate(report.reviewedDate) %></time></span><% } %>
@@ -22,6 +31,7 @@
         <% if (report.metrics.length) { %>
           <dl class="fact-list">
             <% report.metrics.forEach((metric) => { %>
+              <%# Revenue is stored in Solomon dollars, so the unit is labelled; counts need no unit. %>
               <div><dt><%= metric.name %></dt><dd><%= metric.value.toLocaleString('en-US') %><% if (metric.unit === 'SBD') { %> SBD<% } %></dd></div>
             <% }) %>
           </dl>
@@ -37,6 +47,9 @@
         <a class="text-link" href="/our-work#<%= location.pillar %>">Explore this pillar <span aria-hidden="true">&rarr;</span></a>
       </p>
     </div>
+    <%# Photo is only present when everyone pictured consented and nobody withdrew
+        (approvedSites in services/field-entries.js). Lazy-loaded because it sits below
+        the text and mobile data in the Solomon Islands is slow and costly. %>
     <% if (location.photo) { %><img class="split-photo" src="<%= location.photo %>" alt="<%= location.photoAlt %>" loading="lazy" decoding="async"><% } %>
   </div>
 </section>

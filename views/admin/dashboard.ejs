@@ -1,10 +1,12 @@
 <%# admin/dashboard.ejs: Admin Dashboard (wireframe screen 8).
-    Design 2: coloured KPI tiles + "Needs a reply" card (IS 403 logged-in metric) + recent inquiries table. %>
+    Design 2: coloured KPI tiles + "Needs a reply" card (IS 403 logged-in metric) + recent inquiries table.
+    Every signed-in role sees this page; only actions the role may use are shown. %>
 <%- include('partials/top', { title: 'Welcome back', subtitle: "Here's what needs attention today." }) %>
 
 <%# Design 2: coloured KPI tiles (left) + "Needs a reply" card (right). %>
 <div class="dash-grid">
   <div class="kpi-grid">
+    <%# Each tile is a link to the filtered list behind its number, so a count is one click from the rows. %>
     <a class="kpi" href="/admin/inquiries"><span class="kpi-value"><%= stats.total %></span><span class="kpi-label">Total inquiries</span></a>
     <a class="kpi" href="/admin/inquiries?status=New"><span class="kpi-value"><%= stats.fresh %></span><span class="kpi-label">New inquiries</span></a>
     <a class="kpi" href="/admin/inquiries?status=Partner%2FDonor"><span class="kpi-value"><%= stats.partners %></span><span class="kpi-label">Active partners &amp; donors</span></a>
@@ -38,6 +40,8 @@
     <a class="btn btn-dark" href="/admin/field-entries">Review field entries</a>
     <a class="btn btn-outline" href="/admin/inquiries?status=New">Reply to new inquiries</a>
     <a class="btn btn-outline" href="/admin/content">Edit website content</a>
+    <%# CSV export is Admin only (it holds contact details for everyone). The route also checks
+        requirePermission('exportCsv'), so hiding the button is not the only protection. %>
     <% if (can('exportCsv')) { %><a class="btn btn-outline" href="/admin/inquiries.csv">Export CRM (CSV)</a><% } %>
   </div>
 </section>

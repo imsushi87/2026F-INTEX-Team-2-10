@@ -1,7 +1,11 @@
 <%# admin/staff-edit.ejs: one staff member (Admin only).
-    Details and role · temporary password · sign-in codes · remove. %>
+    Details and role · temporary password · sign-in codes · remove.
+    The route is behind manageStaff (Admin only), and services/staff.js enforces the same
+    safety rules shown here, so the page and the server always agree. %>
 <%- include('partials/top', { title: person.first + ' ' + person.last, subtitle: person.role + ' · ' + person.email,
   actions: '<a class="btn btn-outline btn-sm" href="/admin/staff">&larr; All staff</a>' }) %>
+<%# self: an Admin looking at their own account. They can't change their own role or remove
+    themselves, so the site can never be left without an Admin by mistake. %>
 <% const self = person.id === staffUser.id; %>
 
 <div class="two-col">
@@ -17,6 +21,7 @@
       <div class="field">
         <label for="role">Role</label>
         <% if (self) { %>
+          <%# Disabled selects are not submitted, so the hidden input sends the unchanged role. %>
           <input type="hidden" name="role" value="<%= person.role %>">
           <select id="role" disabled aria-describedby="role-help"><option><%= person.role %></option></select>
           <p class="note" id="role-help">You can’t change your own role. Another Admin can.</p>
@@ -42,6 +47,9 @@
     <section class="panel" aria-labelledby="pw-title">
       <div class="panel-head"><h2 id="pw-title">Forgotten password</h2></div>
       <p class="note">Set a temporary password and tell them in person or by phone (not by email). They can change it under their name after signing in.</p>
+      <%# No email reset link: an admin sets a temporary password and shares it by voice, so a
+          stolen inbox can't be used to take over a staff account. maxlength 72 because bcrypt
+          ignores anything longer. %>
       <form method="post" action="/admin/staff/<%= person.id %>/password" class="stack-form" autocomplete="off">
         <div class="field">
           <label for="new-password">New temporary password</label>
@@ -58,6 +66,7 @@
       </div>
       <% if (person.mfaenabled) { %>
         <p class="note">Lost or replaced phone? Reset their codes and they’ll scan a new QR code at their next sign-in.</p>
+        <%# btn-danger because a reset means they must scan a new QR code before they can sign in. %>
         <form method="post" action="/admin/staff/<%= person.id %>/reset-mfa">
           <button class="btn btn-danger" type="submit">Reset sign-in codes</button>
         </form>
@@ -72,6 +81,7 @@
       <div class="panel-head"><h2 id="remove-title">Remove access</h2></div>
       <p class="note">They’re signed out straight away and can’t sign in again. Their open inquiries become Unassigned. Past notes and reviews stay credited to them.</p>
       <form method="post" action="/admin/staff/<%= person.id %>/remove" class="stack-form">
+        <%# Required confirm box instead of a JS confirm() dialog: works without JS and is clear to screen readers. %>
         <label class="check"><input type="checkbox" name="confirm" value="on" required> Yes, remove <%= person.first %> <%= person.last %></label>
         <button class="btn btn-danger-solid" type="submit">Remove access</button>
       </form>

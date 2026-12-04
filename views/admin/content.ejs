@@ -3,13 +3,17 @@
                  Publish makes it live. The public site shows the highest published version.
     Stories    = STORY (Draft / Published / Withdrawn) + STORYCONSENT (one row per person) + STORYPHOTO.
                  Public only when Published, consent recorded, and nobody has withdrawn it.
-    Projects / Businesses = PROJECT (pillar, status) and BUSINESS (stage), with place and dates. %>
+    Projects / Businesses = PROJECT (pillar, status) and BUSINESS (stage), with place and dates.
+    Every role can view; only roles with editContent see forms (each POST route checks again).
+    Tabs and the open item are plain links (?tab=&edit=), so the page works without JS. %>
 <%- include('partials/top', { title: 'Site management', subtitle: 'Edit the public website without a developer. Drafts stay private until an Editor or Admin publishes them.' }) %>
 
 <nav class="tabs" aria-label="Content type">
   <% tabs.forEach((t) => { %><a href="/admin/content?tab=<%= t %>"<% if (tab === t) { %> aria-current="page"<% } %>><%= t %></a><% }) %>
 </nav>
 
+<%# badge() is printed with the raw tag; that is safe because statuses come from fixed lookup
+    lists, not free text. Everything typed by staff still goes through the escaping tag. %>
 <%
   const badge = (s) => `<span class="badge badge-${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${s}</span>`;
   const targetOf = (x) => x.projectId ? 'project:' + x.projectId : x.businessId ? 'business:' + x.businessId : '';
@@ -65,6 +69,8 @@
             <p class="note" id="content-help">Leave a blank line to start a new paragraph. Saving creates version <%= (editing.latest ? editing.latest.version : 0) + 1 %>.</p>
           </div>
           <div class="button-row">
+            <%# Draft and Publish are separate so an edit can be checked before it goes live. Each save
+                is a new version, so a mistake can always be rolled back from the history below. %>
             <button class="btn btn-outline" name="action" value="draft">Save draft</button>
             <button class="btn btn-dark" name="action" value="publish">Publish</button>
           </div>
@@ -76,6 +82,7 @@
         <% editing.versions.forEach((v) => { %>
           <li>
             <span class="meta">Version <%= v.version %> · <%= v.editedBy || '—' %> · <%= fmtDate(v.editedDate) %></span> <%- badge(v.status) %><% if (editing.live && editing.live.version === v.version) { %> <span class="badge badge-approved">Live</span><% } %><br>
+            <%# Short preview keeps a long history readable; "Copy into a new draft" brings back the full text. %>
             <%= v.content.slice(0, 160) %><%= v.content.length > 160 ? '…' : '' %>
             <% if (editable) { %>
               <form method="post" action="/admin/content/Pages/<%= encodeURIComponent(editing.key) %>" class="button-row version-actions">
@@ -96,6 +103,8 @@
           <div class="field">
             <label for="target">About</label>
             <% const t = val('target', targetOf(editing)); %>
+            <%# One "About" field with a type prefix (project:ID or business:ID) because a story belongs
+                to a project or a business, never both. %>
             <select id="target" name="target">
               <option value="">General (no project or business)</option>
               <optgroup label="Projects"><% programs.projects.forEach((p) => { %><option value="project:<%= p.id %>"<%= t === 'project:' + p.id ? ' selected' : '' %>><%= p.name %></option><% }) %></optgroup>
@@ -103,6 +112,7 @@
             </select>
           </div>
           <div class="field"><label for="body">Story</label><textarea id="body" name="body" rows="8" maxlength="8000" required><%= val('body', editing.body) %></textarea></div>
+          <%# New stories always start as Draft, so the status field only appears once consent can be added. %>
           <% if (!isNew) { %>
             <div class="field">
               <label for="status">Status</label>
@@ -122,12 +132,15 @@
 
       <% if (!isNew) { %>
         <h3 class="label">Consent (one row per person in the story)</h3>
+        <%# The warning is shown here so staff know why Publish will fail; services/content.js enforces
+            the rule (published, consent recorded, nobody withdrawn) on save and on the public site. %>
         <% if (!editing.consents.length) { %><p class="consent-missing">✗ No consent recorded: this story can’t be published.</p><% } %>
         <ul class="plain-list consent-list">
           <% editing.consents.forEach((c) => { %>
             <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>">
               <%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (child; consent from guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %>,
               <%= c.consentMethod.toLowerCase() %> consent on <%= fmtDate(c.consentDate) %><%= c.withdrawn ? ', withdrawn ' + fmtDate(c.withdrawnDate) + (c.withdrawnBy ? ' by ' + c.withdrawnBy : '') : '' %>
+              <%# Withdraw instead of delete: the row is kept as a record of what was agreed and when. %>
               <% if (editable && !c.withdrawn) { %>
                 <form method="post" action="/admin/content/Stories/<%= editing.id %>/consent/<%= c.id %>/withdraw" class="inline-form">
                   <button class="btn btn-danger btn-sm" type="submit">Withdraw<span class="visually-hidden"> consent for <%= c.consentFirst %> <%= c.consentLast %></span></button>
@@ -137,6 +150,7 @@
           <% }) %>
         </ul>
         <% if (editable) { %>
+          <%# Collapsed until needed; reopened after a failed save so the typed answers are visible. %>
           <details class="consent-add"<% if (form && form.consentFirst !== undefined) { %> open<% } %>>
             <summary>Record someone’s consent</summary>
             <form method="post" action="/admin/content/Stories/<%= editing.id %>/consent" class="stack-form">
@@ -144,6 +158,7 @@
                 <div class="field"><label for="c-first">First name</label><input id="c-first" name="consentFirst" maxlength="50" value="<%= typed.consentFirst || '' %>" required></div>
                 <div class="field"><label for="c-last">Last name</label><input id="c-last" name="consentLast" maxlength="50" value="<%= typed.consentLast || '' %>" required></div>
               </div>
+              <%# Children can't consent for themselves, so guardian names are collected; the service requires them when this is ticked. %>
               <label class="check"><input type="checkbox" name="isMinor"<%= typed.isMinor ? ' checked' : '' %>> This person is a child (under 18): a parent or guardian gives consent</label>
               <div class="form-row">
                 <div class="field"><label for="c-gfirst">Guardian first name <span class="optional">(children only)</span></label><input id="c-gfirst" name="guardianFirst" maxlength="50" value="<%= typed.guardianFirst || '' %>"></div>
@@ -151,6 +166,7 @@
               </div>
               <div class="form-row">
                 <div class="field"><label for="c-method">How</label><select id="c-method" name="consentMethod"><% options.consentMethods.forEach((m) => { %><option<%= typed.consentMethod === m ? ' selected' : '' %>><%= m %></option><% }) %></select></div>
+                <%# max=today: consent can't be recorded for a date that hasn't happened yet. %>
                 <div class="field"><label for="c-date">Date given</label><input id="c-date" name="consentDate" type="date" max="<%= today %>" value="<%= typed.consentDate || today %>" required></div>
               </div>
               <button class="btn btn-outline" type="submit">Save consent</button>
@@ -162,6 +178,7 @@
         <% if (!editing.photos.length) { %><p class="muted">No photos.</p><% } %>
         <% editing.photos.forEach((ph) => { %>
           <div class="entry-photo-block">
+            <%# isPublic tells staff why a photo is or isn't on the site (upload plus consent from everyone pictured). %>
             <% if (ph.photoFile) { %><img class="entry-photo" src="<%= ph.photoFile %>" alt="<%= ph.altText %>" loading="lazy"><% } else { %><p class="muted">Photo file “<%= ph.file %>” isn’t on this server (sample data or still uploading).</p><% } %>
             <p class="note"><%= ph.caption || ph.altText %> · <%= ph.isPublic ? 'Shown publicly' : 'Not shown publicly (needs upload and consent from everyone pictured)' %></p>
             <ul class="plain-list">
@@ -185,6 +202,7 @@
             <% } %>
           </div>
         <% }) %>
+        <%# Photos are only picked from approved field entries, so nothing unreviewed can reach a story. %>
         <% if (editable && photoChoices.length) { %>
           <form method="post" action="/admin/content/Stories/<%= editing.id %>/photos" class="inline-form">
             <div class="field">
@@ -209,6 +227,7 @@
             <div class="field">
               <label for="pillar">Pillar</label>
               <select id="pillar" name="pillar" required>
+                <%# Job creation is left out: job work is managed on the Businesses tab, and every business counts as Job creation. %>
                 <% programs.pillarRows.filter((p) => p.slug !== 'jobs').forEach((p) => { %><option value="<%= p.slug %>"<%= val('pillar', editing.pillar) === p.slug ? ' selected' : '' %>><%= p.name %></option><% }) %>
               </select>
             </div>
@@ -229,6 +248,7 @@
             <div class="field"><label for="startDate">Start date</label><input id="startDate" name="startDate" type="date" value="<%= val('startDate', editing.startDate) %>"></div>
             <div class="field"><label for="endDate">End date <span class="optional">(optional)</span></label><input id="endDate" name="endDate" type="date" value="<%= val('endDate', editing.endDate) %>" aria-describedby="endDate-hint"></div>
           </div>
+          <%# Ending hides instead of deleting, so past field entries and reports keep their project. %>
           <p class="hint" id="endDate-hint">From its end date, it is hidden from the public site and field app. It stays here, with its field entries, for reports.</p>
           <div class="actions-row">
             <button class="btn btn-dark" type="submit"><%= isNew ? 'Add' : 'Save' %></button>

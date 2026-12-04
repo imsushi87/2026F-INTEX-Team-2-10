@@ -1,5 +1,7 @@
 <%# about.ejs: About & Accountability (wireframe screen 2). Builds trust for funders:
-    mission & history, how SRCA works, leadership, partners, legal status, where the money goes, documents. %>
+    mission & history, how SRCA works, leadership, partners, legal status, where the money goes, documents.
+    Public page. Most facts live in data/site.js; mission and history come from Site management
+    (pageText / paragraphs) so staff can update them without a deploy. %>
 <%- include('partials/head', { title: 'About & Accountability', description: 'Who runs Solomon Rise & Care Association, who we serve, our partners, and how we account for every gift.' }) %>
 
 <section class="page-hero">
@@ -34,6 +36,7 @@
 
 <section id="founders" class="section founders" aria-labelledby="founders-title">
   <div class="container founders-split">
+    <%# srcset/sizes let phones fetch a smaller file; lazy because it is below the fold. %>
     <% if (site.founders.photo) { %>
       <figure class="founders-photo">
         <img src="<%= site.founders.photo.src %>" srcset="<%= site.founders.photo.srcset %>" sizes="(min-width: 60rem) 26rem, 100vw"
@@ -62,8 +65,10 @@
   <div class="container">
     <h2 id="leadership-title">Leadership and team</h2>
     <ul class="people-grid">
+      <%# slice() before sort so the shared site data is not reordered for other requests. %>
       <% site.boardMembers.slice().sort((a, b) => a.displayOrder - b.displayOrder).forEach((p) => { %>
         <li class="person-card">
+          <%# Empty alt and aria-hidden initials: the name is in the heading right after, so it is not read twice. %>
           <% if (p.photo) { %><img class="avatar" src="<%= p.photo %>" alt="" width="72" height="72" loading="lazy"><% } else { %><div class="avatar" aria-hidden="true"><%= p.memberFirst.charAt(0) %></div><% } %>
           <div><h3><%= p.memberFirst %> <%= p.memberLast %></h3><p class="person-role"><%= p.title %></p><p><%= p.bio %></p></div>
         </li>
@@ -98,6 +103,7 @@
           <span class="partner-mark partner-mark-<%= p.orgType.toLowerCase() %>" aria-hidden="true"><%= initials %></span>
           <h3><%= p.orgName %></h3>
           <p class="partner-meta"><span class="partner-type"><%= p.orgType %></span> Partner since <%= p.partnerSince %></p>
+          <%# rel="noopener" for external sites; hidden text names the partner so each link is distinct. %>
           <% if (p.orgWebsite) { %><a class="partner-link" href="<%= p.orgWebsite %>" rel="noopener">Visit website<span class="visually-hidden"> of <%= p.orgName %></span> <span aria-hidden="true">&nearr;</span></a><% } %>
         </li>
       <% }) %>
@@ -128,6 +134,7 @@
             <li>
               <span class="doc-icon" aria-hidden="true">PDF</span>
               <span class="doc-text"><strong><%= d.title %> <%= d.year %></strong><span><%= d.type %></span></span>
+              <%# Documents not yet uploaded show "Coming soon" instead of a broken link. %>
               <% if (d.file) { %><a class="btn btn-outline btn-sm" href="<%= d.file %>" download>Download</a><% } else { %><span class="badge">Coming soon</span><% } %>
             </li>
           <% }) %>
