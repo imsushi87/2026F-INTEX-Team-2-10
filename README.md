@@ -17,7 +17,7 @@ SR&C uses this app to show its work, respond to inquiries, and collect field rep
 
 - **About & Accountability** explains who SR&C serves and links to available documents. **Our Work** describes education, basic needs, and job creation. The homepage and Our Work show dated results from approved field reports. Our Work also includes the November 2026 program snapshot.
 - **Impact Map** lets you filter by program and open a project or business report. Use the location list below the map if the interactive map cannot load. Locations use approved GPS reports where available and general locations otherwise. The demo labels sample data.
-- **Get Involved** lets donors, funders, university teams, businesses, and volunteers send an inquiry. Under **University**, choose **Browse university projects** to see open opportunities and start a prefilled inquiry. The thank-you page confirms submission. This form collects inquiries and never asks for payment details.
+- **Get Involved** lets donors, funders, university teams, businesses, and volunteers send an inquiry. Under **University**, choose **Browse university projects** to see open opportunities, then choose **Apply** to send a team application. The thank-you page confirms submission. This form collects inquiries and never asks for payment details.
 
 ## Use the staff portal
 
@@ -27,9 +27,9 @@ Open the [staff sign-in page](https://srca.2-10.is404.net/admin/login). Use the 
 
 | Access | What it allows |
 | --- | --- |
-| Admin | Manage staff, export inquiries as CSV, and read the audit log, in addition to editing and reviewing. |
-| Editor | Update inquiries, review field entries, and edit or publish content. |
-| Viewer | Read staff pages. |
+| Admin | Manage staff, export inquiries as CSV, delete records, and read the audit log, in addition to editing and reviewing. |
+| Editor | Update inquiries, review field entries, edit or publish content, and manage records under **Data**. |
+| Viewer | Read staff pages, except **Data**. |
 | Field app | A separate permission an Admin can give to staff in any role. |
 
 Admins can open **Staff** to approve an access request and choose a role, or use **Add a staff member** to create an account directly. Use **Manage** on a staff record to change permissions, reset passwords or sign-in codes, and remove or restore access.
@@ -40,6 +40,7 @@ Use these paths for day-to-day work or to rehearse the handoff on a test copy:
 2. **Approve a field report.** Open **Field entries → Pending**, select the entry, and check its numbers, notes, and any photo consent before choosing **Approve**. If something needs correcting, add a reason and choose **Reject**. Approved entries feed public reporting. Photos and stories require active consent, including a guardian's consent for children.
 3. **Publish an update.** Open **Content → Pages**, select a page and section, enter the text, and choose **Save draft**. In **Version history**, find the draft and choose **Publish version** when ready. Verify the change on the public page. To restore older wording, choose **Copy into a new draft** from the earlier version. Use **Projects**, **Businesses**, or **Stories** to update those records.
 4. **Export the inquiry records (CRM).** As an Admin, open **Inquiries → Export CSV** and save the download in an approved staff location. Use **Audit log** to verify the export. The client handoff is ready for sign-off when an authorized staff member can publish an update, approve a field entry, and export the CRM without developer help.
+5. **Manage other records.** Open **Data** and choose a table, such as **Applications**, to search, add, or edit its records. Some history and consent records are view only.
 
 On an inquiry, **AI triage** can suggest how to classify and route it when the database supports that feature. **Reply** prepares an editable draft. Staff review and confirm before sending a drafted reply through email. Under **Donor updates**, choose a date range and review a draft assembled from approved field figures and consented stories. Follow the source link for each figure before approving and distributing it. The **AI** page shows service status and accuracy information. The app uses rules and templates when the AI service is off or unavailable. See the [AI feature guide](docs/ai-features.md) for setup, permissions, data handling, and the 36-inquiry evaluation.
 

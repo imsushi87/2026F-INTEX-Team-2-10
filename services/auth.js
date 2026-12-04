@@ -30,6 +30,8 @@ const PERMISSIONS = {
   reviewEntries: ['Admin', 'Editor'],
   editContent: ['Admin', 'Editor'],
   exportCsv: ['Admin'],
+  manageData: ['Admin', 'Editor'], // Data screens: view, add and edit records
+  deleteData: ['Admin'],           // ...and delete them
   manageStaff: ['Admin'],
   viewAudit: ['Admin'],
   runAiEval: ['Admin'], // the AI accuracy test makes ~36 paid AI calls

@@ -40,6 +40,7 @@
     <a class="btn btn-dark" href="/admin/field-entries">Review field entries</a>
     <a class="btn btn-outline" href="/admin/inquiries?status=New">Reply to new inquiries</a>
     <a class="btn btn-outline" href="/admin/content">Edit website content</a>
+    <% if (can('manageData')) { %><a class="btn btn-outline" href="/admin/data/application">University applications (<%= newApplications %> new)</a><% } %>
     <%# CSV export is Admin only (it holds contact details for everyone). The route also checks
         requirePermission('exportCsv'), so hiding the button is not the only protection. %>
     <% if (can('exportCsv')) { %><a class="btn btn-outline" href="/admin/inquiries.csv">Export CRM (CSV)</a><% } %>
