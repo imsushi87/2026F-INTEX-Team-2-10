@@ -49,6 +49,28 @@ app.get('/health', (req, res) => {
   res.set('Cache-Control', 'no-store').json({ status: 'ok', uptime: Math.round(process.uptime()) });
 });
 
+// Database check for people (REL-03 runbook), NOT for the load balancer: if RDS is
+// down, AWS replacing healthy web servers would not help. Runs `SELECT 1` with a
+// 3-second limit and answers 200 or 503 with only "ok"/"unreachable" (never the
+// error text, host or user name, which would help an attacker).
+app.get('/health/db', async (req, res) => {
+  const db = require('./services/db'); // loaded here so /health stays database-free
+  const started = Date.now();
+  let timer;
+  try {
+    await Promise.race([
+      db.raw('SELECT 1'),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 3000); }),
+    ]);
+    res.set('Cache-Control', 'no-store').json({ database: 'ok', ms: Date.now() - started });
+  } catch (err) {
+    console.error('Health check: database unreachable:', err.message); // full reason goes to the Beanstalk logs
+    res.set('Cache-Control', 'no-store').status(503).json({ database: 'unreachable', ms: Date.now() - started });
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 // --- Security headers (helmet) -------------------------------------------
 // A fresh random nonce per response lets the one inline script we need (the
 // light/dark theme flash-preventer in partials/brand-head.ejs) run, while any

@@ -33,7 +33,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Bump when field files change so phones download the new version.
-const APP_VERSION = 'field-v11';
+const APP_VERSION = 'field-v12';
 
 // ---- App shell -------------------------------------------------------------
 router.get('/', wrap(async (req, res) => {
@@ -43,8 +43,9 @@ router.get('/', wrap(async (req, res) => {
     // Everything the forms need offline: PROJECT and BUSINESS pickers, ENTRYTYPE and
     // METRICTYPE (with units), and the consent methods.
     bootData: {
-      projects: programs.activeProjects().filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId) })),
-      businesses: programs.activeBusinesses().map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId) })),
+      // pillar (slug) lets the form show which pillar an entry counts toward; businesses are always Job creation.
+      projects: programs.activeProjects().filter((p) => p.status !== 'Completed').map((p) => ({ id: p.id, name: p.name, place: programs.placeName(p.locationId), pillar: p.pillar })),
+      businesses: programs.activeBusinesses().map((b) => ({ id: b.id, name: b.name, place: programs.placeName(b.locationId), pillar: 'jobs' })),
       pillars: pillars.map((p) => ({ slug: p.slug, name: p.name })),
       entryTypes: programs.entryTypes,
       metricTypes: programs.metricTypes,
@@ -81,6 +82,21 @@ router.get('/manifest.webmanifest', (req, res) => {
 const DEVICE_ID = /^[a-zA-Z0-9-]{8,50}$/; // FIELDENTRY.DeviceEntryID is VARCHAR(50)
 // Trim text from the phone and cut it to the column length.
 const txt = (v, n) => String(v ?? '').trim().slice(0, n);
+// What each entry type needs (the field app checks the same rules before saving on the phone).
+const BUSINESS_ONLY = ['Business metrics'];           // business numbers belong to a business, never a project
+const NEEDS_A_NUMBER = ['People served', 'Business metrics'];
+const STORY_MIN = 10;                                  // characters of story text
+// Plain-language reasons the phone shows under "Needs fixing", so staff know what to change.
+const PROBLEMS = {
+  deviceEntryId: 'This entry has a broken ID. Copy the details into a new entry.',
+  projectOrBusiness: 'Choose the project or business again (the one picked is no longer available).',
+  businessOnly: 'Business metrics must be for a business, not a project. Edit it and choose the business.',
+  entryType: 'Choose what kind of entry this is again.',
+  entryDate: 'Check the date.',
+  metrics: 'Add at least one number.',
+  story: 'Write a few words about the story.',
+  consents: 'Add the name of everyone in the photo (and a parent or guardian for a child), or remove the photo.',
+};
 // A valid latitude (|v| <= 90) or longitude (|v| <= 180) rounded to 6 decimals (about 10 cm), else null.
 const coord = (v, lim) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) || Math.abs(+v) > lim ? null : Math.round(+v * 1e6) / 1e6);
 
@@ -103,6 +119,7 @@ api.post('/entries', express.json({ limit: '50kb' }), wrap(async (req, res) => {
   if ((projectId === null) === (businessId === null)) errors.push('projectOrBusiness');
   else if (projectId !== null ? !programs.getProject(projectId) : !programs.getBusiness(businessId)) errors.push('projectOrBusiness');
   if (!programs.entryTypes.includes(b.entryType)) errors.push('entryType');
+  else if (BUSINESS_ONLY.includes(b.entryType) && projectId !== null) errors.push('businessOnly');
   const entryDate = /^\d{4}-\d{2}-\d{2}/.test(String(b.entryDate || '')) && !isNaN(new Date(b.entryDate)) ? String(b.entryDate).slice(0, 10) : null;
   if (!entryDate) errors.push('entryDate');
 
@@ -110,6 +127,8 @@ api.post('/entries', express.json({ limit: '50kb' }), wrap(async (req, res) => {
   const metrics = (Array.isArray(b.metrics) ? b.metrics : [])
     .filter((m) => m && programs.getMetricType(m.metricTypeId) && m.value !== '' && m.value !== null && Number.isFinite(+m.value) && +m.value >= 0)
     .map((m) => ({ metricTypeId: Number(m.metricTypeId), value: Math.min(+m.value, 1e10) }));
+  if (NEEDS_A_NUMBER.includes(b.entryType) && !metrics.length) errors.push('metrics');
+  if (b.entryType === 'Story' && txt(b.note, 4000).length < STORY_MIN) errors.push('story');
 
   // PHOTOCONSENT rows: one per person pictured; a minor needs a guardian.
   const consents = (Array.isArray(b.consents) ? b.consents : []).slice(0, 20).map((c) => ({
@@ -120,7 +139,10 @@ api.post('/entries', express.json({ limit: '50kb' }), wrap(async (req, res) => {
   }));
   if (consents.some((c) => !c.consentFirst || !c.consentLast || (c.isMinor && (!c.guardianFirst || !c.guardianLast)))) errors.push('consents');
   if (b.photo && !consents.length) errors.push('consents');
-  if (errors.length) return res.status(422).json({ ok: false, errors });
+  if (errors.length) {
+    const unique = [...new Set(errors)];
+    return res.status(422).json({ ok: false, errors: unique, message: unique.map((e) => PROBLEMS[e]).join(' ') });
+  }
 
   const created = b.createdOnDevice && !isNaN(new Date(b.createdOnDevice)) ? new Date(b.createdOnDevice) : new Date();
   const { entry, status } = await fieldEntries.saveFieldEntry({

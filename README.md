@@ -78,9 +78,9 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 11 | Field entry review | `/admin/field-entries` | Pending/Approved/Rejected tabs, consent check, approve/reject with reason |
 | 12 | Content | `/admin/content` | Pages/Projects/Businesses/Stories tabs, edit panel, Save draft / Publish, version number |
 | 13 | Field login | `/field` | Email, password and authenticator code. First sign-in needs signal, then the app opens offline (14-day session) |
-| 14 | Field home | `/field` | Big tap tiles (Visit, People served, Business metrics, Story + photo), waiting count, Sync now, recent entries |
-| 15 | New entry | `/field` | 3 short steps: what/where (project, type, date, GPS or typed place) → numbers + note → photo + consent (guardian for children) |
-| 16 | Waiting to send | `/field` | Offline queue with status badges, Edit before sending, Retry, last successful sync |
+| 14 | Field home | `/field` | Big tap tiles (Visit, People served, Business metrics, Story), "N not sent yet" / "All sent to the office ✓", entries that need fixing, Send now, recent entries |
+| 15 | New entry | `/field` | Same 3 steps for every type, with the type in a coloured banner on each step (*Change* to switch): where/when (project or business, date, GPS) → numbers + note → optional photo + consent (guardian for children) and a *Check before saving* summary. "+ New" asks the type first. Then a *Saved* screen that follows the entry until the office has it |
+| 16 | Not sent yet | `/field` | Unsent entries with plain statuses (Not sent yet, Sending, Will retry, Needs fixing + reason + Fix), last time something reached the office |
 
 ## Project layout
 
@@ -161,7 +161,10 @@ refuses to start in production without `SESSION_SECRET`. Session cookies are HTT
 set `COOKIE_SECURE=false` only while the site is on plain HTTP. The database user needs permission
 to create the `session` table on first start (or create it once with the SQL in
 `node_modules/connect-pg-simple/table.sql`).
-Run the two SQL files against RDS once. The RDS security group should allow port 5432 only from
+For a new database, run the create and populate scripts. For an existing database, apply
+`database/001_inquiry_archive.sql` before deploying the inquiry archive feature. It adds a nullable
+column and preserves existing records. Admins and Editors can archive or restore inquiries from the
+detail page, and archived records are available under Inquiries → Archived. The RDS security group should allow port 5432 only from
 the Beanstalk instances' security group.
 
 ## Behavioral requirements
@@ -205,8 +208,12 @@ the Beanstalk instances' security group.
 4. **No duplicates.** Each entry gets an ID made on the phone. If the same entry arrives twice, the server recognises it and keeps one.
 5. **Photos are shrunk on the phone** (max 1024 px, about 150 KB) and sent separately after the text (`POST /api/field/entries/:id/photo`), so the record reaches staff even on weak signal.
 6. **Conflicts are kept, not overwritten.** If an entry was edited on the phone after the office already reviewed it, staff see both versions in Field entry review and choose one.
+7. **Honest status.** *Will retry* means the office couldn't be reached (no signal, weak signal, server down) and the phone keeps trying. *Needs fixing* means the office can't accept the entry as it is (e.g. Business metrics saved for a project); it shows why, stops retrying, and *Fix* opens it. The header badge says *Online* only once the office has actually answered (*Weak signal* when the phone has a network but the office can't be reached).
+8. **Each person's entries are sent by them.** Entries remember who recorded them. If someone signs out with entries not sent, they stay on the phone and send next time that person signs in; another person signing in on the same phone never sends (or is credited with) them.
 
-To test: open `/field` in Chrome, sign in, then DevTools → Network → Offline. Record entries, switch back online, and check `/admin/field-entries`.
+What each type needs (checked on the phone and again by `routes/field.js`): *Business metrics* only for a business, with at least one number; *People served* at least one number; *Story* a few words of story (photo optional); *Visit* nothing extra. The pillar comes from the project (businesses count as Job creation) and is shown under the picker.
+
+To test: open `/field` in Chrome, sign in as a field account (e.g. Ruth or Peter, or add a test one on **Staff > Add a staff member** as a Viewer with *Field app* access; set up its code once at `/admin/login`), then DevTools → Network → Offline. Record entries, switch back online, and check `/admin/field-entries`.
 Photos are saved to `uploads/field/` for now (TODO: S3 when deployed). Bump `APP_VERSION` in `routes/field.js` when field files change so phones update.
 
 ## Page weight (Solomon Islands target: under 1 MB)
@@ -222,4 +229,5 @@ The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `src
 - **Every merge to `main`** runs the tests again, then deploys to `srca-env` (about 5 minutes). Watch it under the repo's **Actions** tab. To redeploy without a new merge, open **Actions > Test and deploy > Run workflow**.
 - AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
 - `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
+- **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
 - **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Schema changes need a small change script, run by hand.

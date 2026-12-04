@@ -278,6 +278,7 @@ INSERT INTO STAFFUSER (StaffID, Email, StaffFirst, StaffLast, RoleID, PasswordHa
     (5, 'psade@srca.org', 'Peter', 'Sade', 3, '$2b$12$Ke1...', TRUE, TRUE, 'JBSW...5M', TRUE, '2026-11-22 16:30', FALSE, NULL, NULL);
 
 -- INQUIRY (5 rows)
+-- Seed inquiries start unarchived (ArchivedAt defaults to NULL).
 INSERT INTO INQUIRY (InquiryID, ContactID, SubmittedDateTime, InquiryTypeID, InquiryStatusID, OwnerStaffID, OrgID, Role, CountryID, StateID, GivingRangeID, Program, Message, NewsletterOptIn, ConsentToContact, SourcePage, SpamFlag, FirstResponseDate, AISuggestedTypeID, AISuggestedPillarID, AILikelyValue, AISuggestedOwnerStaffID, AIOverridden, OverriddenByStaffID, AIDraftReply, ReplySentDate, ReplySentByStaffID) VALUES
     (1, 1, '2026-11-02 14:12', 1, 4, 2, NULL, NULL, 1, 1, 2, NULL, 'We''d like to sponsor school fees for a few children.', TRUE, TRUE, '/get-involved/donors', FALSE, '2026-11-03', 1, 3, 'High', 2, FALSE, NULL, 'Hi Mark, thank you for reaching out...', '2026-11-03', 2),
     (2, 2, '2026-11-10 09:40', 3, 3, 2, 1, 'Professor', 1, 1, NULL, 'Information Systems', 'Our students could help plan the café pilot.', FALSE, TRUE, '/get-involved/universities', FALSE, '2026-11-12', 3, 2, 'Medium', 1, TRUE, 1, 'Dear Dr. Nguyen, thank you for your interest...', '2026-11-12', 2),

@@ -157,9 +157,11 @@ textarea { min-height: 7rem; resize: vertical; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tile { min-height: 112px; border: 0; border-radius: var(--radius); padding: .9rem; color: var(--white); font: 700 1.05rem/1.2 var(--font-body); text-align: left; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; box-shadow: var(--shadow); }
 .tile-icon { font-size: 1.8rem; }
+.tile-sub { display: block; font-weight: 400; font-size: .85rem; opacity: .9; }
 .t-blue { background: var(--brand-blue); } .t-green { background: var(--brand-green); } .t-yellow { background: var(--brand-yellow); color: var(--brand-black); } .t-black { background: var(--inverse-bg); color: var(--inverse-ink); }
 .tile:hover { filter: brightness(1.07); }
 .tile:active { transform: scale(.98); }
+.link-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: 700 .95rem var(--font-body); color: var(--danger); text-decoration: underline; text-underline-offset: .15em; cursor: pointer; }
 .sync-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: var(--surface); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; box-shadow: var(--shadow); }
 
 /* 8. Lists & badges --------------------------------------------------------- */
@@ -173,8 +175,23 @@ textarea { min-height: 7rem; resize: vertical; }
 .b-sent { background: var(--success-bg); color: var(--success); } .b-failed { background: var(--danger-bg); color: var(--danger); }
 .conflict { grid-column: 1 / -1; background: var(--danger-bg); color: var(--danger); border-left: 4px solid var(--danger); border-radius: var(--radius-sm); padding: .5rem .65rem; font-size: .88rem; font-weight: 600; }
 .empty { color: var(--muted); text-align: center; padding: 1.5rem; }
+.item-problem { color: var(--danger); font-weight: 600; }
 
 /* 9. Entry form ------------------------------------------------------------- */
+/* The kind of entry, in its tile's colour, at the top of every step. */
+.type-banner { display: flex; align-items: center; gap: .6rem; margin: -1rem -1rem .9rem; padding: .7rem 1rem; color: var(--white); }
+.type-banner.t-yellow { color: var(--brand-black); }
+.type-banner.t-black { color: var(--inverse-ink); }
+.type-icon { font-size: 1.6rem; line-height: 1; }
+.type-text { flex: 1; font-size: 1.1rem; line-height: 1.25; }
+.type-kicker { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; opacity: .9; }
+.type-change { background: transparent; color: inherit; border-color: currentColor; }
+.type-change:hover { background: var(--surface); color: var(--heading); }
+.target-info { margin-top: .4rem; }
+.summary { margin-top: 1.25rem; background: var(--surface); border-radius: var(--radius); padding: .25rem 1rem .75rem; box-shadow: var(--shadow); }
+.summary dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem .9rem; margin: 0; }
+.summary dt { font-weight: 700; }
+.summary dd { margin: 0; overflow-wrap: anywhere; }
 .steps { display: flex; gap: .4rem; margin-bottom: .25rem; }
 .step-dot { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
 .step-dot.on { background: var(--brand-blue); }
@@ -201,4 +218,12 @@ legend { padding: 0; }
 .tabbar button { flex: 1; min-height: 60px; border: 0; background: none; font: 700 .95rem var(--font-body); color: var(--muted); cursor: pointer; }
 .tabbar button[aria-current="page"] { color: var(--header-ink); box-shadow: inset 0 3px 0 var(--nav-accent); }
 .tabbar .tab-new { color: var(--green-text); }
-.toast { position: fixed; left: 1rem; right: 1rem; bottom: 84px; z-index: 20; background: var(--inverse-bg); color: var(--inverse-ink); border-radius: var(--radius); padding: .9rem 1rem; font-weight: 600; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+/* Saved screen */
+.saved { text-align: center; margin-top: 1rem; }
+.saved-tick { width: 3.5rem; height: 3.5rem; margin: 0 auto .5rem; border-radius: 50%; display: grid; place-items: center; font: 700 1.8rem/1 var(--font-display); background: var(--success-bg); color: var(--success); }
+.saved-status { border-radius: var(--radius-sm); padding: .7rem .9rem; font-weight: 600; background: var(--warn-bg); color: var(--warn-ink); }
+.saved-status.s-sent { background: var(--success-bg); color: var(--success); }
+.saved-status.s-sending { background: var(--info-bg); color: var(--info-ink); }
+.saved-status.s-rejected { background: var(--danger-bg); color: var(--danger); }
+/* Top of the screen, under the header: never covers the send status or the bottom tabs. */
+.toast { position: fixed; left: 1rem; right: 1rem; top: calc(68px + env(safe-area-inset-top)); max-width: 32rem; margin: 0 auto; z-index: 20; background: var(--inverse-bg); color: var(--inverse-ink); border-radius: var(--radius); padding: .9rem 1rem; font-weight: 600; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }

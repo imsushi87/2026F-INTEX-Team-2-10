@@ -17,6 +17,7 @@
  * pasted into SQL text, which blocks SQL injection.
  */
 const db = require('./db');
+const { audit } = require('./auth');
 const pillars = require('../data/pillars');
 const options = require('../data/options');
 
@@ -50,7 +51,7 @@ function baseQuery() {
     .leftJoin('staffuser as st', 'st.staffid', 'i.ownerstaffid')
     .select(
       'i.inquiryid', 'i.contactid', 'i.submitteddatetime', 'i.role', 'i.program', 'i.message',
-      'i.newsletteroptin', 'i.consenttocontact', 'i.sourcepage', 'i.firstresponsedate', 'i.spamflag',
+      'i.newsletteroptin', 'i.consenttocontact', 'i.sourcepage', 'i.firstresponsedate', 'i.spamflag', 'i.archivedat',
       'c.email', 'c.contactfirst', 'c.contactlast', 'c.phone',
       't.inquirytype', 's.inquirystatus', 'co.country', 'us.state', 'o.orgname', 'ot.orgtype', 'g.givingrange',
       db.raw(`CASE WHEN st.staffid IS NULL THEN 'Unassigned' ELSE ${STAFF_LABEL} END AS owner`),
@@ -87,6 +88,7 @@ function toInquiry(r) {
     consentToContact: r.consenttocontact,
     sourcePage: r.sourcepage || '',
     spamFlag: r.spamflag,
+    archivedAt: r.archivedat,
     firstResponseDate: r.firstresponsedate,
     status: r.inquirystatus,
     owner: r.owner,
@@ -96,9 +98,11 @@ function toInquiry(r) {
 }
 
 /** CRM list with optional search and filters (all values already validated by the route). */
-async function listInquiries({ q, status, type, owner, pillar, spam } = {}) {
+async function listInquiries({ q, status, type, owner, pillar, spam, archived = false } = {}) {
   const query = baseQuery().orderBy('i.submitteddatetime', 'desc');
-  if (!spam) query.where('i.spamflag', false); // spam is kept but hidden unless asked for
+  if (archived === true) query.whereNotNull('i.archivedat');
+  if (archived === false) query.whereNull('i.archivedat');
+  if (!spam && archived !== true) query.where('i.spamflag', false);
   if (status) query.where('s.inquirystatus', status);
   if (type) query.where('t.inquirytype', type);
   if (pillar && pillarName(pillar)) {
@@ -118,14 +122,20 @@ async function listInquiries({ q, status, type, owner, pillar, spam } = {}) {
   return (await query).map(toInquiry);
 }
 
-/** Every inquiry including spam (CSV export, dashboard totals use spam: false). */
+/** List inquiries with the caller’s visibility filters. */
 const allInquiries = (opts = {}) => listInquiries(opts);
+
+// InquiryID is a positive PostgreSQL INTEGER.
+function parseInquiryId(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  const value = Number(id);
+  return value >= 1 && value <= 2147483647 ? value : null;
+}
 
 /** One inquiry with its notes and status history (newest first). */
 async function getInquiry(id) {
-  const inquiryId = Number(id);
-  // INQUIRY.InquiryID is a PostgreSQL INTEGER: anything outside it can't exist (404, not a DB error).
-  if (!Number.isInteger(inquiryId) || inquiryId < 1 || inquiryId > 2147483647) return null;
+  const inquiryId = parseInquiryId(id);
+  if (inquiryId === null) return null;
   const row = await baseQuery().where('i.inquiryid', inquiryId).first();
   if (!row) return null;
   const inquiry = toInquiry(row);
@@ -232,8 +242,8 @@ async function addInquiry(v) {
  * STATUSHISTORY and NOTE rows. Returns { id } or null when the inquiry doesn't exist.
  */
 async function updateInquiry(id, { status, owner, note, spamFlag, replied }, staffId) {
-  const inquiryId = Number(id);
-  if (!Number.isInteger(inquiryId)) return null;
+  const inquiryId = parseInquiryId(id);
+  if (inquiryId === null) return null;
   if (!staffId) throw new Error('updateInquiry needs the signed-in StaffID');
   return db.transaction(async (trx) => {
     const current = await trx('inquiry as i').join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
@@ -268,6 +278,22 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }, sta
   });
 }
 
+/** Set archive state and audit the change atomically. Repeated requests are harmless. */
+async function setInquiryArchived(id, archived, staffId) {
+  const inquiryId = parseInquiryId(id);
+  if (inquiryId === null) return null;
+
+  return db.transaction(async (trx) => {
+    const inquiry = await trx('inquiry').where({ inquiryid: inquiryId }).forUpdate().first('archivedat');
+    if (!inquiry) return null;
+    if (Boolean(inquiry.archivedat) !== archived) {
+      await trx('inquiry').where({ inquiryid: inquiryId }).update({ archivedat: archived ? trx.fn.now() : null });
+      await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} ${archived ? 'archived' : 'restored'}`, trx);
+    }
+    return { id: inquiryId };
+  });
+}
+
 // ---- Metrics -----------------------------------------------------------------
 /** Count business days (Mon–Fri) between a date and now. */
 function businessDaysSince(date) {
@@ -286,7 +312,7 @@ function businessDaysSince(date) {
 const overdueFrom = (rows) => rows.filter((i) => !i.spamFlag && !i.firstResponseDate && businessDaysSince(i.submittedAt) > 5);
 
 module.exports = {
-  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry,
+  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry, setInquiryArchived,
   staffOptions, businessDaysSince, overdueFrom,
   statuses: options.statuses,
 };
