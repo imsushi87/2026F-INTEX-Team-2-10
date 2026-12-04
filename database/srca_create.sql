@@ -371,6 +371,7 @@ CREATE TABLE INQUIRY (
     SourcePage                 VARCHAR(255),
     SpamFlag                   BOOLEAN DEFAULT FALSE NOT NULL,
     ArchivedAt                 TIMESTAMPTZ,
+    SubmissionToken            UUID UNIQUE,
     FirstResponseDate          DATE,
     AISuggestedTypeID          INT,
     AISuggestedPillarID        INT,

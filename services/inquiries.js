@@ -162,6 +162,9 @@ async function otherInquiries(inquiry) {
 }
 
 // ---- Writing -----------------------------------------------------------------
+// The application can roll out independently of the optional retry migration.
+const supportsSubmissionTokens = () => db.schema.hasColumn('inquiry', 'submissiontoken');
+
 /**
  * Save a Get Involved form submission. One transaction: the contact, the
  * organization, the inquiry and its picks are saved together or not at all.
@@ -169,6 +172,13 @@ async function otherInquiries(inquiry) {
 async function addInquiry(v) {
   return db.transaction(async (trx) => {
     const email = v.email.trim().toLowerCase();
+
+    if (v.submissionToken) {
+      // Serialize retries of the same submission before touching contacts or history.
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [v.submissionToken]);
+      const existing = await trx('inquiry').where('submissiontoken', v.submissionToken).first('inquiryid');
+      if (existing) return { id: existing.inquiryid };
+    }
 
     // A returning visitor keeps one CONTACT row; their latest name and phone win.
     const [{ contactid }] = await trx('contact')
@@ -200,6 +210,7 @@ async function addInquiry(v) {
     const lookup = (table, col, idCol, value) => trx.raw(`(SELECT ${idCol} FROM ${table} WHERE ${col} = ?)`, [value]);
     const [{ inquiryid }] = await trx('inquiry').insert({
       contactid,
+      ...(v.submissionToken ? { submissiontoken: v.submissionToken } : {}),
       inquirytypeid: lookup('inquirytype', 'inquirytype', 'inquirytypeid', v.type),
       inquirystatusid: lookup('inquirystatus', 'inquirystatus', 'inquirystatusid', 'New'),
       orgid: orgId,
@@ -239,7 +250,8 @@ async function addInquiry(v) {
 /**
  * Staff update from the Inquiry Details form: status, owner and/or a note.
  * `staffId` is the signed-in staff member (from the session), credited on
- * STATUSHISTORY and NOTE rows. Returns { id } or null when the inquiry doesn't exist.
+ * STATUSHISTORY and NOTE rows. Every change also writes an AUDITLOG row in the same
+ * transaction. Returns { id } or null when the inquiry doesn't exist.
  */
 async function updateInquiry(id, { status, owner, note, spamFlag, replied }, staffId) {
   const inquiryId = parseInquiryId(id);
@@ -258,21 +270,33 @@ async function updateInquiry(id, { status, owner, note, spamFlag, replied }, sta
         firstresponsedate: trx.raw('COALESCE(firstresponsedate, CURRENT_DATE)'),
       });
       await trx('statushistory').insert({ inquiryid: inquiryId, inquirystatusid, changedbystaffid: staffId });
+      await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} status ${current.inquirystatus} to ${status}`, trx);
     }
 
     if (owner) {
       const ownerRow = owner === 'Unassigned' ? null
         : await trx('staffuser as st').whereRaw(`${STAFF_LABEL} = ?`, [owner]).first('st.staffid');
       const ownerId = ownerRow ? ownerRow.staffid : null;
-      if (ownerId !== current.ownerstaffid) await trx('inquiry').where('inquiryid', inquiryId).update({ ownerstaffid: ownerId });
+      if (ownerId !== current.ownerstaffid) {
+        await trx('inquiry').where('inquiryid', inquiryId).update({ ownerstaffid: ownerId });
+        await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} owner to ${ownerId ? owner : 'Unassigned'}`, trx);
+      }
     }
 
     // "I've replied" sets the first reply date once (5-business-day metric).
-    if (replied) await trx('inquiry').where('inquiryid', inquiryId).update({ firstresponsedate: trx.raw('COALESCE(firstresponsedate, CURRENT_DATE)') });
-    if (typeof spamFlag === 'boolean' && spamFlag !== current.spamflag) await trx('inquiry').where('inquiryid', inquiryId).update({ spamflag: spamFlag });
+    if (replied) {
+      await trx('inquiry').where('inquiryid', inquiryId).update({ firstresponsedate: trx.raw('COALESCE(firstresponsedate, CURRENT_DATE)') });
+      await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} marked replied`, trx);
+    }
+    if (typeof spamFlag === 'boolean' && spamFlag !== current.spamflag) {
+      await trx('inquiry').where('inquiryid', inquiryId).update({ spamflag: spamFlag });
+      await audit(staffId, 'Update', 'INQUIRY', `${inquiryId} ${spamFlag ? 'marked spam' : 'not spam'}`, trx);
+    }
 
     if (note && note.trim()) {
-      await trx('note').insert({ inquiryid: inquiryId, authorstaffid: staffId, notetext: note.trim() });
+      const [{ noteid }] = await trx('note').insert({ inquiryid: inquiryId, authorstaffid: staffId, notetext: note.trim() }).returning('noteid');
+      // The note text itself stays in NOTE; the log records who added which note to which inquiry.
+      await audit(staffId, 'Create', 'NOTE', `${noteid} on inquiry ${inquiryId}`, trx);
     }
     return { id: inquiryId };
   });
@@ -312,7 +336,7 @@ function businessDaysSince(date) {
 const overdueFrom = (rows) => rows.filter((i) => !i.spamFlag && !i.firstResponseDate && businessDaysSince(i.submittedAt) > 5);
 
 module.exports = {
-  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry, setInquiryArchived,
+  listInquiries, allInquiries, getInquiry, otherInquiries, addInquiry, updateInquiry, setInquiryArchived, supportsSubmissionTokens,
   staffOptions, businessDaysSince, overdueFrom,
   statuses: options.statuses,
 };

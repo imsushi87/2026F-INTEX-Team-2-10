@@ -144,15 +144,63 @@ async function reviewFieldEntry(id, decision, reason, staffId) {
   });
 }
 
-/** Latest approved value of a metric for a business (people employed, monthly revenue). */
-async function latestBusinessMetric(businessId, metricName) {
+function approvedMetrics() {
   return db('entrymetric as em')
     .join('fieldentry as fe', 'fe.fieldentryid', 'em.fieldentryid')
     .join('reviewstatus as rs', 'rs.reviewstatusid', 'fe.reviewstatusid')
     .join('metrictype as mt', 'mt.metrictypeid', 'em.metrictypeid')
-    .where({ 'fe.businessid': businessId, 'rs.reviewstatus': 'Approved', 'mt.metrictype': metricName })
+    .where('rs.reviewstatus', 'Approved');
+}
+
+/** Latest approved value of a metric for a business (people employed, monthly revenue). */
+async function latestBusinessMetric(businessId, metricName) {
+  return approvedMetrics()
+    .where({ 'fe.businessid': businessId, 'mt.metrictype': metricName })
     .orderBy([{ column: 'fe.entrydate', order: 'desc' }, { column: 'fe.fieldentryid', order: 'desc' }])
     .first('em.metricvalue as value', 'fe.entrydate as date');
+}
+
+/** Service counts add across reports; employment uses one headcount per business. */
+async function approvedPillarResults(projectIds, businessIds) {
+  const latestHeadcounts = approvedMetrics()
+    .distinctOn('fe.businessid')
+    .whereIn('fe.businessid', businessIds)
+    .where('mt.metrictype', 'Employees')
+    .orderBy(['fe.businessid', { column: 'fe.entrydate', order: 'desc' }, { column: 'fe.fieldentryid', order: 'desc' }])
+    .select('em.metricvalue as value', 'fe.revieweddate');
+
+  const [projects, employment] = await Promise.all([
+    approvedMetrics()
+      .join('project as p', 'p.projectid', 'fe.projectid')
+      .whereIn('fe.projectid', projectIds)
+      .whereIn('mt.metrictype', ['Students served', 'People served'])
+      .groupBy('p.pillarid', 'mt.metrictype')
+      .select('p.pillarid as pillarId', 'mt.metrictype as metric', db.raw('MAX(fe.revieweddate)::text AS "asOf"'))
+      .sum({ value: 'em.metricvalue' }),
+    db.from(latestHeadcounts.as('headcounts'))
+      .select(db.raw('MAX(revieweddate)::text AS "asOf"'))
+      .sum('value as value')
+      .first(),
+  ]);
+  return { projects, employment };
+}
+
+/** Public report dates and counts. Private field notes and staff details stay in the portal. */
+async function latestPublicReport(kind, targetId) {
+  const report = await db('fieldentry as fe')
+    .join('reviewstatus as rs', 'rs.reviewstatusid', 'fe.reviewstatusid')
+    .where('rs.reviewstatus', 'Approved')
+    .where(kind === 'business' ? 'fe.businessid' : 'fe.projectid', targetId)
+    .orderBy([{ column: 'fe.entrydate', order: 'desc' }, { column: 'fe.fieldentryid', order: 'desc' }])
+    .first('fe.fieldentryid as id', db.raw('fe.entrydate::text AS "entryDate", fe.revieweddate::text AS "reviewedDate"'));
+  if (!report) return null;
+
+  const metrics = await db('entrymetric as em')
+    .join('metrictype as mt', 'mt.metrictypeid', 'em.metrictypeid')
+    .where('em.fieldentryid', report.id)
+    .orderBy('mt.metrictypeid')
+    .select('mt.metrictype as name', 'mt.unit', 'em.metricvalue as value');
+  return { entryDate: report.entryDate, reviewedDate: report.reviewedDate, metrics };
 }
 
 /**
@@ -161,18 +209,25 @@ async function latestBusinessMetric(businessId, metricName) {
  */
 async function approvedSites() {
   const rows = await db('fieldentry as fe').join('reviewstatus as rs', 'rs.reviewstatusid', 'fe.reviewstatusid')
-    .where('rs.reviewstatus', 'Approved').whereNotNull('fe.latitude')
+    .where('rs.reviewstatus', 'Approved').whereNotNull('fe.latitude').whereNotNull('fe.longitude')
     .orderBy([{ column: 'fe.entrydate', order: 'desc' }, { column: 'fe.fieldentryid', order: 'desc' }])
     .select('fe.fieldentryid as id', 'fe.projectid as projectId', 'fe.businessid as businessId', 'fe.latitude', 'fe.longitude',
-      db.raw(`(SELECT ph.photofile FROM entryphoto ep JOIN photo ph ON ph.photoid = ep.photoid
+      db.raw('fe.revieweddate::text AS "reviewedDate"'),
+      db.raw(`(SELECT json_build_object('file', ph.photofile, 'alt', ph.photoalttext)
+               FROM entryphoto ep JOIN photo ph ON ph.photoid = ep.photoid
                WHERE ep.fieldentryid = fe.fieldentryid AND ph.uploadstatus = 'Uploaded'
                  AND EXISTS (SELECT 1 FROM photoconsent c WHERE c.photoid = ph.photoid)
                  AND NOT EXISTS (SELECT 1 FROM photoconsent c WHERE c.photoid = ph.photoid AND c.withdrawn)
-               ORDER BY ep.photonum LIMIT 1) AS photofile`));
-  const latest = (key, id) => rows.find((r) => r[key] === id) || null;
+               ORDER BY ep.photonum LIMIT 1) AS publicphoto`));
+  const latest = (key, id) => {
+    const row = rows.find((r) => r[key] === id);
+    if (!row) return null;
+    const { publicphoto, ...site } = row;
+    return { ...site, photo: photoUrl(publicphoto?.file), photoAlt: publicphoto?.alt || '' };
+  };
   return {
-    forProject: (id) => { const r = latest('projectId', id); return r && { ...r, photo: photoUrl(r.photofile) }; },
-    forBusiness: (id) => { const r = latest('businessId', id); return r && { ...r, photo: photoUrl(r.photofile) }; },
+    forProject: (id) => latest('projectId', id),
+    forBusiness: (id) => latest('businessId', id),
   };
 }
 
@@ -330,6 +385,7 @@ async function withdrawPhotoConsent(consentId, staffId) {
 
 module.exports = {
   UPLOAD_DIR, photoUrl, photoFileName,
-  listFieldEntries, getFieldEntry, countByStatus, reviewFieldEntry, latestBusinessMetric, approvedSites,
+  listFieldEntries, getFieldEntry, countByStatus, reviewFieldEntry, latestBusinessMetric,
+  approvedPillarResults, latestPublicReport, approvedSites,
   saveFieldEntry, ownsDeviceEntry, attachFieldPhoto, resolveFieldConflict, withdrawPhotoConsent,
 };

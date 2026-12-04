@@ -205,6 +205,7 @@ test('Viewer is read-only', async () => {
   assert.equal((await c.post('/admin/inquiries/1', { note: 'viewer note' })).status, 403);
   assert.equal((await c.post('/admin/content/Pages/x', { content: 'x' })).status, 403);
   assert.equal((await c.get('/admin/staff')).status, 403);
+  assert.equal((await c.get('/admin/audit')).status, 403);
 });
 
 test('Editor can update the CRM (credited to them) but cannot export or manage staff', async () => {
@@ -216,9 +217,43 @@ test('Editor can update the CRM (credited to them) but cannot export or manage s
   const saved = await db('note').where('notetext', note).first('authorstaffid');
   const editor = await db('staffuser').where('email', EDITOR).first('staffid');
   assert.equal(saved.authorstaffid, editor.staffid, 'note credited to the signed-in Editor');
+  const noteAudit = await db('auditlog').where({ auditaction: 'Create', audittable: 'NOTE' }).orderBy('auditlogid', 'desc').first();
+  assert.equal(noteAudit.staffid, editor.staffid, 'note is in the audit log');
+  assert.match(noteAudit.auditrecord, / on inquiry 1$/);
+  assert.ok(!noteAudit.auditrecord.includes(note), 'note text is not copied into the log');
   await db('note').where('notetext', note).del();
   assert.equal((await c.get('/admin/inquiries.csv')).status, 403);
   assert.equal((await c.get('/admin/staff')).status, 403);
+  assert.equal((await c.get('/admin/audit')).status, 403, 'only Admins see the audit log');
+});
+
+test('inquiry status and owner changes are audited; Admins can read and filter the log', async () => {
+  const c = client();
+  await signIn(c, ADMIN);
+  const admin = await db('staffuser').where('email', ADMIN).first('staffid');
+  const before = await db('inquiry as i').join('inquirystatus as s', 's.inquirystatusid', 'i.inquirystatusid')
+    .where('i.inquiryid', 2).first('s.inquirystatus', 'i.ownerstaffid');
+  const target = before.inquirystatus === 'Contacted' ? 'In conversation' : 'Contacted';
+  assert.equal((await c.post('/admin/inquiries/2', { status: target, owner: 'Grace T.' })).status, 303);
+  const rows = await db('auditlog').where({ staffid: admin.staffid, audittable: 'INQUIRY' }).orderBy('auditlogid', 'desc').limit(2);
+  const records = rows.map((r) => r.auditrecord);
+  assert.ok(records.includes(`2 status ${before.inquirystatus} to ${target}`), `status change logged (${records})`);
+  if (before.ownerstaffid !== admin.staffid) assert.ok(records.includes('2 owner to Grace T.'), 'owner change logged');
+
+  const page = await c.get('/admin/audit');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /href="\/admin\/audit"/, 'Audit log link in the nav');
+  assert.ok(page.text.includes(`2 status ${before.inquirystatus} to ${target}`));
+  const filtered = await c.get('/admin/audit?action=Export');
+  assert.equal(filtered.status, 200);
+  assert.ok(!filtered.text.includes(`2 status ${before.inquirystatus} to ${target}`), 'action filter applies');
+  assert.equal((await c.get('/admin/audit?action=DROP%20TABLE&staff=abc&page=-5')).status, 200, 'bad filters are ignored');
+
+  // Put the sample inquiry back the way it was.
+  await db('inquiry').where('inquiryid', 2).update({
+    inquirystatusid: (await db('inquirystatus').where('inquirystatus', before.inquirystatus).first('inquirystatusid')).inquirystatusid,
+    ownerstaffid: before.ownerstaffid,
+  });
 });
 
 test('Admin can export (audited) and reset someone’s MFA', async () => {

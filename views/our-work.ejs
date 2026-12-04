@@ -12,6 +12,13 @@
   </div>
 </section>
 
+<div class="container">
+  <details class="reporting-note" id="reporting">
+    <summary>How we count field results</summary>
+    <p>Only reports approved by SR&amp;C staff contribute to these figures. The date is the latest approval included. Service counts add across reports for current projects and may count someone more than once. Employment uses the latest approved headcount for each active business. This demo includes sample reports.</p>
+  </details>
+</div>
+
 <% pillars.forEach((p, i) => { %>
 <section id="<%= p.slug %>" class="section pillar-section<%= i % 2 ? ' section-alt' : '' %>" aria-labelledby="<%= p.slug %>-title">
   <div class="container split<%= i % 2 ? ' split-reverse' : '' %>">
@@ -25,12 +32,12 @@
         <% p.points.forEach(([k, v]) => { %><div><dt><%= k %></dt><dd><%= v %></dd></div><% }) %>
       </dl>
       <p class="actions-row">
-        <a class="btn btn-primary" href="/get-involved?type=Donor#inquiry">Support <%= (p.shortName || p.name).toLowerCase() %></a>
+        <a class="btn btn-primary" href="/get-involved?type=Donor&amp;pillar=<%= p.slug %>#inquiry">Support <%= (p.shortName || p.name).toLowerCase() %></a>
         <a class="text-link" href="/impact-map?pillar=<%= p.slug %>">See it on the map <span aria-hidden="true">&rarr;</span></a>
       </p>
     </div>
     <div class="pillar-aside">
-      <div class="big-stat stat-<%= p.slug %>"><span class="stat-value"><%= p.stat.value %></span><span class="stat-label"><%= p.stat.label %></span></div>
+      <div class="big-stat stat-<%= p.slug %>"><%- include('partials/pillar-result', { result: results[p.slug] }) %></div>
       <% if (p.photo) { %>
         <img class="aside-photo" src="<%= p.photo.src %>" alt="<%= p.photo.alt %>" width="<%= p.photo.width %>" height="<%= p.photo.height %>" loading="lazy">
       <% } else { const st = stories.find((x) => x.pillar === p.slug); %>
@@ -49,6 +56,16 @@
   </div>
 </section>
 <% }) %>
+
+<section class="section section-tight section-alt" aria-labelledby="program-snapshot">
+  <div class="container">
+    <h2 id="program-snapshot"><%= site.impact.asOf %> program snapshot</h2>
+    <ul class="program-snapshot">
+      <% site.impact.headline.forEach((stat) => { %><li><strong><%= stat.value %></strong> <%= stat.label %></li><% }) %>
+    </ul>
+    <p class="muted">From <%= site.impact.source %>.</p>
+  </div>
+</section>
 
 <% if (stories.length) { %>
 <section id="stories" class="section" aria-labelledby="stories-title">

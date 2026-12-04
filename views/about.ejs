@@ -73,7 +73,7 @@
       <div>
         <h3 class="h-sub"><%= site.teamPhoto.heading %></h3>
         <p><%= site.teamPhoto.text %></p>
-        <p><strong><%= site.impact.headline.find((h) => h.pillar === 'jobs').value %></strong> <%= site.impact.headline.find((h) => h.pillar === 'jobs').label %>.</p>
+        <p>In <%= site.impact.asOf %>, SR&amp;C reported <strong><%= site.impact.headline.find((h) => h.pillar === 'jobs').value %></strong> <%= site.impact.headline.find((h) => h.pillar === 'jobs').label %>.</p>
       </div>
       <figure class="team-photo">
         <img src="<%= site.teamPhoto.src %>" srcset="<%= site.teamPhoto.srcset %>" sizes="(min-width: 48rem) 34rem, 100vw"

@@ -1,0 +1,33 @@
+<%- include('partials/head', { title, description: 'Explore ways for university teams to support SR&C projects.' }) %>
+
+<section class="page-hero page-hero-tight">
+  <div class="container">
+    <a class="text-link" href="/get-involved">&larr; Get Involved</a>
+    <h1>University projects</h1>
+    <p class="lead">Find a project your team can help with. Tell SR&amp;C what you can bring and when you’re available.</p>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="open-projects-title">
+  <div class="container">
+    <h2 id="open-projects-title">Open opportunities</h2>
+    <% if (opportunities.length) { %>
+      <p class="muted">This demo includes sample opportunities.</p>
+      <ul class="path-grid university-grid">
+        <% opportunities.forEach((opportunity) => { %>
+          <li class="path-card">
+            <% if (opportunity.targetName) { %><p class="muted"><%= opportunity.targetName %></p><% } %>
+            <h3><%= opportunity.title %></h3>
+            <p><%= opportunity.description %></p>
+            <a class="btn btn-primary" href="/get-involved?type=University&amp;opportunity=<%= opportunity.id %>#inquiry">Ask about this project<span class="visually-hidden">: <%= opportunity.title %></span></a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>There are no open opportunities right now. SR&amp;C welcomes project ideas from university teams.</p>
+    <% } %>
+    <p class="university-idea"><a class="text-link" href="/get-involved?type=University#inquiry">Propose your own project <span aria-hidden="true">&rarr;</span></a></p>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

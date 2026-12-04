@@ -86,4 +86,18 @@ async function load() {
   return out;
 }
 
-module.exports = { load, pillarSlug };
+function openUniversityProjects() {
+  return db('openproblem as o')
+    .leftJoin('project as p', 'p.projectid', 'o.projectid')
+    .leftJoin('business as b', 'b.businessid', 'o.businessid')
+    .leftJoin('pillar as pl', 'pl.pillarid', 'p.pillarid')
+    .where('o.problemstatus', 'Open')
+    .where((query) => query.whereNull('p.enddate').orWhere('p.enddate', '>', db.raw('CURRENT_DATE')))
+    .where((query) => query.whereNull('b.enddate').orWhere('b.enddate', '>', db.raw('CURRENT_DATE')))
+    .orderBy([{ column: 'o.posteddate', order: 'desc' }, 'o.problemid'])
+    .select('o.problemid as id', 'o.problemtitle as title', 'o.problemdescription as description',
+      'pl.pillar as pillar', 'o.businessid as businessId',
+      db.raw('COALESCE(p.projectname, b.businessname) AS "targetName"'));
+}
+
+module.exports = { load, pillarSlug, openUniversityProjects };

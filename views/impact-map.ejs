@@ -12,44 +12,60 @@
   <div class="container">
     <p class="eyebrow">Impact map</p>
     <h1>See where we work</h1>
-    <p class="lead">Projects and businesses across the Solomon Islands. Select a marker for details.</p>
+    <p class="lead">Explore SR&amp;C projects and businesses across the Solomon Islands.</p>
   </div>
 </section>
 
 <section class="section section-tight">
   <div class="container map-layout">
     <%# Filters: real checkboxes (keyboard + screen-reader friendly). map.js listens for changes. %>
-    <fieldset class="map-filters">
-      <legend>Show</legend>
+    <fieldset class="map-filters" hidden>
+      <legend>Show locations for</legend>
       <% pillars.forEach((p) => { %>
         <label class="chip chip-<%= p.color %>">
-          <input type="checkbox" name="pillar" value="<%= p.slug %>" checked>
+          <input type="checkbox" name="pillar" value="<%= p.slug %>"<% if (!activePillar || activePillar === p.slug) { %> checked<% } %>>
           <span class="dot" aria-hidden="true"></span><%= p.name %>
         </label>
       <% }) %>
     </fieldset>
+    <noscript>
+      <nav class="map-filters" aria-label="Filter locations by pillar">
+        <a class="chip" href="/impact-map#list-title"<% if (!activePillar) { %> aria-current="page"<% } %>>All pillars</a>
+        <% pillars.forEach((p) => { %>
+          <a class="chip" href="/impact-map?pillar=<%= p.slug %>#list-title"<% if (activePillar === p.slug) { %> aria-current="page"<% } %>><%= p.name %></a>
+        <% }) %>
+      </nav>
+    </noscript>
 
-    <div class="map-wrap">
+    <p id="map-unavailable" class="note" hidden><span role="status">The interactive map is unavailable.</span> <a href="#list-title">Browse locations</a>.</p>
+    <div class="map-wrap" hidden>
       <div id="map" class="map" role="region" aria-label="Map of SR&amp;C project locations"></div>
       <div id="map-panel" class="map-panel" aria-live="polite" hidden></div>
     </div>
 
-    <p class="note sample-note">Locations shown are <strong>sample data</strong> for design and testing. Once live, the map shows only field entries that SR&amp;C staff have approved.</p>
   </div>
 </section>
 
 <section class="section section-alt" aria-labelledby="list-title">
   <div class="container">
-    <h2 id="list-title">All locations</h2>
+    <h2 id="list-title" tabindex="-1">Project and business locations</h2>
+    <p class="muted">Locations use approved field reports when available and general project or business locations otherwise. This demo includes sample locations.</p>
+    <p class="result-count" id="location-count" role="status"><%= visibleCount %> <%= visibleCount === 1 ? 'location' : 'locations' %> shown</p>
+    <p id="location-empty"<% if (visibleCount) { %> hidden<% } %>>No locations match. Choose another pillar to see more.</p>
     <ul class="site-list" id="site-list">
       <% mapSites.forEach((s) => { const p = pillars.find((x) => x.slug === s.pillar); %>
-        <li data-pillar="<%= s.pillar %>">
+        <li data-pillar="<%= s.pillar %>"<% if (activePillar && activePillar !== s.pillar) { %> hidden<% } %>>
           <span class="dot dot-<%= p.color %>" aria-hidden="true"></span>
           <div class="site-body">
-            <h3><%= s.name %></h3>
+            <h3><a href="<%= s.href %>"><%= s.name %></a></h3>
             <p class="site-meta"><%= s.province %> <span aria-hidden="true">·</span> <%= p.name %></p>
             <p><%= s.detail %></p>
             <p class="site-status"><%= s.result %></p>
+            <% if (s.reviewedDate) { %>
+              <p class="site-meta location-source">Field location approved <time datetime="<%= s.reviewedDate %>"><%= s.reviewedLabel %></time></p>
+            <% } else { %>
+              <p class="site-meta location-source">General location</p>
+            <% } %>
           </div>
         </li>
       <% }) %>

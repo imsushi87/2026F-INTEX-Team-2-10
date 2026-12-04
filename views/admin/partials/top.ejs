@@ -8,6 +8,7 @@
     { href: '/admin/content', label: 'Content' },
   ];
   if (can('manageStaff')) nav.push({ href: '/admin/staff', label: 'Staff', count: pendingStaff });
+  if (can('viewAudit')) nav.push({ href: '/admin/audit', label: 'Audit log' });
   const current = (href) => href === '/admin' ? adminPath === '/' : adminPath.startsWith(href.replace('/admin', ''));
 %>
 <!DOCTYPE html>

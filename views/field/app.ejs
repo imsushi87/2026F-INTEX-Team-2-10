@@ -36,6 +36,13 @@
   </header>
 
   <main id="main">
+    <p id="offline-status" class="notice" role="status"></p>
+    <button id="offline-retry" class="btn btn-outline btn-small" type="button" hidden>Retry offline setup</button>
+    <section id="view-storage" class="view" aria-labelledby="storage-title" hidden>
+      <h1 id="storage-title" tabindex="-1">Phone storage is unavailable</h1>
+      <p>Check that this browser allows site data and has free storage, then try again. Keep your existing site data so any unsent entries stay on this phone.</p>
+      <button id="storage-retry" class="btn btn-primary" type="button">Retry</button>
+    </section>
     <%# ---------- Screen 13: Login ---------- %>
     <section id="view-login" class="view" aria-labelledby="login-title" hidden>
       <div class="card login">
@@ -98,7 +105,7 @@
         <p class="muted" id="step-label">Step 1 of 3</p>
 
         <fieldset class="step" data-step="1">
-          <legend><h1 id="new-title">Where and when?</h1></legend>
+          <legend><h1 id="new-title" tabindex="-1">Where and when?</h1></legend>
           <%# One picker that fills FIELDENTRY.ProjectID or FIELDENTRY.BusinessID (exactly one).
               Business metrics only list businesses. %>
           <label for="f-project" id="f-project-label">Project or business</label>
@@ -116,7 +123,7 @@
         </fieldset>
 
         <fieldset class="step" data-step="2" hidden>
-          <legend><h1 id="step2-title">What happened?</h1></legend>
+          <legend><h1 id="step2-title" tabindex="-1">What happened?</h1></legend>
           <p class="hint" id="metric-rule" hidden>Fill in at least one number.</p>
           <%# Number boxes are built from the METRICTYPE list (each becomes one ENTRYMETRIC row), with its Unit. %>
           <div id="metric-boxes"></div>
@@ -129,7 +136,7 @@
         </fieldset>
 
         <fieldset class="step" data-step="3" hidden>
-          <legend><h1>Photo <span class="muted">(optional)</span> and check</h1></legend>
+          <legend><h1 tabindex="-1">Photo <span class="muted">(optional)</span> and check</h1></legend>
           <label class="photo-pick" for="f-photo">
             <img id="photo-preview" alt="Selected photo preview" hidden>
             <span id="photo-label">＋ Add a photo (optional)</span>

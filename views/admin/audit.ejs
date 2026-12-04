@@ -1,0 +1,61 @@
+<%# admin/audit.ejs: Audit log (Admin only). Who did what, to which record, and when; newest first.
+    Filters are a GET form (bookmarkable, no JS). 100 rows per page with Newer/Older links. %>
+<%- include('partials/top', { title: 'Audit log', subtitle: 'Every sign-in, change, approval, publish and export, with who did it and when.' }) %>
+<%
+  const fmtTime = (d) => new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Pacific/Guadalcanal' });
+  const pageLink = (page) => '/admin/audit?' + new URLSearchParams(Object.entries({ action: filters.action, staff: filters.staffId || '', table: filters.table, page }).filter(([, v]) => v !== '' && v !== 1)).toString();
+%>
+<section class="panel">
+  <form class="filter-bar" method="get" action="/admin/audit" role="search">
+    <div class="field">
+      <label for="f-action">Action</label>
+      <select id="f-action" name="action"><option value="">All</option>
+        <% actions.forEach((a) => { %><option<%= filters.action === a ? ' selected' : '' %>><%= a %></option><% }) %></select>
+    </div>
+    <div class="field">
+      <label for="f-staff">Staff member</label>
+      <select id="f-staff" name="staff"><option value="">Anyone</option>
+        <% opts.staff.forEach((s) => { %><option value="<%= s.id %>"<%= filters.staffId === s.id ? ' selected' : '' %>><%= s.name %></option><% }) %></select>
+    </div>
+    <div class="field">
+      <label for="f-table">Record type</label>
+      <select id="f-table" name="table"><option value="">All</option>
+        <% opts.tables.forEach((t) => { %><option<%= filters.table === t ? ' selected' : '' %>><%= t %></option><% }) %></select>
+    </div>
+    <div class="filter-actions">
+      <button class="btn btn-dark btn-sm" type="submit">Apply</button>
+      <a class="btn btn-outline btn-sm" href="/admin/audit">Clear</a>
+    </div>
+  </form>
+  <p class="result-count" role="status"><%= rows.length ? `Showing ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${filters.page > 1 ? ` (page ${filters.page})` : ''}` : 'No entries match these filters.' %></p>
+  <% if (rows.length) { %>
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption class="visually-hidden">Audit log, newest first</caption>
+      <thead>
+        <tr><th scope="col">When (Solomon Islands time)</th><th scope="col">Staff member</th><th scope="col">Action</th><th scope="col">Record type</th><th scope="col">Details</th></tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((r) => { %>
+          <tr>
+            <td><%= fmtTime(r.at) %></td>
+            <td><%= r.staff %></td>
+            <td><%= r.action %></td>
+            <td><%= r.table %></td>
+            <td><%= r.record || '—' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+  <% if (filters.page > 1 || hasMore) { %>
+  <nav class="button-row" aria-label="Audit log pages">
+    <% if (filters.page > 1) { %><a class="btn btn-outline btn-sm" href="<%= pageLink(filters.page - 1) %>">Newer</a><% } %>
+    <% if (hasMore) { %><a class="btn btn-outline btn-sm" href="<%= pageLink(filters.page + 1) %>">Older</a><% } %>
+  </nav>
+  <% } %>
+  <p class="note">The log can’t be edited or deleted from the portal. Note text and personal details stay in their own records; the log only says who acted on which record.</p>
+</section>
+
+<%- include('partials/bottom') %>

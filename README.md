@@ -72,6 +72,7 @@ Open http://localhost:3000 for the public site and http://localhost:3000/admin f
 | 6 | Privacy Policy | `/privacy` | Plain-language policy with on-page contents |
 | 7 | Staff sign in | `/admin/login` | Email + password, then a 6-digit authenticator code (QR setup on first sign-in). *Request access* at `/admin/request-access` |
 | – | Staff (Admin) | `/admin/staff` | Approve/decline requests, add staff, change roles, reset passwords and codes, remove/restore. My account: `/admin/account` |
+| – | Audit log (Admin) | `/admin/audit` | Who signed in, changed, approved, published or exported what, and when. Filter by action, staff member and record type; read-only |
 | 8 | Dashboard | `/admin` | 4 coloured KPI tiles, "Needs a reply" card (5+ business days), recent inquiries, quick actions |
 | 9 | Inquiries (CRM) | `/admin/inquiries` | Search, status/type/owner filters, CSV export |
 | 10 | Inquiry details | `/admin/inquiries/:id` | Status, owner, notes, history, repeat-email matching |
@@ -140,11 +141,14 @@ Everything staff create or change is stored in PostgreSQL (nothing is kept only 
 - **Consent:** a story or photo is public only when everyone in it gave consent (a guardian for children)
   and nobody has withdrawn it. Staff withdraw consent from Site management or Field entries; the row is
   kept with who and when, and the item leaves the public site immediately.
-- **Still static:** the headline stats in `data/site.js` (SRCA's own program figures) should become a
-  sum over approved `ENTRYMETRIC` rows once real field data exists.
+- **Public results:** Home and Our Work show dated metrics from approved field reports.
+  Service counts add across active projects; employment uses the latest approved headcount
+  per active business. The November 2026 program snapshot remains available on Our Work.
 - **Who did it:** notes, status changes, reviews and exports are credited to the signed-in staff
   member (`req.staff.id` from the session). Every create, update, publish, approval, consent withdrawal,
-  sign-in and CSV export is written to `AUDITLOG`.
+  sign-in and CSV export is written to `AUDITLOG`, including inquiry status, owner, spam
+  and reply changes and new notes (the log records which note, not its text). Admins read it at
+  `/admin/audit`; nothing in the portal can edit or delete log rows.
 - **Sessions** are stored in a `session` table that the app creates automatically on first start
   (connect-pg-simple), so staff stay signed in across restarts and multiple Beanstalk servers.
 - Table and column names are lowercase in queries (`inquiry`, `contactfirst`): the create script
@@ -180,7 +184,7 @@ the Beanstalk instances' security group.
 | Cookie consent banner sets a cookie (IS 403) | Complete |
 | External API (IS 403): Leaflet + OpenStreetMap on the Impact Map | Complete |
 | Logged-in metric (IS 403): inquiries with no reply after 5 business days | Complete |
-| Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins and exports, `npm test` |
+| Staff login, MFA, roles | Complete (APP-05/06/07): bcrypt passwords, authenticator-app MFA, database sessions, Admin/Editor/Viewer permissions, audit log of sign-ins, changes and exports with an Admin audit page, `npm test` |
 | Staff management | Complete: request access + Admin approval, add/edit/remove/restore staff, role changes, password resets, all audited |
 | Impact Map shows approved field entries | Complete: pins use the GPS of each project's latest approved entry (else its town), photos only with consent |
 | Field app (screens 13–16) works offline: airplane-mode test of 10 entries with photos, all synced with no duplicates | Complete: syncs into PostgreSQL, no duplicates, conflicts resolved by staff |
@@ -230,4 +234,4 @@ The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `src
 - AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
 - `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
 - **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
-- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Schema changes need a small change script, run by hand.
+- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Apply `database/002_inquiry_submission_token.sql` to enable duplicate protection for inquiry retries on an existing database. The form still accepts submissions on the previous schema and offers a contact link if it can't confirm receipt.
