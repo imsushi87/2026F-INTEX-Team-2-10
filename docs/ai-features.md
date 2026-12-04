@@ -119,6 +119,14 @@ Run it with **AI → Run accuracy test** on the live site (uses the real model) 
 
 Privacy check: no email or phone number reached the AI input in any of the 36.
 
-**Claude Opus 5.5 on Bedrock**: run *AI → Run accuracy test* once AI is switched on, and paste the table here. <!-- TODO: paste AI results after setup step 5 -->
+**Live site, 3–4 Dec 2026 (class AWS account)**: the setup steps above were completed (migration, IAM policy, `AI_MODEL`), and the test ran on the live site with each model below. Bedrock refused every call, so the AI answered 0 of 36 and the rules fallback answered all 36, with exactly the table above. The privacy check passed on every run.
+
+| `AI_MODEL` | Bedrock's answer | Meaning |
+|---|---|---|
+| `anthropic.claude-opus-5-5`, `anthropic.claude-opus-4-8` (Messages API) | 404 model does not exist | Not offered to this account on that endpoint |
+| `us.` / `global.anthropic.claude-opus-5-5`, `us.anthropic.claude-opus-4-8` | 403 not available for this account | AWS has not opened these models to the account |
+| `us.anthropic.claude-sonnet-4-5-20250929-v1:0`, `us.anthropic.claude-haiku-4-5-20251001-v1:0` | 429 too many tokens per day, on the first call | The account's daily token quota for these models is zero or near zero |
+
+None of these was an IAM or SCP denial: each request reached Bedrock. To turn the AI on in SRCA's own account: ask AWS (Service Quotas → Amazon Bedrock, or AWS Support) to raise the daily token quota for the chosen model, or for access to Claude Opus 5.5, then set `AI_MODEL` and press **Run accuracy test**. Paste that table here. Until then the site works as designed on rules and templates, and the 36-inquiry results above are its measured accuracy.
 
 In live use, the **AI** tab also shows accuracy from real staff reviews: for each field, how often staff kept the suggestion (`AIOVERRIDE`, latest review per inquiry), split by AI and Rules.
