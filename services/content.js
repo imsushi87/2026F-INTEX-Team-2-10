@@ -18,13 +18,19 @@ const { audit } = require('./auth');
 const sections = require('../data/page-sections');
 const { photoUrl } = require('./field-entries');
 
+// Thrown for problems the staff member can fix (empty title, missing consent...). Routes
+// show its message on the form; any other error is a bug and becomes a 500 page.
 class ContentError extends Error {}
+// Trim user input and cut it to the column's VARCHAR length so inserts never fail on length.
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+// SQL for "First Last" of a joined STAFFUSER row, or NULL when nobody is linked.
 const staffName = (alias) => db.raw(`CASE WHEN ${alias}.staffid IS NULL THEN NULL ELSE ${alias}.stafffirst || ' ' || ${alias}.stafflast END`);
+// One string key per page section, e.g. "home|hero", used in forms and lookups.
 const keyOf = (page, section) => `${page}|${section}`;
 
 // ---- PAGECONTENT ------------------------------------------------------------------
 
+// Every PAGECONTENT version with who edited and published it, newest version first per section.
 async function versionRows(trx = db) {
   return trx('pagecontent as pc')
     .leftJoin('staffuser as e', 'e.staffid', 'pc.editedbystaffid')
@@ -53,6 +59,7 @@ async function pageSections() {
   });
 }
 
+// One section (with its version history) for the edit panel, or null if the key is unknown.
 async function getPageSection(key) {
   return (await pageSections()).find((s) => s.key === key) || null;
 }
@@ -104,6 +111,8 @@ async function publishVersion(key, version, staffId) {
 
 // ---- STORY ---------------------------------------------------------------------
 
+// Base query for stories: joins what the list and edit screens show (project or business
+// name, pillar, writer) and counts consent rows so the UI can warn before publishing.
 const storyQuery = (trx = db) => trx('story as s')
   .leftJoin('project as p', 'p.projectid', 's.projectid')
   .leftJoin('pillar as pl', 'pl.pillarid', 'p.pillarid')
@@ -115,10 +124,13 @@ const storyQuery = (trx = db) => trx('story as s')
     db.raw('(SELECT COUNT(*)::int FROM storyconsent c WHERE c.storyid = s.storyid) AS "consentCount"'),
     db.raw('(SELECT COUNT(*)::int FROM storyconsent c WHERE c.storyid = s.storyid AND c.withdrawn) AS "withdrawnCount"'));
 
+// All stories for the admin Stories tab, newest first.
 async function listStories() {
   return (await storyQuery().orderBy('s.storyid', 'desc')).map((s) => ({ ...s, targetName: s.targetName || 'General' }));
 }
 
+// Photos for the given stories with their PHOTOCONSENT rows. isPublic = uploaded, at least
+// one consent, and nobody withdrawn: the only photos the public site may show.
 async function storyPhotos(storyIds, trx = db) {
   if (!storyIds.length) return [];
   const photos = await trx('storyphoto as sp').join('photo as ph', 'ph.photoid', 'sp.photoid').whereIn('sp.storyid', storyIds)
@@ -134,6 +146,7 @@ async function storyPhotos(storyIds, trx = db) {
   });
 }
 
+// One story with its consent records and photos, for the edit screen.
 async function getStory(id) {
   const story = await storyQuery().where('s.storyid', Number(id) || 0).first();
   if (!story) return null;
@@ -154,6 +167,7 @@ async function parseTarget(target, trx) {
   return { projectid: null, businessid: null };
 }
 
+// New stories always start as Drafts; publishing is a separate, consent-checked step.
 async function createStory({ title, body, target }, staffId) {
   const storytitle = clean(title, 100);
   const storybody = clean(body, 8000);
@@ -192,6 +206,8 @@ async function saveStory(id, { title, body, target, status }, staffId) {
   });
 }
 
+// Validate one consent form and turn it into STORYCONSENT columns. Children (IsMinor)
+// must have a guardian's name; adults never store guardian names.
 function checkConsent(form) {
   const c = {
     consentfirst: clean(form.consentFirst, 50), consentlast: clean(form.consentLast, 50), isminor: !!form.isMinor,
@@ -207,6 +223,7 @@ function checkConsent(form) {
   return c;
 }
 
+// Record that one more person in the story agreed to it being shared.
 async function addStoryConsent(storyId, form, staffId) {
   const c = checkConsent(form);
   return db.transaction(async (trx) => {
@@ -244,6 +261,7 @@ async function photoChoices() {
     .distinct('ph.photoid as id', 'ph.photocaption as caption', 'ph.photoalttext as altText', 'fe.entrydate as entryDate');
 }
 
+// Attach a photo to a story. Adding the same photo twice is ignored (unique StoryID + PhotoID).
 async function addStoryPhoto(storyId, photoId, staffId) {
   return db.transaction(async (trx) => {
     const story = await trx('story').where('storyid', Number(storyId) || 0).first('storyid');
@@ -255,6 +273,7 @@ async function addStoryPhoto(storyId, photoId, staffId) {
   });
 }
 
+// Detach a photo from a story. The PHOTO row itself is kept (it belongs to a field entry).
 async function removeStoryPhoto(storyId, photoId, staffId) {
   return db.transaction(async (trx) => {
     const n = await trx('storyphoto').where({ storyid: Number(storyId) || 0, photoid: Number(photoId) || 0 }).del();
@@ -274,6 +293,8 @@ async function publicStories() {
 
 // ---- PROJECT / BUSINESS ----------------------------------------------------------
 
+// Validate the project/business form against the dropdown lists loaded from the
+// database (services/catalog.js), so only real locations, pillars and statuses are saved.
 function checkProgram(form, kind, lookups) {
   const out = { name: clean(form.name, 100), description: clean(form.description, 2000) || null };
   if (!out.name) throw new ContentError('Enter a name.');

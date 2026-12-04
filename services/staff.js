@@ -25,10 +25,15 @@ const BCRYPT_RE = /^\$2[aby]\$\d{2}\$.{53}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_MIN = 12;
 
+// A rule the Admin can fix ("keep one Admin", "email already used"); routes show its message.
 class StaffError extends Error {}
 
+// Trim input and cut it to the column length.
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
+// The three account states, worked out from existing columns (the schema has no Status
+// column): Active; Pending = switched off with a real password and never signed in;
+// Removed = switched off any other way (removal clears the password hash).
 function stateOf(row) {
   if (row.active) return 'Active';
   return BCRYPT_RE.test(row.passwordhash || '') && !row.lastlogin ? 'Pending' : 'Removed';
@@ -51,6 +56,7 @@ function checkPerson({ first, last, email }) {
   return person;
 }
 
+// Turn 'Admin' / 'Editor' / 'Viewer' into its STAFFROLE id, refusing anything else.
 async function roleId(role, trx = db) {
   if (!ROLES.includes(role)) throw new StaffError('Choose Admin, Editor or Viewer.');
   const r = await trx('staffrole').where('role', role).first('roleid');
@@ -58,10 +64,12 @@ async function roleId(role, trx = db) {
   return r.roleid;
 }
 
+// Staff rows with their role name. Never selects MFASecret.
 const baseQuery = (trx = db) => trx('staffuser as s').join('staffrole as r', 'r.roleid', 's.roleid').select(
   's.staffid as id', 's.email', 's.stafffirst as first', 's.stafflast as last', 'r.role', 's.active', 's.passwordhash',
   's.mfaenabled', 's.lastlogin', 's.cansubmitfieldentries as canSubmitField', 's.publiccontact as publicContact', 's.publictitle as publicTitle',
 );
+// Shape a row for the screens: drop the password hash and add the computed state.
 const present = (row) => {
   if (!row) return null;
   const { passwordhash, ...rest } = row;
@@ -78,10 +86,12 @@ async function listStaff() {
   };
 }
 
+// One person for the Manage page, or null.
 async function getStaff(id) {
   return present(await baseQuery().where('s.staffid', Number(id) || 0).first());
 }
 
+// Number of access requests waiting for an Admin (the badge on the Staff tab).
 async function countPending() {
   const rows = await db('staffuser').where({ active: false }).whereNull('lastlogin').select('passwordhash');
   return rows.filter((r) => BCRYPT_RE.test(r.passwordhash || '')).length;

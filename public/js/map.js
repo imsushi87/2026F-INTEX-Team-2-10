@@ -15,6 +15,7 @@
   var empty = document.getElementById('location-empty');
   var map, markers = [];
 
+  // Add or remove markers and list items to match the ticked pillar boxes.
   function applyFilters() {
     var active = new Set(boxes.filter(function (box) { return box.checked; }).map(function (box) { return box.value; }));
     var visible = 0;
@@ -38,6 +39,8 @@
   }
   if (typeof L === 'undefined') { showMapFallback(); return; }
 
+  // Projects, businesses and pillars the server embedded in the page as JSON
+  // (built from approved field entries), so the map needs no extra request.
   var data = JSON.parse(dataEl.textContent);
   var colors = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
   var pillarBySlug = {};

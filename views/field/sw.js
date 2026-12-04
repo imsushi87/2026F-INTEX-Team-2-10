@@ -9,11 +9,16 @@
  * 4. Background Sync (Chrome on Android): when signal returns, even if the
  *    app is closed, the browser wakes this worker to send the outbox.
  */
+// Reuse the page's outbox code so background sync sends entries exactly the same way.
 importScripts('/field/outbox.js');
 
+// routes/field.js replaces __VERSION__ with APP_VERSION when serving this file. Bumping
+// APP_VERSION changes the cache name, so phones download the new app and drop the old one.
 var CACHE = 'srca-__VERSION__';
 var SHELL = ['/field', '/field/field.css', '/field/field.js', '/field/outbox.js', '/field/manifest.webmanifest', '/field/icon-192.png', '/js/theme.js', '/img/brand/logo-mark-light.webp', '/img/brand/logo-mark-dark.webp','/img/brand/logo-full-light.webp', '/img/brand/logo-full-dark.webp', '/fonts/dejavu-sans-bold-latin.woff2', '/fonts/lora-latin-400-normal.woff2', '/fonts/lora-latin-700-normal.woff2'];
 
+// Install: download every shell file once. skipWaiting lets the new version take over
+// without waiting for every open tab to close.
 self.addEventListener('install', function (event) {
   event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -25,6 +30,8 @@ self.addEventListener('activate', function (event) {
   }).then(function () { return self.clients.claim(); }));
 });
 
+// Only the app shell is handled here; everything else (API calls, other pages,
+// other sites) goes straight to the network as normal.
 self.addEventListener('fetch', function (event) {
   var url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.indexOf('/api/') === 0) return;
@@ -41,6 +48,8 @@ self.addEventListener('fetch', function (event) {
   }));
 });
 
+// Background Sync: the browser fires this when signal returns. Afterwards, tell any
+// open app windows to redraw their lists.
 self.addEventListener('sync', function (event) {
   if (event.tag === 'send-outbox') {
     event.waitUntil(Outbox.sync().then(function () {

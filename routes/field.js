@@ -29,6 +29,7 @@ const router = express.Router();
 const api = express.Router();
 const { UPLOAD_DIR } = fieldEntries;
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+// Pass errors from async handlers to the error handler (Express 4 doesn't do this itself).
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Bump when field files change so phones download the new version.
@@ -59,6 +60,7 @@ router.get('/sw.js', (req, res) => {
   res.send(fs.readFileSync(path.join(__dirname, '..', 'views', 'field', 'sw.js'), 'utf8').replace('__VERSION__', APP_VERSION));
 });
 
+// Web app manifest: lets Android "Add to Home screen" install the field app with its own icon.
 router.get('/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').json({
     name: 'SR&C Field',
@@ -78,6 +80,7 @@ router.get('/manifest.webmanifest', (req, res) => {
 // ---- Sync API ----------------------------------------------------------------
 // Payload fields are named after FIELDENTRY / ENTRYMETRIC / PHOTO / PHOTOCONSENT columns.
 const DEVICE_ID = /^[a-zA-Z0-9-]{8,50}$/; // FIELDENTRY.DeviceEntryID is VARCHAR(50)
+// Trim text from the phone and cut it to the column length.
 const txt = (v, n) => String(v ?? '').trim().slice(0, n);
 // What each entry type needs (the field app checks the same rules before saving on the phone).
 const BUSINESS_ONLY = ['Business metrics'];           // business numbers belong to a business, never a project
@@ -94,6 +97,7 @@ const PROBLEMS = {
   story: 'Write a few words about the story.',
   consents: 'Add the name of everyone in the photo (and a parent or guardian for a child), or remove the photo.',
 };
+// A valid latitude (|v| <= 90) or longitude (|v| <= 180) rounded to 6 decimals (about 10 cm), else null.
 const coord = (v, lim) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) || Math.abs(+v) > lim ? null : Math.round(+v * 1e6) / 1e6);
 
 // Every sync call needs a signed-in staff member allowed to submit field entries.
@@ -102,6 +106,8 @@ api.use(requireAuth, (req, res, next) => (req.staff.canSubmitField
 // Lets the app check, when it opens with signal, whether its saved session still works.
 api.get('/me', (req, res) => res.json({ name: req.staff.name, email: req.staff.email }));
 
+// Receive one entry from the phone's outbox. Everything is checked again here (the phone
+// can't be trusted), then saved by services/field-entries.js saveFieldEntry.
 api.post('/entries', express.json({ limit: '50kb' }), wrap(async (req, res) => {
   const b = req.body || {};
   const programs = await catalog.load();
