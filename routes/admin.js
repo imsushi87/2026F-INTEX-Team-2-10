@@ -26,6 +26,10 @@ const pillars = require('../data/pillars');
 const auth = require('../services/auth');
 const staffService = require('../services/staff');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const aiTriage = require('../services/ai/triage');
+const aiReplies = require('../services/ai/replies');
+const aiClient = require('../services/ai/client');
+const email = require('../services/email');
 
 const router = express.Router();
 
@@ -60,6 +64,9 @@ router.use(wrap(async (req, res, next) => {
   delete req.session.flash;
   next();
 }));
+
+// AI-assisted features: triage, draft replies, donor updates, accuracy (routes/admin-ai.js).
+router.use(require('./admin-ai'));
 
 // 8. Dashboard: four key numbers, the no-response metric, recent inquiries.
 router.get('/', wrap(async (req, res) => {
@@ -121,8 +128,14 @@ router.get('/inquiries.csv', requirePermission('exportCsv'), wrap(async (req, re
 router.get('/inquiries/:id', wrap(async (req, res, next) => {
   const inquiry = await inquiries.getInquiry(req.params.id);
   if (!inquiry) return next();
-  const others = await inquiries.otherInquiries(inquiry);
-  res.render('admin/inquiry', { title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1' });
+  const [others, triage, reply] = await Promise.all([
+    inquiries.otherInquiries(inquiry), aiTriage.getTriage(inquiry.id), aiReplies.getDraft(inquiry.id),
+  ]);
+  res.render('admin/inquiry', {
+    title: `Inquiry from ${inquiry.name}`, inquiry, others, saved: req.query.saved === '1',
+    triage, draft: reply.draft, replySentDate: reply.sentDate,
+    aiStatus: aiClient.status(), emailOn: email.enabled(),
+  });
 }));
 // Save the details form. Only values from the known lists are accepted (anything else
 // becomes null, meaning "leave unchanged"), then redirect (303) so a refresh can't resubmit.

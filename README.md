@@ -213,6 +213,7 @@ the Beanstalk instances' security group.
 | Story and photo consent, guardian for children, withdrawal takes items off the site | Complete |
 | Spam protection and rate limiting on the inquiry form | Complete: honeypot + 5 submissions per hour per network |
 | Auto-reply and owner notification emails | Built (Amazon SES): auto-reply to the submitter, email to the assigned owner, reminder after 5 business days with no response, all logged in EMAILLOG. Turns on when `EMAIL_FROM` is set; setup and DNS in [docs/email-setup.md](docs/email-setup.md) |
+| AI-assisted features: inquiry triage, draft replies, donor updates from field data | Built (Claude on Amazon Bedrock, us-east-2): suggestions and drafts only, a person approves everything that goes out; overrides logged to measure accuracy; every donor-update figure links to its field entry; no beneficiary personal data or photos sent; rules/templates if the AI is unavailable; 36-inquiry accuracy test. Turns on when `AI_MODEL` is set; service, data, cost and setup in [docs/ai-features.md](docs/ai-features.md) |
 
 ## Content decisions to confirm with SRCA
 
@@ -255,4 +256,4 @@ The live site is https://srca.2-10.is404.net (Elastic Beanstalk environment `src
 - AWS sign-in uses GitHub OIDC and the IAM role `srca-github-deploy`, which only trusts `main` of this repo. No AWS keys are stored in GitHub.
 - `.ebextensions/01-https-redirect.config` keeps the HTTP-to-HTTPS redirect on the load balancer.
 - **Something broken?** Follow the operations runbook in [`docs/runbook.md`](docs/runbook.md): health checks (`/health`, `/health/db`), Beanstalk logs, database connection, rollback, restore and escalation.
-- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Apply `database/002_inquiry_submission_token.sql` to enable duplicate protection for inquiry retries on an existing database, and `database/003_email_overdue_reminder.sql` to enable the 5-business-day reminder emails. The form still accepts submissions on the previous schema and offers a contact link if it can't confirm receipt.
+- **The database is never changed by a deploy.** Never run `srca_create.sql` against the live RDS database: it drops every table. Apply `database/002_inquiry_submission_token.sql` to enable duplicate protection for inquiry retries on an existing database, `database/003_email_overdue_reminder.sql` to enable the 5-business-day reminder emails, and `database/004_ai_features.sql` to enable AI triage. The form still accepts submissions on the previous schema and offers a contact link if it can't confirm receipt.

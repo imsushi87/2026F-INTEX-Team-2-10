@@ -758,3 +758,9 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .version-actions { margin-top: 0.4rem; }
 .consent-list li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .consent-add { margin: 0.5rem 0 1.25rem; }
+
+/* AI donor update preview: paragraphs, with each figure's source as a small link. */
+.donor-preview { white-space: normal; }
+.donor-preview p { margin: 0 0 0.75rem; }
+.donor-preview sup { font-size: 0.75em; }
+.donor-preview mark { background: var(--warn-bg); color: var(--warn-ink); padding: 0 0.15em; border-radius: 3px; }

@@ -13,6 +13,7 @@ BEGIN;
 -- ---------------------------------------------------------------------
 -- 1. Drop existing tables (children first; CASCADE removes their FKs)
 -- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS AIOVERRIDE CASCADE;
 DROP TABLE IF EXISTS DONORUPDATESOURCE CASCADE;
 DROP TABLE IF EXISTS DONORUPDATE CASCADE;
 DROP TABLE IF EXISTS MILESTONE CASCADE;
@@ -382,6 +383,10 @@ CREATE TABLE INQUIRY (
     AIDraftReply               TEXT,
     ReplySentDate              DATE,
     ReplySentByStaffID         INT,
+    AISpamLikely               BOOLEAN,
+    AITriageReason             VARCHAR(500),
+    AITriageSource             VARCHAR(10),
+    AITriagedAt                TIMESTAMPTZ,
     CONSTRAINT fk_inquiry_contactid FOREIGN KEY (ContactID) REFERENCES CONTACT (ContactID),
     CONSTRAINT fk_inquiry_inquirytypeid FOREIGN KEY (InquiryTypeID) REFERENCES INQUIRYTYPE (InquiryTypeID),
     CONSTRAINT fk_inquiry_inquirystatusid FOREIGN KEY (InquiryStatusID) REFERENCES INQUIRYSTATUS (InquiryStatusID),
@@ -397,7 +402,8 @@ CREATE TABLE INQUIRY (
     CONSTRAINT fk_inquiry_replysentbystaffid FOREIGN KEY (ReplySentByStaffID) REFERENCES STAFFUSER (StaffID),
     CONSTRAINT uq_inquiry_contactid_submitteddatetime UNIQUE (ContactID, SubmittedDateTime),
     CONSTRAINT ck_inquiry_ai_value CHECK (AILikelyValue IN ('Low', 'Medium', 'High')),
-    CONSTRAINT ck_inquiry_override_by CHECK (AIOverridden = FALSE OR OverriddenByStaffID IS NOT NULL)
+    CONSTRAINT ck_inquiry_override_by CHECK (AIOverridden = FALSE OR OverriddenByStaffID IS NOT NULL),
+    CONSTRAINT ck_inquiry_ai_source CHECK (AITriageSource IN ('AI', 'Rules'))
 );
 
 CREATE TABLE INQUIRYPILLAR (
@@ -793,6 +799,25 @@ CREATE TABLE DONORUPDATESOURCE (
 );
 
 -- ---------------------------------------------------------------------
+-- AI triage review log (database/004_ai_features.sql on existing databases)
+-- ---------------------------------------------------------------------
+CREATE TABLE AIOVERRIDE (
+    AIOverrideID               SERIAL PRIMARY KEY,
+    InquiryID                  INT NOT NULL,
+    Field                      VARCHAR(10) NOT NULL,
+    SuggestedValue             VARCHAR(100),
+    FinalValue                 VARCHAR(100),
+    Accepted                   BOOLEAN NOT NULL,
+    SuggestionSource           VARCHAR(10) NOT NULL,
+    ReviewedByStaffID          INT NOT NULL,
+    ReviewedAt                 TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT fk_aioverride_inquiryid FOREIGN KEY (InquiryID) REFERENCES INQUIRY (InquiryID) ON DELETE CASCADE,
+    CONSTRAINT fk_aioverride_reviewedbystaffid FOREIGN KEY (ReviewedByStaffID) REFERENCES STAFFUSER (StaffID),
+    CONSTRAINT ck_aioverride_field CHECK (Field IN ('Type', 'Pillar', 'Value', 'Spam', 'Owner')),
+    CONSTRAINT ck_aioverride_source CHECK (SuggestionSource IN ('AI', 'Rules'))
+);
+
+-- ---------------------------------------------------------------------
 -- Indexes on foreign keys (PostgreSQL does not create these itself)
 -- ---------------------------------------------------------------------
 CREATE INDEX ix_organization_orgtypeid ON ORGANIZATION (OrgTypeID);
@@ -864,9 +889,11 @@ CREATE INDEX ix_applicationscore_reviewerstaffid ON APPLICATIONSCORE (ReviewerSt
 CREATE INDEX ix_milestone_releasedbystaffid ON MILESTONE (ReleasedByStaffID);
 CREATE INDEX ix_donorupdate_approvedbystaffid ON DONORUPDATE (ApprovedByStaffID);
 CREATE INDEX ix_donorupdatesource_fieldentryid ON DONORUPDATESOURCE (FieldEntryID);
+CREATE INDEX ix_aioverride_inquiryid ON AIOVERRIDE (InquiryID);
+CREATE INDEX ix_aioverride_reviewedbystaffid ON AIOVERRIDE (ReviewedByStaffID);
 
 COMMIT;
 
--- Quick check: should return 58
+-- Quick check: should return 59
 SELECT COUNT(*) AS srca_tables FROM information_schema.tables
- WHERE table_schema = current_schema() AND table_name IN ('inquirytype', 'supporttype', 'givingrange', 'country', 'usstate', 'inquirystatus', 'orgtype', 'staffrole', 'entrytype', 'reviewstatus', 'projectstatus', 'businessstage', 'donationmethod', 'documenttype', 'applicationstatus', 'skill', 'contact', 'organization', 'newslettersubscriber', 'volunteer', 'volunteerskill', 'pillar', 'province', 'location', 'project', 'business', 'volunteerhours', 'metrictype', 'boardmember', 'staffuser', 'inquiry', 'inquirypillar', 'inquirysupport', 'emaillog', 'statushistory', 'note', 'donation', 'fieldentry', 'exchangerate', 'entrymetric', 'photo', 'entryphoto', 'photoconsent', 'story', 'storyphoto', 'storyconsent', 'auditlog', 'pagecontent', 'document', 'spending', 'openproblem', 'team', 'application', 'rubriccriterion', 'applicationscore', 'milestone', 'donorupdate', 'donorupdatesource');
+ WHERE table_schema = current_schema() AND table_name IN ('inquirytype', 'supporttype', 'givingrange', 'country', 'usstate', 'inquirystatus', 'orgtype', 'staffrole', 'entrytype', 'reviewstatus', 'projectstatus', 'businessstage', 'donationmethod', 'documenttype', 'applicationstatus', 'skill', 'contact', 'organization', 'newslettersubscriber', 'volunteer', 'volunteerskill', 'pillar', 'province', 'location', 'project', 'business', 'volunteerhours', 'metrictype', 'boardmember', 'staffuser', 'inquiry', 'inquirypillar', 'inquirysupport', 'emaillog', 'statushistory', 'note', 'donation', 'fieldentry', 'exchangerate', 'entrymetric', 'photo', 'entryphoto', 'photoconsent', 'story', 'storyphoto', 'storyconsent', 'auditlog', 'pagecontent', 'document', 'spending', 'openproblem', 'team', 'application', 'rubriccriterion', 'applicationscore', 'milestone', 'donorupdate', 'donorupdatesource', 'aioverride');
