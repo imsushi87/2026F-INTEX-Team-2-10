@@ -16,16 +16,15 @@
   const attrs = (n) => Object.entries(err(n)).map(([k, v]) => `${k}="${v}"`).join(' ');
   const errorCount = Object.keys(errors).length;
   const paths = [
-    { type: 'Donor', title: 'Donate', text: 'Pay school fees, build a WASH station, or fund a new business. Tell us what you’d like to support and we’ll follow up personally.', cta: 'Start as a donor' },
-    { type: 'University', title: 'University partner', text: 'Bring a student team to a real problem: business plans, data, engineering or health education, with mentoring from SR&C.', cta: 'Start as a university' },
-    { type: 'Business', title: 'Business partner', text: 'Share expertise, supplies or mentoring with SR&C’s new businesses, or explore a partnership that creates local jobs.', cta: 'Start as a business' },
+    { type: 'Donor', title: 'Donate', text: 'Help cover school fees, build water and sanitation stations, or fund a local business.', cta: 'Ask about giving' },
+    { type: 'University', title: 'University partner', text: 'Bring a student team to help with business planning, data, engineering, or health education.', cta: 'Contact us as a university' },
+    { type: 'Business', title: 'Business partner', text: 'Share skills, supplies, or mentoring with SR&C businesses.', cta: 'Contact us as a business' },
   ];
 %>
 <%- include('partials/head', { title: 'Get Involved', description: 'Donate, partner as a university or business, or contact SR&C.' }) %>
 
 <section class="page-hero">
   <div class="container">
-    <p class="eyebrow">Get involved</p>
     <h1><%= pageText('Get involved', 'Headline') %></h1>
     <p class="lead"><%= pageText('Get involved', 'Introduction') %></p>
   </div>

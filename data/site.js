@@ -118,7 +118,7 @@ module.exports = {
     { src: '/img/photos/gallery-crew-concrete.webp', caption: 'Pouring a concrete foundation', alt: 'Crew members and a volunteer smoothing wet concrete for a foundation on a hillside' },
     { src: '/img/photos/gallery-water-tank.webp', caption: 'A finished water tank and its crew', alt: 'An SR&C crew in hi-vis shirts standing in front of a new water tank' },
     { src: '/img/photos/gallery-bathroom.webp', caption: 'A new shower and toilet room', alt: 'Inside a newly finished bathroom with a tiled floor, shower and water heater' },
-    { src: '/img/photos/gallery-crew-tank.webp', caption: 'Every build is also a paycheck for a local crew', alt: 'A building crew of about twelve men posing beside a newly built washroom and water tank' },
+    { src: '/img/photos/gallery-crew-tank.webp', caption: 'A local crew beside the washroom and tank they built', alt: 'A building crew of about twelve men posing beside a newly built washroom and water tank' },
     { src: '/img/photos/gallery-home-rebuild.webp', caption: 'A homeowner inside her home as it is rebuilt', alt: 'A woman in a bright dress standing inside the new timber frame of her home' },
     { src: '/img/photos/gallery-blocks.webp', caption: 'Laying blocks for a new washroom', alt: 'Crew members and a volunteer laying concrete blocks on a rocky hillside' },
     { src: '/img/photos/gallery-tank-base.webp', caption: 'A new tank on its block base', alt: 'A tan water tank on a concrete block base beside a small green building' },

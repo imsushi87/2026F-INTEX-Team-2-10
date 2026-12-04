@@ -9,8 +9,8 @@
   <link rel="apple-touch-icon" href="/img/brand/apple-touch-icon.png">
   <%# Preload the two fonts every page uses so headings don't flash in a fallback font. %>
   <link rel="preload" href="/fonts/dejavu-sans-bold-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/lora-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="preload" href="/fonts/dejavu-sans-regular-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/styles.css?v=2">
   <%# Runs before first paint: flags JS (prevents the mobile menu flashing open) and applies the
       saved light/dark choice, falling back to the device setting. Without JS, CSS follows the device. %>
   <script nonce="<%= cspNonce %>">(function(d){d.classList.add("js");var t;try{t=localStorage.getItem("srca-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t)})(document.documentElement)</script>

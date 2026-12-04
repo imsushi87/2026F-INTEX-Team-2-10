@@ -15,12 +15,13 @@ importScripts('/field/outbox.js');
 // routes/field.js replaces __VERSION__ with APP_VERSION when serving this file. Bumping
 // APP_VERSION changes the cache name, so phones download the new app and drop the old one.
 var CACHE = 'srca-__VERSION__';
-var SHELL = ['/field', '/field/field.css', '/field/field.js', '/field/outbox.js', '/field/manifest.webmanifest', '/field/icon-192.png', '/js/theme.js', '/img/brand/logo-mark-light.webp', '/img/brand/logo-mark-dark.webp','/img/brand/logo-full-light.webp', '/img/brand/logo-full-dark.webp', '/fonts/dejavu-sans-bold-latin.woff2', '/fonts/lora-latin-400-normal.woff2', '/fonts/lora-latin-700-normal.woff2'];
+var SHELL = ['/field', '/field/field.css', '/field/field.js', '/field/outbox.js', '/field/manifest.webmanifest', '/field/icon-192.png', '/js/theme.js', '/img/brand/logo-mark-light.webp', '/img/brand/logo-mark-dark.webp','/img/brand/logo-full-light.webp', '/img/brand/logo-full-dark.webp', '/fonts/dejavu-sans-bold-latin.woff2', '/fonts/dejavu-sans-regular-latin.woff2'];
 
-// Install: download every shell file once. skipWaiting lets the new version take over
-// without waiting for every open tab to close.
+// Refresh the shell from the network so a new version cannot inherit old files
+// from the browser's HTTP cache. skipWaiting activates it without closing tabs.
 self.addEventListener('install', function (event) {
-  event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  var requests = SHELL.map(function (url) { return new Request(url, { cache: 'reload' }); });
+  event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(requests); }).then(function () { return self.skipWaiting(); }));
 });
 
 // Delete caches from older versions.

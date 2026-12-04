@@ -10,7 +10,6 @@
 
 <section class="page-hero">
   <div class="container">
-    <p class="eyebrow">Our work</p>
     <h1><%= pageText('Our work', 'Headline') %></h1>
     <nav class="page-tabs" aria-label="Pillars">
       <%# Stories tab only appears when there is a stories section to jump to. %>
@@ -18,15 +17,6 @@
     </nav>
   </div>
 </section>
-
-<div class="container">
-  <%# details/summary: the method note is there for anyone who asks, without crowding the page,
-      and opens with no JS. Explains why figures carry an "approved through" date. %>
-  <details class="reporting-note" id="reporting">
-    <summary>How we count field results</summary>
-    <p>Only reports approved by SR&amp;C staff contribute to these figures. The date is the latest approval included. Service counts add across reports for current projects and may count someone more than once. Employment uses the latest approved headcount for each active business. This demo includes sample reports.</p>
-  </details>
-</div>
 
 <% pillars.forEach((p, i) => { %>
 <section id="<%= p.slug %>" class="section pillar-section<%= i % 2 ? ' section-alt' : '' %>" aria-labelledby="<%= p.slug %>-title">
@@ -43,26 +33,16 @@
       </dl>
       <p class="actions-row">
         <a class="btn btn-primary" href="/get-involved?type=Donor&amp;pillar=<%= p.slug %>#inquiry">Support <%= (p.shortName || p.name).toLowerCase() %></a>
-        <a class="text-link" href="/impact-map?pillar=<%= p.slug %>">See it on the map <span aria-hidden="true">&rarr;</span></a>
+        <a class="text-link" href="/impact-map?pillar=<%= p.slug %>">View locations <span aria-hidden="true">&rarr;</span></a>
       </p>
     </div>
     <div class="pillar-aside">
       <div class="big-stat stat-<%= p.slug %>"><%- include('partials/pillar-result', { result: results[p.slug] }) %></div>
-      <%# Pillars without a photo show a story teaser instead, so the column is never empty.
-          Teaser is cut at 220 characters to keep the card short. %>
       <% if (p.photo) { %>
-        <img class="aside-photo" src="<%= p.photo.src %>" alt="<%= p.photo.alt %>" width="<%= p.photo.width %>" height="<%= p.photo.height %>" loading="lazy">
-      <% } else { const st = stories.find((x) => x.pillar === p.slug); %>
-        <div class="story-card">
-          <p class="eyebrow">Success stories</p>
-          <% if (st) { %>
-            <p><strong><%= st.title %></strong></p>
-            <p><%= st.body.length > 220 ? st.body.slice(0, 220).trim() + '…' : st.body %></p>
-            <a class="text-link" href="#stories">More stories <span aria-hidden="true">&rarr;</span></a>
-          <% } else { %>
-            <p>Stories from students and families will appear here once SR&amp;C staff record them, with consent, in the field app.</p>
-          <% } %>
-        </div>
+        <figure class="pillar-photo">
+          <img class="aside-photo" src="<%= p.photo.src %>" alt="<%= p.photo.alt %>" width="<%= p.photo.width %>" height="<%= p.photo.height %>" loading="lazy" decoding="async">
+          <% if (p.photo.caption) { %><figcaption><%= p.photo.caption %></figcaption><% } %>
+        </figure>
       <% } %>
     </div>
   </div>
@@ -86,9 +66,7 @@
 <section id="stories" class="section" aria-labelledby="stories-title">
   <div class="container">
     <div class="section-head">
-      <p class="eyebrow">Stories</p>
-      <h2 id="stories-title">In their own words</h2>
-      <p class="muted">Shared with the permission of everyone in them. Anyone can ask us to take a story down.</p>
+      <h2 id="stories-title">Stories</h2>
     </div>
     <div class="story-grid">
       <% stories.forEach((st) => { %>
@@ -96,9 +74,16 @@
           <%# Story photos also pass the consent check in services/content.js. Lazy-loaded to save mobile data. %>
           <% if (st.photo) { %><img src="<%= st.photo.photoFile %>" alt="<%= st.photo.altText %>" loading="lazy"><% } %>
           <h3><%= st.title %></h3>
-          <%# Split on blank lines into separate escaped paragraphs instead of printing raw HTML. %>
-          <% st.body.split(/\n\s*\n/).forEach((para) => { %><p><%= para %></p><% }) %>
           <p class="meta"><%= st.targetName || 'SR&C' %><% if (st.publishedDate) { %> · <%= new Date(st.publishedDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %><% } %></p>
+          <details class="story-read">
+            <summary>
+              <span class="story-open">Read story</span><span class="story-close">Close story</span>
+              <span class="visually-hidden">: <%= st.title %></span>
+            </summary>
+            <div class="story-body">
+              <% st.body.split(/\n\s*\n/).forEach((para) => { %><p><%= para %></p><% }) %>
+            </div>
+          </details>
         </article>
       <% }) %>
     </div>
@@ -109,9 +94,7 @@
 <section id="field" class="section section-alt" aria-labelledby="field-title">
   <div class="container">
     <div class="section-head">
-      <p class="eyebrow">From the field</p>
-      <h2 id="field-title">What the work looks like</h2>
-      <p>Photos from SR&amp;C crews and staff across the Solomon Islands.</p>
+      <h2 id="field-title">Photos from the field</h2>
     </div>
     <ul class="gallery-grid">
       <% site.fieldGallery.forEach((g) => { %>
@@ -129,9 +112,8 @@
 <section id="businesses" class="section" aria-labelledby="biz-title">
   <div class="container">
     <div class="section-head">
-      <p class="eyebrow">Job creation in action</p>
       <h2 id="biz-title">SR&amp;C businesses</h2>
-      <p>SR&amp;C-owned businesses hire local people first. Each profile shows people employed and monthly revenue from its latest approved field report, and its progress toward paying its own way.</p>
+      <p>SR&amp;C starts businesses that hire and train local people.</p>
     </div>
     <ul class="biz-grid">
       <% businesses.forEach((b) => { %>
@@ -148,7 +130,7 @@
               <div><dt>Monthly revenue</dt><dd><%= b.revenueText || 'Not reported yet' %></dd></div>
             </dl>
             <%# Progress toward self-sustaining = BUSINESS.BusinessStageID %>
-            <p class="label" id="stage-<%= b.id %>">Progress toward self-sustaining</p>
+            <p class="label" id="stage-<%= b.id %>">Business stage</p>
             <%# An ordered list with aria-current="step" lets screen readers hear the current stage. %>
             <ol class="stage-track" aria-labelledby="stage-<%= b.id %>">
               <% options.businessStages.forEach((st, n) => { %>
@@ -163,6 +145,11 @@
       <p class="muted">Also planned in Job creation: <% planned.forEach((p, n) => { %><strong><%= p.name %></strong> (<%= p.description %>)<%= n < planned.length - 1 ? '; ' : '' %><% }) %></p>
     <% } %>
   </div>
+</section>
+
+<section class="container reporting-note" id="reporting" aria-labelledby="reporting-title">
+  <h2 id="reporting-title">How we count field results</h2>
+  <p class="muted">Figures come from approved field reports. The date shows the latest approval included. Service totals add up reports for current projects and may count someone more than once. Employment uses the latest headcount for each active business. This demo includes sample reports.</p>
 </section>
 
 <%- include('partials/footer') %>

@@ -5,8 +5,8 @@
    10 map · 11 footer & cookie banner · 12 admin portal
    Brand: calmer, muted versions of the Solomon Islands flag colours in the
    Rise + Care logo — ocean blue #1d5fa6, gold #e8c547, forest green #2f6e45,
-   black and white (the logo image itself keeps the exact flag colours). Headings use DejaVu Sans Bold
-   (the logo's lettering); body text uses Lora.
+   black and white (the logo image itself keeps the exact flag colours). DejaVu Sans matches
+   the logo's lettering and is used for headings, body text and controls.
    Light and dark themes: the light values live on :root, the dark values are in
    the two blocks below it. The inline script in partials/brand-head.ejs sets
    data-theme="light|dark"; without JS the device setting decides.
@@ -19,10 +19,10 @@
   font-family: "DejaVu Sans"; font-style: normal; font-weight: 700; font-display: swap;
   src: local("DejaVu Sans Bold"), local("DejaVuSans-Bold"), url("/fonts/dejavu-sans-bold-latin.woff2") format("woff2");
 }
-@font-face { font-family: "Lora"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/lora-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Lora"; font-style: italic; font-weight: 400; font-display: swap; src: url("/fonts/lora-latin-400-italic.woff2") format("woff2"); }
-@font-face { font-family: "Lora"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/lora-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Lora"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/lora-latin-700-normal.woff2") format("woff2"); }
+@font-face {
+  font-family: "DejaVu Sans"; font-style: normal; font-weight: 400; font-display: swap;
+  src: local("DejaVu Sans"), url("/fonts/dejavu-sans-regular-latin.woff2") format("woff2");
+}
 
 /* 1. Design tokens ------------------------------------------------------- */
 :root {
@@ -66,7 +66,7 @@
   --shadow-hover: 0 10px 28px rgb(0 0 0 / 0.14);
 
   --font-display: "DejaVu Sans", "Verdana", "Bitstream Vera Sans", system-ui, sans-serif;
-  --font-body: "Lora", Georgia, "Times New Roman", serif;
+  --font-body: var(--font-display);
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -331,7 +331,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .pillar-col.pillar-gold { background: var(--brand-yellow); color: var(--brand-black); }
 .pillar-result { display: grid; justify-items: start; gap: 0.25rem; }
 .pillar-result .stat-label { margin: 0; }
-.stat-date { font-size: 0.85rem; }
+.stat-date { font-size: 0.75rem; opacity: 0.86; }
 .pillar-col h3 { color: inherit; font-size: 1.25rem; margin-bottom: 1rem; }
 .pillar-col .pillar-result { padding-bottom: 1rem; border-bottom: 1px solid currentColor; }
 .pillar-col p { flex: 1; margin-top: 1rem; }
@@ -343,7 +343,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .pillar-grid, .path-grid, .biz-grid, .people-grid, .partner-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
 @media (min-width: 48rem) { .people-grid { grid-template-columns: repeat(2, 1fr); } .pillar-grid, .path-grid, .biz-grid { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; } }
 
-.pillar-card, .path-card, .biz-card, .person-card, .partner-card, .form-card, .contact-card, .story-card, .cta-card {
+.pillar-card, .path-card, .biz-card, .person-card, .partner-card, .form-card, .contact-card, .cta-card {
   background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
 }
 .pillar-card { position: relative; display: flex; flex-direction: column; padding: 1.5rem; border-top: 6px solid var(--brand-blue); transition: transform 0.15s ease, box-shadow 0.15s ease; }
@@ -366,7 +366,7 @@ main:focus, [tabindex="-1"]:focus { outline: none; }
 .map-teaser { display: flex; flex-direction: column; background: var(--brand-blue); color: var(--white); border-radius: var(--radius); overflow: hidden; text-decoration: none; box-shadow: var(--shadow); }
 .map-teaser { position: relative; }
 .map-teaser-map { display: block; width: 100%; height: auto; flex: 1; background: #aad3df; }
-.map-label { font: italic 600 26px var(--font-body, serif); fill: #4a5a63; paint-order: stroke; stroke: #f2efe9; stroke-width: 6px; }
+.map-label { font: 700 26px var(--font-body); fill: #4a5a63; paint-order: stroke; stroke: #f2efe9; stroke-width: 6px; }
 .map-teaser-count { position: absolute; top: 0.75rem; left: 0.75rem; background: rgb(255 255 255 / 0.92); color: #1a1a1a; font-size: 0.85rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 999px; }
 .map-teaser-text { padding: 1.25rem 1.5rem; }
 .map-teaser-text strong { display: block; font-family: var(--font-display); font-size: 1.3rem; }
@@ -462,13 +462,13 @@ img.avatar { object-fit: cover; }
 .big-stat.stat-basic-needs { background: var(--brand-green); }
 .big-stat.stat-jobs { background: var(--brand-yellow); color: var(--brand-black); }
 .big-stat.stat-jobs .stat-label { color: var(--brand-black); }
-.reporting-note { border-block-end: 1px solid var(--line); padding-block: 1rem; }
-.reporting-note summary { font-weight: 700; color: var(--link); cursor: pointer; }
-.reporting-note p { margin: 0.65rem 0 0; max-width: 65ch; }
+.reporting-note { border-top: 1px solid var(--line); padding-block: 1.5rem 2rem; }
+.reporting-note h2 { font-size: 1.2rem; }
+.reporting-note p { margin: 0; max-width: 65ch; }
 .program-snapshot { padding-inline-start: 1.25rem; }
+.pillar-photo { margin: 0; }
+.pillar-photo figcaption { color: var(--muted); font-size: 0.8rem; margin-top: 0.35rem; }
 .aside-photo { border-radius: var(--radius); box-shadow: var(--shadow); max-height: 26rem; width: 100%; object-fit: cover; }
-.story-card { padding: 1.5rem; border-top: 6px solid var(--brand-blue); }
-.story-card p:last-child { margin: 0; color: var(--muted); }
 .acc-grid { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 56rem) { .acc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; } }
 .money-list, .doc-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.75rem; }
@@ -566,6 +566,7 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .chip-blue .dot, .dot-blue { background: var(--brand-blue); }
 .map-wrap { position: relative; }
 .map { height: 62vh; min-height: 360px; max-height: 640px; border-radius: var(--radius); box-shadow: var(--shadow); z-index: 1; background: #aad3df; }
+.map.leaflet-container { font-family: var(--font-body); }
 .map-panel { position: absolute; z-index: 500; left: 0.75rem; right: 0.75rem; bottom: 0.75rem; max-height: 70%; overflow: auto; background: var(--surface); color: var(--ink); border-radius: var(--radius); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); padding: 1.25rem; }
 @media (min-width: 48rem) { .map-panel { left: auto; top: 0.75rem; bottom: auto; width: 22rem; max-height: calc(100% - 1.5rem); } }
 .map-panel img { border-radius: var(--radius-sm); margin-bottom: 0.75rem; max-height: 10rem; width: 100%; object-fit: cover; }
@@ -747,12 +748,16 @@ input[readonly], textarea[readonly] { background: var(--surface-2); }
 .plain-list li { margin-bottom: .25rem; }
 
 /* Stories on Our Work (published STORY rows with consent) */
-.story-grid { display: grid; gap: 1.25rem; }
+.story-grid { display: grid; gap: 1.25rem; align-items: start; }
 @media (min-width: 48rem) { .story-grid { grid-template-columns: repeat(2, 1fr); } }
 .story-item { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.25rem; border-top: 6px solid var(--brand-blue); min-width: 0; }
 .story-item img { width: 100%; height: auto; max-height: 18rem; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 0.75rem; }
 .story-item h3 { margin: 0 0 0.5rem; }
 .story-item .meta { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.story-read summary { padding-block: 0.65rem; min-height: 44px; color: var(--link); font-weight: 700; cursor: pointer; }
+.story-read summary:hover { text-decoration: underline; }
+.story-read:not([open]) .story-close, .story-read[open] .story-open { display: none; }
+.story-body { overflow-wrap: anywhere; }
 
 /* Site management: version actions, consent rows */
 .version-actions { margin-top: 0.4rem; }

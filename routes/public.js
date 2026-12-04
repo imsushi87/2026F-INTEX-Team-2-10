@@ -145,8 +145,7 @@ router.get('/our-work', wrap(async (req, res) => {
     results,
     businesses,
     plannedProjects: programs.activeProjects().filter((p) => p.pillar === 'jobs'),
-    // Published, with consent, nobody withdrawn. Pillar from the story's project (businesses = jobs).
-    stories: stories.map((st) => ({ ...st, pillar: st.businessId ? 'jobs' : catalog.pillarSlug(st.pillarName) })),
+    stories,
   });
 }));
 // Keep old per-pillar URLs (WEB-02 links) working by jumping to that section.

@@ -10,9 +10,7 @@
 
 <section class="page-hero page-hero-tight">
   <div class="container">
-    <p class="eyebrow">Impact map</p>
     <h1>See where we work</h1>
-    <p class="lead">Explore SR&amp;C projects and businesses across the Solomon Islands.</p>
   </div>
 </section>
 
@@ -56,7 +54,7 @@
   <div class="container">
     <%# tabindex="-1" lets the "Browse locations" link move keyboard focus here. %>
     <h2 id="list-title" tabindex="-1">Project and business locations</h2>
-    <p class="muted">Locations use approved field reports when available and general project or business locations otherwise. This demo includes sample locations.</p>
+    <p class="muted">Includes sample locations. Open a location to see what’s happening there.</p>
     <%# role="status" so screen readers hear the new count when a filter changes it. %>
     <p class="result-count" id="location-count" role="status"><%= visibleCount %> <%= visibleCount === 1 ? 'location' : 'locations' %> shown</p>
     <p id="location-empty"<% if (visibleCount) { %> hidden<% } %>>No locations match. Choose another pillar to see more.</p>

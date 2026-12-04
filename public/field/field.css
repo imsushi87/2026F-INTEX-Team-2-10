@@ -7,8 +7,7 @@
    Theme: the inline script in views/field/app.ejs sets data-theme="light|dark"
    from the visitor's saved choice (shared with the website), else the device setting. */
 @font-face { font-family: "DejaVu Sans"; font-weight: 700; font-display: swap; src: local("DejaVu Sans Bold"), local("DejaVuSans-Bold"), url("/fonts/dejavu-sans-bold-latin.woff2") format("woff2"); }
-@font-face { font-family: "Lora"; font-weight: 400; font-display: swap; src: url("/fonts/lora-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Lora"; font-weight: 700; font-display: swap; src: url("/fonts/lora-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "DejaVu Sans"; font-weight: 400; font-display: swap; src: local("DejaVu Sans"), url("/fonts/dejavu-sans-regular-latin.woff2") format("woff2"); }
 
 /* 1. Tokens (same values as styles.css) ------------------------------------ */
 :root {
@@ -24,7 +23,7 @@
   --success-bg: #e4f2e7; --success: #2f6e45; --danger: #b3261e; --danger-bg: #fdecea;
   --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 6px 20px rgb(0 0 0 / .08);
   --font-display: "DejaVu Sans", Verdana, "Bitstream Vera Sans", system-ui, sans-serif;
-  --font-body: "Lora", Georgia, "Times New Roman", serif;
+  --font-body: var(--font-display);
   --radius: 12px; --radius-sm: 8px;
 }
 :root[data-theme="dark"] {
@@ -89,6 +88,11 @@ a:hover { color: var(--link-hover); }
 .theme-icon-sun { display: none; }
 :root[data-theme="dark"] .theme-icon-sun { display: block; }
 :root[data-theme="dark"] .theme-icon-moon { display: none; }
+@media (max-width: 23rem) {
+  .bar { gap: .35rem; padding-inline: .65rem; }
+  .bar-title { font-size: .9rem; line-height: 1.2; }
+  .net { padding-inline: .45rem; }
+}
 
 main { padding: 1rem; max-width: 34rem; margin: 0 auto; }
 .card { background: var(--surface); border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow); }

@@ -11,7 +11,13 @@ module.exports = [
     name: 'Education',
     color: 'blue',
     icon: 'education.svg',
-    photo: null, // Client photos of children need guardian consent before use, so this pillar uses its icon for now.
+    photo: {
+      src: '/img/photos/business-class.webp',
+      alt: 'Participants sit around tables at an SR&C small business class',
+      width: 720,
+      height: 540,
+      caption: 'An SR&C small business class.',
+    },
     result: { metric: 'Students served', label: 'students served' },
     summary: 'Paying school fees and providing essentials so children in the Solomon Islands can stay in school.',
     problem: 'In the Solomon Islands, families pay school fees. Without help, many children simply can’t attend.',
@@ -45,7 +51,7 @@ module.exports = [
     shortName: 'job creation',
     color: 'gold',
     icon: 'jobs.svg',
-    photo: { src: '/img/photos/business-class.webp', alt: 'A group of women around a table at an SR&C small business class', width: 720, height: 540 },
+    photo: { src: '/img/photos/building.webp', alt: 'SR&C crew members laying concrete blocks for a foundation', width: 510, height: 912 },
     result: { metric: 'Employees', label: 'employees at SR&C businesses' },
     summary: 'A job first, then a business: SR&C starts businesses, hires locally, and teaches people to work before they run their own.',
     problem: 'About 9,000 young Solomon Islanders enter the job market each year, but only about 2,100 formal jobs are created.',
