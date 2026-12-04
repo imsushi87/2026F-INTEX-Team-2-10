@@ -14,6 +14,8 @@
   var count = document.getElementById('location-count');
   var empty = document.getElementById('location-empty');
   var map, markers = [];
+  // Filters are wired up before checking for Leaflet, so the list can still be filtered
+  // even when the map library never arrives.
 
   // Add or remove markers and list items to match the ticked pillar boxes.
   function applyFilters() {
@@ -37,18 +39,23 @@
     mapEl.parentNode.hidden = true;
     document.getElementById('map-unavailable').hidden = false;
   }
+  // Leaflet loads from a CDN with defer; if it is blocked or timed out, L is undefined.
   if (typeof L === 'undefined') { showMapFallback(); return; }
 
   // Projects, businesses and pillars the server embedded in the page as JSON
   // (built from approved field entries), so the map needs no extra request.
   var data = JSON.parse(dataEl.textContent);
+  // Same hex values as PIN_COLORS in routes/public.js, so the home teaser and this map match.
   var colors = { blue: '#1d5fa6', green: '#2f6e45', gold: '#e8c547' };
   var pillarBySlug = {};
   data.pillars.forEach(function (p) { pillarBySlug[p.slug] = p; });
 
   // Centre on the Solomon Islands; tiles are only requested for what's on screen.
   mapEl.parentNode.hidden = false;
+  // scrollWheelZoom off: otherwise scrolling down the page gets trapped zooming the map.
   map = L.map(mapEl, { scrollWheelZoom: false }).setView([-9.3, 159.6], 7);
+  // Three tile errors in a row means the tile server is unreachable, so swap to the list
+  // instead of showing a grey box. A successful tile resets the count (one bad tile is normal).
   var tileFailures = 0;
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
@@ -69,6 +76,7 @@
     close.onclick = function () { panel.hidden = true; };
     panel.appendChild(close);
     if (site.photo) {
+      // Photo already passed the consent check on the server; lazy so it only downloads when opened.
       var img = document.createElement('img'); img.src = site.photo; img.alt = site.photoAlt || ''; img.loading = 'lazy'; panel.appendChild(img);
     }
     var tag = document.createElement('p'); tag.className = 'eyebrow'; tag.textContent = p.name; panel.appendChild(tag);
@@ -88,6 +96,8 @@
     panel.hidden = false;
   }
 
+  // Sites with no GPS yet stay in the list but get no pin, rather than a pin in the wrong place.
+  // Gold pins get a black outline because white on gold fails contrast.
   markers = data.sites.filter(function (site) {
     return site.lat != null && site.lng != null;
   }).map(function (site) {

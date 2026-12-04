@@ -57,7 +57,7 @@ router.get('/', wrap(async (req, res) => {
 // The service worker must be served from /field/ so it can control /field pages.
 router.get('/sw.js', (req, res) => {
   res.type('application/javascript').set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/field' }); // lets the worker cover /field as well as /field/
-  res.send(fs.readFileSync(path.join(__dirname, '..', 'views', 'field', 'sw.js'), 'utf8').replace('__VERSION__', APP_VERSION));
+  res.send(fs.readFileSync(path.join(__dirname, '..', 'views', 'field', 'sw.js'), 'utf8').replaceAll('__VERSION__', APP_VERSION));
 });
 
 // Web app manifest: lets Android "Add to Home screen" install the field app with its own icon.

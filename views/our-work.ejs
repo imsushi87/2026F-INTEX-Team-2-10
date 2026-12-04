@@ -1,5 +1,11 @@
 <%# our-work.ejs: Our Work (wireframe screen 3). One section per pillar (anchor links/tabs),
-    each with photo, stat, what we do, and a link to its map locations; then SRCA businesses. %>
+    each with photo, stat, what we do, and a link to its map locations; then SRCA businesses.
+    Public page. Decisions:
+    - All pillars on one page with anchor tabs (old /our-work/:slug URLs redirect here), so
+      one load covers everything and nothing depends on JS.
+    - Stats and business numbers come only from APPROVED field entries.
+    - Stories arrive already filtered by content.publicStories(): published, with consent,
+      and nobody withdrawn. The template never decides consent itself. %>
 <%- include('partials/head', { title: 'Our Work', description: 'Education, clean water and shelter, and job creation in the Solomon Islands.' }) %>
 
 <section class="page-hero">
@@ -7,12 +13,15 @@
     <p class="eyebrow">Our work</p>
     <h1><%= pageText('Our work', 'Headline') %></h1>
     <nav class="page-tabs" aria-label="Pillars">
+      <%# Stories tab only appears when there is a stories section to jump to. %>
       <% pillars.forEach((p) => { %><a href="#<%= p.slug %>"><%= p.name %></a><% }) %><% if (stories.length) { %><a href="#stories">Stories</a><% } %><a href="#field">Photos</a><a href="#businesses">Our businesses</a>
     </nav>
   </div>
 </section>
 
 <div class="container">
+  <%# details/summary: the method note is there for anyone who asks, without crowding the page,
+      and opens with no JS. Explains why figures carry an "approved through" date. %>
   <details class="reporting-note" id="reporting">
     <summary>How we count field results</summary>
     <p>Only reports approved by SR&amp;C staff contribute to these figures. The date is the latest approval included. Service counts add across reports for current projects and may count someone more than once. Employment uses the latest approved headcount for each active business. This demo includes sample reports.</p>
@@ -24,6 +33,7 @@
   <div class="container split<%= i % 2 ? ' split-reverse' : '' %>">
     <div>
       <div class="pillar-heading">
+        <%# Empty alt: the icon is decorative and the heading next to it names the pillar. %>
         <img src="/img/<%= p.icon %>" alt="" width="56" height="56">
         <h2 id="<%= p.slug %>-title"><%= p.name %></h2>
       </div>
@@ -38,6 +48,8 @@
     </div>
     <div class="pillar-aside">
       <div class="big-stat stat-<%= p.slug %>"><%- include('partials/pillar-result', { result: results[p.slug] }) %></div>
+      <%# Pillars without a photo show a story teaser instead, so the column is never empty.
+          Teaser is cut at 220 characters to keep the card short. %>
       <% if (p.photo) { %>
         <img class="aside-photo" src="<%= p.photo.src %>" alt="<%= p.photo.alt %>" width="<%= p.photo.width %>" height="<%= p.photo.height %>" loading="lazy">
       <% } else { const st = stories.find((x) => x.pillar === p.slug); %>
@@ -59,6 +71,8 @@
 
 <section class="section section-tight section-alt" aria-labelledby="program-snapshot">
   <div class="container">
+    <%# Self-reported organisation figures from data/site.js, labelled with their year and
+        source so they are not confused with the approved field results above. %>
     <h2 id="program-snapshot"><%= site.impact.asOf %> program snapshot</h2>
     <ul class="program-snapshot">
       <% site.impact.headline.forEach((stat) => { %><li><strong><%= stat.value %></strong> <%= stat.label %></li><% }) %>
@@ -67,6 +81,7 @@
   </div>
 </section>
 
+<%# Whole section is skipped when no story is public, rather than showing an empty heading. %>
 <% if (stories.length) { %>
 <section id="stories" class="section" aria-labelledby="stories-title">
   <div class="container">
@@ -78,8 +93,10 @@
     <div class="story-grid">
       <% stories.forEach((st) => { %>
         <article class="story-item">
+          <%# Story photos also pass the consent check in services/content.js. Lazy-loaded to save mobile data. %>
           <% if (st.photo) { %><img src="<%= st.photo.photoFile %>" alt="<%= st.photo.altText %>" loading="lazy"><% } %>
           <h3><%= st.title %></h3>
+          <%# Split on blank lines into separate escaped paragraphs instead of printing raw HTML. %>
           <% st.body.split(/\n\s*\n/).forEach((para) => { %><p><%= para %></p><% }) %>
           <p class="meta"><%= st.targetName || 'SR&C' %><% if (st.publishedDate) { %> · <%= new Date(st.publishedDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %><% } %></p>
         </article>
@@ -99,6 +116,8 @@
     <ul class="gallery-grid">
       <% site.fieldGallery.forEach((g) => { %>
         <li><figure>
+          <%# Fixed width/height stop layout jumps; lazy + async decoding keep the gallery
+              from slowing the first screen on slow connections. %>
           <img src="<%= g.src %>" alt="<%= g.alt %>" width="640" height="480" loading="lazy" decoding="async">
           <figcaption><%= g.caption %></figcaption>
         </figure></li>
@@ -124,11 +143,13 @@
             <p class="muted"><%= b.place %><% if (b.startDate) { %> · started <%= new Date(b.startDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) %><% } %></p>
             <p><%= b.description %></p>
             <dl class="biz-facts">
+              <%# "Not reported yet" instead of 0: no approved report is not the same as no jobs. %>
               <div><dt>People employed</dt><dd><%= b.employees != null ? b.employees : 'Not reported yet' %></dd></div>
               <div><dt>Monthly revenue</dt><dd><%= b.revenueText || 'Not reported yet' %></dd></div>
             </dl>
             <%# Progress toward self-sustaining = BUSINESS.BusinessStageID %>
             <p class="label" id="stage-<%= b.id %>">Progress toward self-sustaining</p>
+            <%# An ordered list with aria-current="step" lets screen readers hear the current stage. %>
             <ol class="stage-track" aria-labelledby="stage-<%= b.id %>">
               <% options.businessStages.forEach((st, n) => { %>
                 <li class="<%= n <= b.stageIndex ? 'done' : '' %>"<% if (n === b.stageIndex) { %> aria-current="step"<% } %>><%= st %></li>

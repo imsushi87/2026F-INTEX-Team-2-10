@@ -1,4 +1,9 @@
-<%# admin/inquiries.ejs: Inquiries / lite CRM (wireframe screen 9). Search + filters (GET form), table, CSV export. %>
+<%# admin/inquiries.ejs: Inquiries / lite CRM (wireframe screen 9). Search + filters (GET form), table, CSV export.
+    Decisions:
+    - Filters are a GET form, so a filtered list can be bookmarked or shared and needs no JS.
+      The route only accepts known values for each filter, anything else is ignored.
+    - Export CSV button appears for Admins only (can('exportCsv')); the CSV route checks again.
+    - Archived inquiries are a separate tab instead of being deleted, so history is kept. %>
 <%- include('partials/top', { title: 'Inquiries', subtitle: 'Everyone who has contacted SR&C through the website.',
   actions: can('exportCsv') ? '<a class="btn btn-outline btn-sm" href="/admin/inquiries.csv">Export CSV</a>' : undefined }) %>
 
@@ -33,6 +38,7 @@
       <select id="f-owner" name="owner"><option value="">Anyone</option>
         <% options.staff.forEach((s) => { %><option<%= filters.owner === s ? ' selected' : '' %>><%= s %></option><% }) %></select>
     </div>
+    <%# Spam is hidden by default so the list shows real people first, but staff can still check it. %>
     <% if (!filters.archived) { %>
       <label class="check filter-check"><input type="checkbox" name="spam" value="1"<%= filters.spam ? ' checked' : '' %>> Include spam</label>
     <% } %>
@@ -41,6 +47,7 @@
       <a class="btn btn-outline btn-sm" href="/admin/inquiries<%= filters.archived ? '?archived=1' : '' %>">Clear</a>
     </div>
   </form>
+  <%# role="status" announces the new count to screen readers after filtering. %>
   <p class="result-count" role="status"><%= rows.length %> <%= rows.length === 1 ? 'inquiry' : 'inquiries' %></p>
   <%- include('partials/inquiry-rows', { rows, full: true }) %>
 </section>

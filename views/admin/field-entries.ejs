@@ -1,6 +1,9 @@
 <%# admin/field-entries.ejs: Field Entry Review (wireframe screen 11). Tabs by REVIEWSTATUS, a table,
     and a detail panel for the selected FIELDENTRY: its ENTRYMETRIC numbers (with METRICTYPE units),
-    photos (PHOTO via ENTRYPHOTO) with one PHOTOCONSENT row per person, and Approve / Reject. %>
+    photos (PHOTO via ENTRYPHOTO) with one PHOTOCONSENT row per person, and Approve / Reject.
+    Every role can look; only roles with reviewEntries see Approve/Reject (the POST route checks too).
+    Tabs and the selected entry are plain links (?tab=&id=), so the page needs no JS and a link
+    to one entry can be shared with a colleague. %>
 <%- include('partials/top', { title: 'Field entry review', subtitle: 'Only approved entries count toward public results and appear on the Impact Map.' }) %>
 
 <nav class="tabs" aria-label="Review status">
@@ -9,6 +12,8 @@
   <% }) %>
 </nav>
 
+<%# consentState gives one word per entry for the table so reviewers spot consent problems before
+    opening it. Any withdrawn row wins, because one person saying no is enough to keep a photo off the site. %>
 <%
   const consentState = (e) => {
     if (!e.photos.length) return 'No photo';
@@ -46,6 +51,8 @@
     </div>
 
     <% if (selected.conflict) { %>
+      <%# The field app works offline, so a phone can edit an entry the office already changed.
+          Staff pick the version to keep instead of the last sync silently overwriting it. %>
       <div class="conflict-box" role="alert">
         <h3>Two versions of this entry</h3>
         <p>The field worker edited this entry on their phone after it changed here. Pick which version to keep.</p>
@@ -68,9 +75,11 @@
       <dt>Pillar</dt><dd><%= selected.pillarName %></dd>
       <dt>Entry type</dt><dd><%= selected.entryType %></dd>
       <dt>Recorded by</dt><dd><%= selected.recordedBy %>, <%= fmtDate(selected.entryDate) %></dd>
+      <%# Missing GPS is normal (no signal, permission denied); the map then uses the project's LOCATION. %>
       <dt>GPS</dt><dd><%= selected.latitude != null ? selected.latitude + ', ' + selected.longitude : 'Not captured (uses ' + selected.place + ')' %></dd>
       <% selected.metricRows.forEach((m) => { %>
         <dt><%= m.type.name %></dt>
+        <%# Revenue shows SBD with a USD estimate at the rate for the entry date, not today's rate. %>
         <dd><%= m.type.unit === 'SBD' ? programs.fmtRevenue(m.value, selected.entryDate) : m.value + ' ' + m.type.unit %></dd>
       <% }) %>
       <% if (selected.reviewedBy) { %><dt>Reviewed by</dt><dd><%= selected.reviewedBy %>, <%= fmtDate(selected.reviewedDate) %></dd><% } %>
@@ -82,12 +91,15 @@
     <% selected.photos.forEach((ph, n) => { %>
       <div class="entry-photo-block">
         <% if (ph.photoFile) { %>
+          <%# Lazy so reviewers on slow office connections only download photos they scroll to. %>
           <img class="entry-photo" src="<%= ph.photoFile %>" alt="<%= ph.altText || 'Photo attached to this field entry' %>" loading="lazy">
         <% } else { %>
           <p class="muted">Photo <%= n + 1 %> (<%= ph.file %>): <%= ph.uploadStatus === 'Pending' ? 'still uploading from the phone.' : 'file isn’t on this server (sample data).' %></p>
         <% } %>
         <% if (ph.caption) { %><p class="note"><%= ph.caption %></p><% } %>
         <h3 class="label">Photo consent</h3>
+        <%# Each person pictured is listed with how and when they agreed (and a guardian for minors),
+            so the reviewer can check consent before approving. %>
         <% if (!ph.consents || !ph.consents.length) { %>
           <p class="consent-missing">✗ No consent recorded: this photo can’t be published.</p>
         <% } else { %>
@@ -96,6 +108,8 @@
               <li class="<%= c.withdrawn ? 'consent-missing' : 'consent-ok' %>">
                 <%= c.withdrawn ? '✗' : '✓' %> <%= c.consentFirst %> <%= c.consentLast %><%= c.isMinor ? ' (minor; guardian ' + c.guardianFirst + ' ' + c.guardianLast + ')' : '' %>,
                 <%= (c.consentMethod || '').toLowerCase() %> consent<%= c.consentDate ? ' on ' + fmtDate(c.consentDate) : '' %><%= c.withdrawn ? ', withdrawn ' + fmtDate(c.withdrawnDate) + (c.withdrawnBy ? ' by ' + c.withdrawnBy : '') : '' %>
+                <%# Withdrawing keeps the row (for the record) but takes the photo off the public site.
+                    back returns staff to this entry; the route only follows /admin/ paths. %>
                 <% if (!c.withdrawn && can('editContent')) { %>
                   <form method="post" action="/admin/consent/photo/<%= c.id %>/withdraw" class="inline-form">
                     <input type="hidden" name="back" value="/admin/field-entries?tab=<%= tab %>&id=<%= selected.id %>">
@@ -113,6 +127,7 @@
     <% if (selected.reviewStatus === 'pending' && can('reviewEntries')) { %>
       <form method="post" action="/admin/field-entries/<%= selected.id %>" class="review-actions">
         <div class="field">
+          <%# One form, two submit buttons: the reason is optional so approving stays one click. %>
           <label for="reason">Reason, if rejecting <span class="optional">(shown to the field worker)</span></label>
           <input id="reason" name="reason" placeholder="e.g. Duplicate entry, photo missing consent">
         </div>

@@ -1,3 +1,9 @@
+<%# university-projects.ejs: public list of open university opportunities (linked from Get Involved).
+    Decisions:
+    - Opportunities come from catalog.openUniversityProjects(), so staff open or close them
+      in the database and this page follows without a code change.
+    - Each button deep-links to the inquiry form with ?type=University&opportunity=ID. The
+      route prefills the type, pillar and a starter message, so a student types less. %>
 <%- include('partials/head', { title, description: 'Explore ways for university teams to support SR&C projects.' }) %>
 
 <section class="page-hero page-hero-tight">
@@ -16,6 +22,8 @@
       <ul class="path-grid university-grid">
         <% opportunities.forEach((opportunity) => { %>
           <li class="path-card">
+            <%# The visually-hidden title gives each "Ask about this project" link a unique
+                name, so screen-reader users listing links can tell them apart. %>
             <% if (opportunity.targetName) { %><p class="muted"><%= opportunity.targetName %></p><% } %>
             <h3><%= opportunity.title %></h3>
             <p><%= opportunity.description %></p>
@@ -24,6 +32,7 @@
         <% }) %>
       </ul>
     <% } else { %>
+      <%# Empty state still offers a path forward instead of a dead end. %>
       <p>There are no open opportunities right now. SR&amp;C welcomes project ideas from university teams.</p>
     <% } %>
     <p class="university-idea"><a class="text-link" href="/get-involved?type=University#inquiry">Propose your own project <span aria-hidden="true">&rarr;</span></a></p>

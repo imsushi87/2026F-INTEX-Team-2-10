@@ -8,10 +8,12 @@
   var root = document.documentElement;
   var KEY = 'srca-theme';
   var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-theme-toggle]'));
+  // matchMedia is checked because very old browsers lack it; they keep whatever theme the head script set.
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   // The theme the visitor chose before ('light' / 'dark'), or null if they never pressed the toggle.
   function saved() {
+    // try/catch: localStorage throws in some private-browsing modes and when storage is blocked.
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
   }
 
@@ -42,6 +44,7 @@
       var s = saved();
       if (s !== 'light' && s !== 'dark') apply(e.matches ? 'dark' : 'light');
     };
+    // addListener is the older Safari (before 14) spelling of the same API.
     if (media.addEventListener) media.addEventListener('change', onChange);
     else if (media.addListener) media.addListener(onChange);
   }

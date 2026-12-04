@@ -21,6 +21,8 @@ SR&C uses this app to show its work, respond to inquiries, and collect field rep
 
 ## Use the staff portal
 
+The [staff guide](docs/admin-guide.md) has more detail on daily tasks and the handoff sign-off.
+
 Open the [staff sign-in page](https://srca.2-10.is404.net/admin/login). Use the account your administrator provided, or choose **Request access** and wait for approval. At first sign-in, scan the QR code with an authenticator app and enter its six-digit code. Use a fresh code from the same app on later sign-ins. If you lose access to your authenticator, ask an Admin to reset your codes under **Staff → Manage**.
 
 | Access | What it allows |
@@ -192,12 +194,15 @@ Before applying a migration to RDS, take a snapshot and confirm the database nam
 | [003 · Overdue reminder](database/003_email_overdue_reminder.sql) | Log and send overdue reminders when SES is configured. |
 | [004 · AI triage](database/004_ai_features.sql) | Show triage and store staff overrides. Replies and donor updates use the existing draft tables and columns. |
 
+For a restricted database login, see the [database roles guide](docs/database-roles.md) and [role setup script](database/005_roles.sql). An AWS maintainer can use these to configure separate application and read-only accounts.
+
 ### Checks before a client handoff
 
 - Rehearse the three [staff sign-off tasks](#use-the-staff-portal). The [REL-04 demo and regression results](docs/rel-04-demo-regression.md) cover the inquiry workflow, logout, and HTTPS. The [PM-24 error review](docs/pm-24-error-handling.md) documents tested failures and follow-up fixes. Both reports name the release tested. The newer `992c02e` release [passed the 48-test suite and deployed](https://github.com/imsushi87/2026F-INTEX-Team-2-10/actions/runs/47270446702).
 - Recheck keyboard navigation, visible focus, form feedback, and layout on the presentation devices. Report the pages and tools checked alongside any accessibility scores.
-- Confirm the live account and authenticator, sample versus approved real content, contact details, and permissions. Run a backup restore rehearsal from the [runbook](docs/runbook.md) and have the AWS account owner confirm billing, domain access, and optional email and AI activation. See the [handoff PR](https://github.com/imsushi87/2026F-INTEX-Team-2-10/pull/25) for the companion staff guide, threat model, database roles, build-vs-buy comparison, and cost documentation under review.
-- **Current limits.** Uploaded field photos are kept on the web server under `uploads/field/`. Replacing or redeploying an instance can make its photos unavailable. [PR #25](https://github.com/imsushi87/2026F-INTEX-Team-2-10/pull/25) contains the field cache update fix and a consent check for direct photo links. After it deploys, use sample data to confirm a phone gets the new shell and a withdrawn photo link is no longer available to the public. A lost inquiry response may require checking by email before resending when migration 002 is absent.
+- Confirm the live account and authenticator, sample versus approved real content, contact details, and permissions. Run a backup restore rehearsal from the [runbook](docs/runbook.md) and have the AWS account owner confirm billing, domain access, and optional email and AI activation. See the [threat model](docs/threat-model.md), [running costs](docs/running-costs.md), [build-vs-buy comparison](docs/build-vs-buy.md), and [brand guide](docs/brand/brand-guide.md).
+- **Field checks.** After a deployment, use sample data to confirm a phone gets the new app shell and a withdrawn photo link is unavailable to the public. Uploaded field photos live on the web server under `uploads/field/`, so replacing or redeploying an instance can make its photos unavailable.
+- **Inquiry retries.** A lost inquiry response may require checking by email before resending when migration 002 is absent.
 
 ## Team and AI disclosure
 

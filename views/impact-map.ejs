@@ -19,6 +19,8 @@
 <section class="section section-tight">
   <div class="container map-layout">
     <%# Filters: real checkboxes (keyboard + screen-reader friendly). map.js listens for changes. %>
+    <%# Starts hidden: map.js reveals it only once the map works, so no-JS visitors never see
+        checkboxes that do nothing. activePillar (from ?pillar=) sets the starting checks. %>
     <fieldset class="map-filters" hidden>
       <legend>Show locations for</legend>
       <% pillars.forEach((p) => { %>
@@ -28,6 +30,7 @@
         </label>
       <% }) %>
     </fieldset>
+    <%# No-JS fallback: plain links reload the page with ?pillar=, and the server filters the list. %>
     <noscript>
       <nav class="map-filters" aria-label="Filter locations by pillar">
         <a class="chip" href="/impact-map#list-title"<% if (!activePillar) { %> aria-current="page"<% } %>>All pillars</a>
@@ -37,9 +40,12 @@
       </nav>
     </noscript>
 
+    <%# Shown by map.js if Leaflet fails to load (blocked CDN, slow link). role="status"
+        announces it, and the link sends people to the list that always works. %>
     <p id="map-unavailable" class="note" hidden><span role="status">The interactive map is unavailable.</span> <a href="#list-title">Browse locations</a>.</p>
     <div class="map-wrap" hidden>
       <div id="map" class="map" role="region" aria-label="Map of SR&amp;C project locations"></div>
+      <%# aria-live: details of the pin someone clicks are read aloud without moving focus. %>
       <div id="map-panel" class="map-panel" aria-live="polite" hidden></div>
     </div>
 
@@ -48,12 +54,15 @@
 
 <section class="section section-alt" aria-labelledby="list-title">
   <div class="container">
+    <%# tabindex="-1" lets the "Browse locations" link move keyboard focus here. %>
     <h2 id="list-title" tabindex="-1">Project and business locations</h2>
     <p class="muted">Locations use approved field reports when available and general project or business locations otherwise. This demo includes sample locations.</p>
+    <%# role="status" so screen readers hear the new count when a filter changes it. %>
     <p class="result-count" id="location-count" role="status"><%= visibleCount %> <%= visibleCount === 1 ? 'location' : 'locations' %> shown</p>
     <p id="location-empty"<% if (visibleCount) { %> hidden<% } %>>No locations match. Choose another pillar to see more.</p>
     <ul class="site-list" id="site-list">
       <% mapSites.forEach((s) => { const p = pillars.find((x) => x.slug === s.pillar); %>
+        <%# The server hides non-matching items too, so a ?pillar= link works with JS off. %>
         <li data-pillar="<%= s.pillar %>"<% if (activePillar && activePillar !== s.pillar) { %> hidden<% } %>>
           <span class="dot dot-<%= p.color %>" aria-hidden="true"></span>
           <div class="site-body">
@@ -73,7 +82,9 @@
   </div>
 </section>
 
-<%# Data for map.js: JSON in a non-executing script tag (no inline JS needed). %>
+<%# Data for map.js: JSON in a non-executing script tag (no inline JS needed).
+    The raw output tag (dash) is required for valid JSON, so every "<" is replaced with \u003c to stop
+    a staff-typed "</script>" from closing the tag early (XSS). %>
 <script type="application/json" id="map-data"><%- JSON.stringify({
   sites: mapSites,
   pillars: pillars.map((p) => ({ slug: p.slug, name: p.name, color: p.color })),

@@ -2,12 +2,15 @@
       step 'password' — email + password
       step 'verify'   — 6-digit code from the authenticator app
       step 'setup'    — first sign-in: scan the QR code, then confirm one code
-    Errors use one generic message so attackers can't tell which part was wrong. %>
+    Errors use one generic message so attackers can't tell which part was wrong.
+    Public (signed-out) screen, so it does not use the admin top/bottom partials, which
+    expect a signed-in staff member. %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%# noindex: the sign-in page has no value in search results and only invites password guessing. %>
   <meta name="robots" content="noindex">
   <title><%= step === 'password' ? 'Staff sign in' : step === 'verify' ? 'Enter your code' : 'Set up sign-in codes' %> | SR&amp;C</title>
   <%- include('../partials/brand-head') %>
@@ -17,6 +20,8 @@
     <div class="login-card">
       <a class="brand login-logo" href="/" aria-label="SR&amp;C public site">
         <img class="logo-for-light" src="/img/brand/logo-full-light.webp" alt="" width="124" height="140">
+        <%# Only one logo shows per theme; the dark one is lazy so light-theme visitors skip the download.
+            Empty alt because the link's aria-label already names it. %>
         <img class="logo-for-dark" src="/img/brand/logo-full-dark.webp" alt="" width="124" height="140" loading="lazy">
       </a>
 
@@ -25,9 +30,13 @@
         <% if (notice) { %><div class="alert alert-success" role="status"><%= notice %></div><% } %>
         <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
         <form method="post" action="/admin/login" class="stack-form">
+          <%# Where to go after sign-in. The server runs it through safeNext() so it can only
+              point inside /admin (no open redirect to another site). %>
           <% if (next) { %><input type="hidden" name="next" value="<%= next %>"><% } %>
           <div class="field">
             <label for="email">Email</label>
+            <%# autocomplete hints let password managers fill both fields. After a failed try the
+                email is kept and focus jumps to the password, so staff only retype that. %>
             <input id="email" name="email" type="email" autocomplete="username" value="<%= email %>" required<% if (!email) { %> autofocus<% } %>>
           </div>
           <div class="field">
@@ -45,6 +54,8 @@
         <form method="post" action="/admin/login/verify" class="stack-form">
           <div class="field">
             <label for="code">Verification code</label>
+            <%# inputmode=numeric brings up the number pad on phones. Up to 7 characters with
+                spaces allowed, because authenticator apps often show the code as "123 456". %>
             <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
           </div>
           <button class="btn btn-dark btn-lg" type="submit">Sign in</button>
@@ -59,6 +70,7 @@
           <li>In the app, add an account and scan this code:</li>
         </ol>
         <img class="mfa-qr" src="<%= qr %>" alt="QR code for setting up SR&amp;C sign-in codes" width="220" height="220">
+        <%# Manual key for staff who set up the app on the same phone they are reading this on and can't scan. %>
         <details class="mfa-manual">
           <summary>Can’t scan? Enter this key instead</summary>
           <p><code class="mfa-key"><%= secret %></code><br><span class="note">Account: <%= email %> · Time-based</span></p>

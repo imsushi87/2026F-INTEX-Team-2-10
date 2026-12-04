@@ -50,6 +50,7 @@ var Outbox = (function () {
 
   /** A unique ID made on the phone, so retries never create duplicates. */
   function newId() {
+    // randomUUID needs a secure context and a newer browser; the fallback is unique enough per phone.
     if (self.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
   }
@@ -93,6 +94,8 @@ var Outbox = (function () {
         var owner = r[1];
         if (!owner) return; // nobody signed in: keep everything on the phone
         var todo = r[0].filter(function (e) { return toSend(e) && mine(e, owner); });
+        // One entry at a time (not Promise.all): on a weak signal parallel uploads tend to all
+        // time out together, and in order means the oldest entries reach the office first.
         return todo.reduce(function (p, e) { return p.then(function () { return sendOne(e); }); }, Promise.resolve());
       }).finally(function () { api._syncing = null; });
       return api._syncing;
@@ -110,6 +113,7 @@ var Outbox = (function () {
     if (r.status === 401 || r.status === 403) { api.authRequired = true; throw new AuthError(); }
     if (r.ok) return r;
     return r.json().catch(function () { return {}; }).then(function (data) {
+      // 408 (timeout) and 429 (rate limited) are 4xx but temporary, so they are retried, not rejected.
       var permanent = r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429;
       if (permanent) throw new Rejected(data.message || data.error || ('The office couldn’t accept this ' + what + '. Edit it and check the details.'));
       throw new Error(r.status === 429 ? 'The office is busy. Will try again soon.' : 'The office server had a problem. Will try again.');
