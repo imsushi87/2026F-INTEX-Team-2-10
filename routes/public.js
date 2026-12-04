@@ -267,9 +267,19 @@ router.get('/privacy', (req, res) => res.render('privacy', { title: 'Privacy Pol
 // Cookie choice from the banner. Works without JS (form post) and with JS (fetch).
 router.post('/cookie-consent', (req, res) => {
   const choice = req.body.choice === 'all' ? 'all' : 'essential';
-  res.cookie('srca_cookie_consent', choice, { maxAge: 365 * 24 * 60 * 60 * 1000, sameSite: 'lax', httpOnly: false });
+  // httpOnly is off because public/js/site.js reads it to hide the banner; Secure on HTTPS.
+  res.cookie('srca_cookie_consent', choice, {
+    maxAge: 365 * 24 * 60 * 60 * 1000, sameSite: 'lax', httpOnly: false, secure: req.secure,
+  });
   if (req.get('accept')?.includes('application/json')) return res.json({ ok: true, choice });
-  res.redirect(303, req.get('referer') || '/');
+  // Send the visitor back to the page they were on, but only if it is on this
+  // site: redirecting to any Referer would let another site use us as an open redirect.
+  let back = '/';
+  try {
+    const ref = new URL(req.get('referer') || '', `${req.protocol}://${req.get('host')}`);
+    if (ref.host === req.get('host')) back = ref.pathname + ref.search;
+  } catch (e) { /* bad Referer: go home */ }
+  res.redirect(303, back.startsWith('/') && !back.startsWith('//') ? back : '/');
 });
 
 module.exports = router;

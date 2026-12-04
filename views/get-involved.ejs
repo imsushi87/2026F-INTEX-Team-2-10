@@ -1,7 +1,15 @@
 <%# get-involved.ejs: Get Involved / Contact (wireframe screen 5). Three paths (Donate,
     University partner, Business partner) -> inquiry form with conditional fields -> named contact.
     Conditional fields use data-show-for="type,type"; site.js shows/hides them. Without JS all
-    fields show, and the server ignores the ones that don't apply. %>
+    fields show, and the server ignores the ones that don't apply.
+    Other decisions:
+    - novalidate: the browser's own bubbles vary and are hard to read aloud, so the server
+      (services/validate-inquiry.js) is the single source of truth for errors.
+    - Every value is printed with the escaping tag, so a visitor's answer shown back after an
+      error can never inject HTML. The raw tag is used only for attrs() and includes, which
+      we build ourselves. %>
+<%# err/attrs add aria-invalid and aria-describedby only to fields with an error, so screen
+    readers read the message when the field gets focus. %>
 <%
   const has = (list, v) => Array.isArray(list) && list.includes(v);
   const err = (n) => errors[n] ? { 'aria-invalid': 'true', 'aria-describedby': n + '-error' } : {};
@@ -31,6 +39,7 @@
         <li class="path-card<%= values.type === p.type ? ' is-selected' : '' %>">
           <h3><%= p.title %></h3>
           <p><%= p.text %></p>
+          <%# Real link with ?type= works without JS; site.js uses data-pick-type to skip the reload. %>
           <a class="btn <%= p.type === 'Donor' ? 'btn-primary' : 'btn-outline' %>" href="/get-involved?type=<%= p.type %>#inquiry" data-pick-type="<%= p.type %>"><%= p.cta %></a>
           <% if (p.type === 'University') { %><a class="text-link" href="/university-projects">Browse university projects <span aria-hidden="true">&rarr;</span></a><% } %>
         </li>
@@ -58,6 +67,9 @@
 
       <form method="post" action="/get-involved#inquiry" novalidate class="inquiry-form" id="inquiry-form"
             data-contact-email="<%= site.contact.email %>">
+        <%# One-time token per displayed form (page is no-store). If a slow connection drops the
+            reply and the visitor presses Send again, the server finds the token and does not save
+            a duplicate inquiry. Left out if the database column is not there yet. %>
         <% if (values.submissionToken) { %><input type="hidden" name="submissionToken" value="<%= values.submissionToken %>"><% } %>
         <input type="hidden" name="sourcePage" value="/get-involved">
         <%# Honeypot for bots: hidden from people and screen readers. %>
@@ -139,6 +151,7 @@
             <label for="role">Your role <span class="optional">(optional)</span></label>
             <input id="role" name="role" autocomplete="organization-title" maxlength="100" placeholder="e.g. Program officer, Professor, Owner" value="<%= values.role || '' %>">
           </div>
+          <%# data-needs-type: stays hidden until a type is picked, because it is required for universities only. %>
           <div class="field" data-show-for="University" data-needs-type>
             <label for="program">Program or department <span class="req" aria-hidden="true">*</span></label>
             <input id="program" name="program" maxlength="100" placeholder="e.g. Information Systems" value="<%= values.program || '' %>" <%- attrs('program') %>>
@@ -146,6 +159,8 @@
           </div>
         </div>
 
+        <%# Checkbox groups use fieldset/legend so the question is read with each option.
+            tabindex="-1" lets the error summary link move focus to the group. %>
         <fieldset class="field" id="pillars" tabindex="-1" <%- attrs('pillars') %>>
           <legend>Areas you care about <span class="req" aria-hidden="true">*</span></legend>
           <div class="check-grid">
@@ -166,6 +181,7 @@
           <%- include('partials/field-error', { errors, name: 'support' }) %>
         </fieldset>
 
+        <%# Giving range is optional and only asked of donors and funders; "Prefer not to say" is the default. %>
         <div class="field" data-show-for="Donor,Funder">
           <label for="givingRange">Giving range <span class="optional">(optional)</span></label>
           <select id="givingRange" name="givingRange">
@@ -180,6 +196,8 @@
           <%- include('partials/field-error', { errors, name: 'message' }) %>
         </div>
 
+        <%# Newsletter is a separate, unticked box: agreeing to be contacted about this inquiry
+            is not the same as agreeing to marketing email. %>
         <label class="check"><input type="checkbox" name="newsletterOptIn" value="yes"<%= values.newsletterOptIn ? ' checked' : '' %>> Send me occasional updates about SR&amp;C’s work</label>
 
         <div class="field consent">
@@ -195,6 +213,7 @@
     <section id="contact" class="contact-card" aria-labelledby="contact-title">
       <h2 id="contact-title">Prefer to talk to someone?</h2>
       <div class="person">
+        <%# A named person, not a generic inbox, so funders know who will answer. aria-hidden on the initial avoids reading the name twice. %>
         <div class="avatar" aria-hidden="true"><%= site.contact.name.charAt(0) %></div>
         <div><strong><%= site.contact.name %></strong><br><span class="muted"><%= site.contact.role %></span></div>
       </div>

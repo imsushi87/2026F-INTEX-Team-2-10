@@ -658,6 +658,8 @@
       coords = { lat: +pos.coords.latitude.toFixed(6), lng: +pos.coords.longitude.toFixed(6) };
       dirty = true;
       $('loc-text').textContent = 'Captured ✓ (within ' + Math.round(pos.coords.accuracy) + ' m)';
+    // High accuracy for a useful map pin, but give up after 15 s (GPS can hang under cover) and
+    // accept a fix up to 5 minutes old so a second entry at the same site is instant.
     }, function () { noGps('Couldn’t get GPS'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 });
   });
   function noGps(why) {
@@ -722,6 +724,7 @@
     });
     var method = $('c-method').value;
     var consents = photoBlob ? readPeople().map(function (p) {
+      // Consent is given on the spot when the photo is taken, so today's date is the consent date.
       return Object.assign(p, { consentDate: today(), consentMethod: method });
     }) : [];
     var base = editing || { deviceEntryId: Outbox.newId(), version: 0, createdAt: Date.now() };
@@ -745,6 +748,7 @@
       photoSent: photoChanged ? false : !!(editing && editing.photoSent),
       consents: consents, status: 'waiting', error: null, conflict: false,
     });
+    // Remember the project: workers usually record several entries at the same site in a row.
     store('srca-last-target', $('f-project').value);
     Outbox.put(entry).then(function () {
       savedId = entry.deviceEntryId; savedEdit = !!editing;
@@ -789,6 +793,8 @@
     $('offline-status').textContent = 'Offline reopening isn’t ready. Stay connected and retry setup before going out of signal.';
     $('offline-retry').hidden = !('serviceWorker' in navigator);
   }
+  // Tell the worker plainly if offline reopening isn't ready yet, so they don't walk out of
+  // signal with an app that won't open. 12 s is long enough for a slow first install.
   function prepareOffline() {
     if (!('serviceWorker' in navigator)) { offlineUnavailable(); return; }
     if (navigator.serviceWorker.controller) { offlineReady(); return; }
@@ -832,6 +838,7 @@
       // The portal and field app share a session. Keep the cached app shell free
       // of staff data and check the live session before showing the field home.
       var sessionCheck = new AbortController();
+      // Only 5 s: on a weak signal it is better to open the saved home screen than to wait.
       var sessionTimeout = setTimeout(function () { sessionCheck.abort(); }, 5000);
       return fetch('/api/field/me', {
         credentials: 'same-origin', cache: 'no-store', signal: sessionCheck.signal,

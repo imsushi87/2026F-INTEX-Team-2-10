@@ -6,6 +6,11 @@
  *   3. Inquiry form: show only the fields that apply to the chosen type
  *   4. Path cards pre-select the inquiry type without reloading
  *   5. Focus the error summary after a failed submit
+ *
+ * Decisions:
+ * - Plain ES5 style (var, function) with no build step or library, so older phones
+ *   run it and there is nothing extra to download.
+ * - Wrapped in an IIFE so nothing leaks into the global scope.
  */
 (function () {
   // 1. Mobile menu ----------------------------------------------------------
@@ -30,11 +35,13 @@
   if (banner && window.fetch) {
     banner.addEventListener('submit', function (e) {
       e.preventDefault();
+      // Fall back to 'essential' (the privacy-safe choice) if the browser can't say which button was pressed.
       var choice = (e.submitter && e.submitter.value) || 'essential';
       fetch('/cookie-consent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: 'choice=' + encodeURIComponent(choice),
+      // Hide the banner even if the request fails; it reappears next visit, which is better than blocking the page.
       }).finally(function () { banner.parentNode.remove(); });
     });
   }
@@ -45,6 +52,7 @@
   function syncFields() {
     var type = typeSelect.value;
     conditional.forEach(function (el) {
+      // With no type chosen yet, show everything rather than hide fields people might need.
       var show = !type || el.dataset.showFor.split(',').indexOf(type) > -1;
       // Fields marked data-needs-type (e.g. university program) wait until a type is chosen.
       if (!type && el.hasAttribute('data-needs-type')) show = false;
@@ -86,18 +94,25 @@
       syncFields();
       document.getElementById('inquiry').scrollIntoView({ behavior: 'smooth' });
       document.getElementById('contactFirst').focus({ preventScroll: true });
+      // replaceState keeps the URL shareable and the Back button sane without adding a history entry.
       history.replaceState(null, '', '?type=' + link.dataset.pickType + '#inquiry');
     });
   });
 
   // Keep the current form in place when a response is lost.
+  // A normal form post on a dropped mobile connection leaves a blank error page and the
+  // visitor's answers are gone. Sending with fetch lets us keep the page and say what
+  // happened. Only used when the browser has every API we need; otherwise the form posts normally.
   var inquiryForm = document.getElementById('inquiry-form');
   if (inquiryForm && window.fetch && window.URLSearchParams && window.AbortController) {
     inquiryForm.addEventListener('submit', function (event) {
       event.preventDefault();
       var button = inquiryForm.querySelector('button[type="submit"]');
+      // Disable the button while sending so a double tap cannot send two inquiries.
       if (button.disabled) return;
       button.disabled = true;
+      // Clear errors from the last attempt (summary and inline messages, plus their aria links)
+      // so screen readers never announce a problem that is already fixed.
       var previous = document.getElementById('error-summary');
       if (previous) previous.remove();
       inquiryForm.querySelectorAll('.field-error').forEach(function (error) {
@@ -113,8 +128,11 @@
         error.remove();
       });
       var request = new AbortController();
+      // Give up after 20 seconds instead of leaving the visitor waiting on a stalled connection.
       var timeout = setTimeout(function () { request.abort(); }, 20000);
       var answers = new URLSearchParams(new FormData(inquiryForm));
+      // Rebuilds the same error summary the server renders (role="alert", focused, links to
+      // each field). Uses textContent, never innerHTML, so server messages cannot inject markup.
       function showErrors(errors, email) {
         var alert = document.createElement('div');
         alert.id = 'error-summary';
@@ -177,6 +195,8 @@
           showErrors(data.errors, data.contactEmail);
         });
       }).catch(function () {
+        // We can't tell if the server saved it. With a submission token a retry is safe (the server
+        // drops duplicates); without one we suggest email so the inquiry isn't sent twice.
         var canRetry = answers.has('submissionToken');
         showErrors({ form: 'We couldn’t confirm whether your inquiry arrived. Your answers are still here. ' +
           (canRetry ? 'Choose Send inquiry again when you have a connection.' : 'Email us to check before sending it again.') },
@@ -189,6 +209,7 @@
   }
 
   // 5. Error summary --------------------------------------------------------
+  // After a server-rendered failed submit, move focus to the summary so it is announced first.
   var summary = document.getElementById('error-summary');
   if (summary) summary.focus();
 })();
